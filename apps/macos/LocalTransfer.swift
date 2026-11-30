@@ -337,6 +337,11 @@ final class LocalTransfer: ObservableObject {
         }
     }
 
+    /// Returns once no host operation runs or is queued behind one.
+    func waitForHostOperations() async {
+        while let operation = hostOperation { _ = await operation.task.result }
+    }
+
     /// A refresh the person asked for, from Settings, the sidebar or pull to refresh.
     func refreshRequested() {
         guard hostConnection != nil else { return }

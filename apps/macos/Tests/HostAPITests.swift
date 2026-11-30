@@ -694,22 +694,24 @@ final class HostAPITests: XCTestCase {
         await transfer.restoreHost()
         transfer.refreshConnection()
         await fulfillment(of: [entered], timeout: 10)
-        // The save worker asks while the whole fetch runs; it rides on that fetch instead of queueing another.
-        transfer.requestCatalogRepair(1, for: libraryID)
-        // The fetch takes half an interval, so counting from its end would still hold the next repair back below.
-        now = start + transfer.catalogRepairInterval / 2
-        release.signal()
-        try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(tags.values.filter { $0 == nil }.count, 1)
-
-        // The interval counts from the start of that fetch.
-        transfer.requestCatalogRepair(1, for: libraryID)
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(tags.values.filter { $0 == nil }.count, 1)
+        // The fetch has run for longer than an interval, so only its being in flight holds this repair back:
+        // the save worker's request rides on it instead of queueing another refresh.
         now = start + transfer.catalogRepairInterval + .seconds(1)
         transfer.requestCatalogRepair(1, for: libraryID)
-        for _ in 0..<100 where tags.values.filter({ $0 == nil }).count < 2 { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertEqual(tags.values.filter { $0 == nil }.count, 2)
+        release.signal()
+        await transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.count, 1, "No refresh was queued behind the whole fetch")
+
+        // The interval counts from the start of that fetch; counted from its end, this repair would be held back.
+        transfer.requestCatalogRepair(1, for: libraryID)
+        await transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true])
+
+        // Half an interval after the second fetch started, another repair waits.
+        now = start + transfer.catalogRepairInterval + .seconds(1) + transfer.catalogRepairInterval / 2
+        transfer.requestCatalogRepair(1, for: libraryID)
+        await transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.count, 2)
     }
 
     func testRepairAskedForWhileARefreshIsBeingPreparedJoinsIt() async throws {
@@ -742,8 +744,8 @@ final class HostAPITests: XCTestCase {
         transfer.requestCatalogRepair(1, for: libraryID)
         hold.signal()
         try await blocker.value
-        for _ in 0..<100 where tags.values.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
-        try await Task.sleep(for: .milliseconds(500))
+        // A repair that did not ride would have queued a second refresh, which this waits for as well.
+        await transfer.waitForHostOperations()
         XCTAssertEqual(tags.values.filter { $0 == nil }.count, 1, "The repair rode on the refresh being prepared")
         XCTAssertEqual(tags.values.count, 1)
     }
@@ -753,27 +755,32 @@ final class HostAPITests: XCTestCase {
         let files = store()
         let address = try HostAddress("https://confirmed.example.test")
         let tags = CatalogRequestTags()
+        let broken = LockedFlag()
+        let asked = expectation(description: "the whole catalog was asked for after the row broke")
+        asked.assertForOverFulfill = false
         let library = makeLibrary(localStore: files, hostConfiguration: configuration { request in
             guard request.url?.lastPathComponent == "catalog" else { return reply }
             let tag = request.value(forHTTPHeaderField: "If-None-Match")
             tags.append(tag)
+            if tag == nil, broken.value { asked.fulfill() }
             return tag == nil ? reply : HostReply(status: 304)
         })
         _ = try await library.transfer.confirmHost(address, information: hostInformation(address))
         // A repair ran just now, so an automatic refresh would keep the ETag for the whole interval.
         library.transfer.catalogRepairInterval = .seconds(3600)
         library.transfer.requestCatalogRepair(1, for: libraryID)
-        for _ in 0..<500 where tags.values.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        // The repair has written its catalog before the row breaks. Otherwise its write could hold the database
+        // while the row is being broken, or repair the row in place of the refresh below.
+        await library.transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true])
         try breakStoredHostEntry("track-b", in: files)
+        broken.value = true
 
         // The sidebar button and pull to refresh are the person's request: no interval, and the stored rows are checked.
         library.reload()
-        for _ in 0..<500 {
-            if try files.database().snapshot()?.unreadableEntries == 0 { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await fulfillment(of: [asked], timeout: 15)
+        await library.transfer.waitForHostOperations()
         XCTAssertEqual(try files.database().snapshot()?.unreadableEntries, 0)
-        XCTAssertEqual(tags.values.last ?? "missing", nil)
     }
 
     func testRefreshThePersonAsksForReachesTheHostWhenTheStoredHeaderBroke() async throws {
