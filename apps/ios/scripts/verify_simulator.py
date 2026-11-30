@@ -24,7 +24,7 @@ class SimulatorInfrastructureError(RuntimeError):
 
 def command_timeout(name):
     if name == "bootstatus" or name.endswith("-ready"):
-        return 180
+        return 420
     return 1800 if name in ("ui", "ui-retry") else 1200
 
 
