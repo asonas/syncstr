@@ -107,6 +107,19 @@ func clearStoredHostEntryKey(_ id: String, in store: LocalMusicStore) throws {
           sqlite3_changes(connection) == 1 else { throw LocalMusicError.invalidData }
 }
 
+/// Changes only the key of one stored host entry; its payload still names the track.
+func rekeyStoredHostEntry(_ id: String, to key: String, in store: LocalMusicStore) throws {
+    var connection: OpaquePointer?
+    guard sqlite3_open(store.root.appendingPathComponent("catalog.sqlite").path, &connection) == SQLITE_OK else {
+        sqlite3_close(connection)
+        throw LocalMusicError.invalidData
+    }
+    defer { sqlite3_close(connection) }
+    let quoted = [key, id].map { $0.replacingOccurrences(of: "'", with: "''") }
+    guard sqlite3_exec(connection, "UPDATE host_entries SET id = '\(quoted[0])' WHERE id = '\(quoted[1])'", nil, nil, nil) == SQLITE_OK,
+          sqlite3_changes(connection) == 1 else { throw LocalMusicError.invalidData }
+}
+
 /// Stores the catalog as a host's and shows it without contacting the host, for tests about browsing and playback state.
 @MainActor
 func showHostCatalog(_ catalog: LocalCatalog, in library: Library) throws {
@@ -421,6 +434,19 @@ final class OfflineSaveTests: XCTestCase {
         XCTAssertEqual(request.failedTracks, [gone.id])
         XCTAssertEqual(request.unresolved.map(\.id), [entries[1].track.id])
         XCTAssertEqual(request.state, .waiting)
+    }
+
+    func testSaveOfATrackWhoseRowKeyAloneBrokeWaitsForTheRepair() async throws {
+        let (store, entries) = try fixture()
+        let transfer = try await hostTransfer(store)
+        try rekeyStoredHostEntry(entries[1].track.id, to: "broken-key", in: store)
+        let library = try XCTUnwrap(transfer.hostConnection?.library)
+        transfer.saveRequests = [OfflineSaveRequest(id: "track:track-2", library: library, entries: [entries[1]], manual: true)]
+        transfer.saveRetryInterval = .seconds(60)
+        transfer.resumeSaves()
+        try await settled(transfer)
+        XCTAssertEqual(transfer.saveRequests.first?.state, .waiting)
+        transfer.stopSaveWorker()
     }
 
     func testRowTheWholeCatalogLeftUnreadableFailsUntilAskedAgain() async throws {

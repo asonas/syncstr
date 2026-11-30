@@ -64,11 +64,13 @@ struct SavedAudioPin: Hashable, Sendable {
 
 struct CatalogSnapshot {
     var catalog: LocalCatalog
-    /// Track IDs (row keys) of stored host entries that could not be read and were left out of `catalog`.
+    /// Track IDs of stored host entries that could not be read and were left out of `catalog`: the row keys,
+    /// and the track a payload names when it differs from its key.
     var unreadableIDs: Set<String> = []
     /// Unreadable rows with no key, which no save can be matched to.
     var unreadableWithoutID = 0
-    var unreadableEntries: Int { unreadableIDs.count + unreadableWithoutID }
+    /// The number of unreadable rows. A row whose key and payload disagree adds two IDs and counts once.
+    var unreadableEntries = 0
 
     /// Whether a track missing from `catalog` may be one of the unreadable rows rather than gone from the host.
     func mayHold(_ id: String) -> Bool { unreadableIDs.contains(id) || unreadableWithoutID > 0 }
@@ -236,18 +238,28 @@ final class CatalogDatabase {
             // so a connected catalog can be fetched again in full and their saves can wait for it.
             var unreadable = Set<String>()
             var withoutID = 0
+            var unreadableRows = 0
             catalog.entries = try rows("SELECT id, payload FROM host_entries ORDER BY position").compactMap { row in
                 guard let key = row[0] else {
                     withoutID += 1
+                    unreadableRows += 1
                     return nil
                 }
                 guard let entry = Self.storedHostEntry(key: key, payload: row[1]) else {
                     unreadable.insert(key)
+                    // When only the key broke, the payload still names the track, and a save of it waits for the repair.
+                    if let named = row[1].flatMap({ try? JSONDecoder().decode(LocalEntry.self, from: Data($0.utf8)) })?.track.id {
+                        unreadable.insert(named)
+                    }
+                    unreadableRows += 1
                     return nil
                 }
                 return entry
             }
-            return CatalogSnapshot(catalog: catalog, unreadableIDs: unreadable, unreadableWithoutID: withoutID)
+            // A payload can name a track that another, readable row holds.
+            unreadable.subtract(catalog.entries.map(\.track.id))
+            return CatalogSnapshot(catalog: catalog, unreadableIDs: unreadable, unreadableWithoutID: withoutID,
+                                   unreadableEntries: unreadableRows)
         }
     }
 
