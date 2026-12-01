@@ -89,7 +89,9 @@ extension Library {
         guard let catalog = localCatalog else { return nil }
         let own = transfer.saveRequests.first { $0.library == catalog.id && $0.id == scope }
         if let own, own.isPending || own.state == .failed { return own }
-        guard tracks.count == 1, let track = tracks.first else { return own }
+        // Only a track's own entry point looks at other requests. An album or a playlist of one track would take
+        // another request's failure for its own, and its retry would start a save under the album's scope.
+        guard tracks.count == 1, let track = tracks.first, scope == "track:" + track.id else { return own }
         // A request of another scope, such as the album, describes this track only by the track's own state
         // and its own failure. The failure comes first: it shows whether or not the track still has a copy,
         // and whatever an earlier request of the track's own scope ended as.
@@ -203,18 +205,25 @@ extension LocalTransfer {
             var updated = saveRequests.filter { $0.library != catalog.id || $0.id != scope }
             let request = OfflineSaveRequest(id: scope, library: catalog.id, entries: entries, unresolved: unresolved,
                                              manual: true, trackFailures: failures)
-            // The tracks tried again are this request's now. Another request, such as the album a track failed in,
-            // gives up their failures, so the album does not go on showing a failure that the retry settles.
+            // The tracks tried again are this request's now. They leave every other request they had failed in,
+            // such as the album, the way a removed track does. Left in, the album would show a failure the retry
+            // settles, or save the track itself with what it remembers of it, even after this request is cancelled.
             let retried = Set(entries.map(\.track.id)).union(unresolved.map(\.id))
-            for index in updated.indices where updated[index].library == catalog.id
-                && updated[index].trackFailures.keys.contains(where: retried.contains) {
-                let failures = updated[index].trackFailures
-                updated[index].unresolved.removeAll { retried.contains($0.id) && failures[$0.id] != nil }
-                updated[index].trackFailures = failures.filter { !retried.contains($0.key) }
-                if updated[index].state == .failed, updated[index].trackFailures.isEmpty {
-                    // Complete when nothing else is left; otherwise the worker saves the rest, the retried track included.
-                    updated[index].state = updated[index].unresolved.isEmpty
-                        && updated[index].entries.allSatisfy({ updated[index].completed.contains($0.trackSaveIdentity) }) ? .complete : .waiting
+            for index in updated.indices where updated[index].library == catalog.id {
+                let moved = retried.intersection(updated[index].trackFailures.keys)
+                if moved.isEmpty { continue }
+                let remaining = updated[index].entries.filter { !moved.contains($0.track.id) }
+                updated[index].unresolved.removeAll { moved.contains($0.id) }
+                updated[index].trackFailures = updated[index].trackFailures.filter { !moved.contains($0.key) }
+                if remaining.isEmpty && updated[index].unresolved.isEmpty && updated[index].trackFailures.isEmpty {
+                    updated[index].state = .cancelled
+                } else {
+                    updated[index].entries = remaining
+                    updated[index].completed.formIntersection(remaining.map(\.trackSaveIdentity))
+                    if updated[index].state == .failed, updated[index].trackFailures.isEmpty {
+                        updated[index].state = updated[index].unresolved.isEmpty
+                            && remaining.allSatisfy({ updated[index].completed.contains($0.trackSaveIdentity) }) ? .complete : .waiting
+                    }
                 }
             }
             updated.append(request)
