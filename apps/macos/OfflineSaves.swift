@@ -808,6 +808,34 @@ struct OfflineSaveControls: View {
     private var failed: Bool { progress.failed }
 
     var body: some View {
+#if os(macOS)
+        if iconOnly && !removalPending && progress.offersSave {
+            Button {
+                Task { await library.transfer.requestSave(tracks, scope: scope) }
+            } label: {
+                Image(failed ? "regen-circle-alert" : "regen-cloud-download")
+                    .resizable().renderingMode(.template).scaledToFit().frame(width: 20, height: 20)
+                    .frame(width: 36, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(failed ? "保存を再試行" : "この端末に保存")
+            .accessibilityValue(saveStatus)
+            .help((failed ? "保存を再試行" : "この端末に保存") + "・" + saveStatus)
+            .contextMenu {
+                Text(saveStatus)
+                if tracks.contains(where: library.canRemoveLocalCopy) {
+                    Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = tracks }
+                }
+            }
+        } else {
+            saveControls
+        }
+#else
+        saveControls
+#endif
+    }
+
+    @ViewBuilder private var saveControls: some View {
         if compact || iconOnly {
             Menu {
                 Text(saveStatus)
