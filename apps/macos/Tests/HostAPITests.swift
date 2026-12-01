@@ -952,7 +952,7 @@ final class HostAPITests: XCTestCase {
             let invalid = LocalEntry(track: Track(id: "track-b", title: "Fixture", artist: nil, size: 3), sha256: String(repeating: "b", count: 64))
             let request = OfflineSaveRequest(id: "album", library: libraryID, entries: [invalid, valid],
                                              completed: [invalid.saveIdentity, valid.saveIdentity], state: state,
-                                             error: state == .failed ? "Old v5 track failed" : nil)
+                                             trackFailures: state == .failed ? [invalid.track.id: "Old v5 track failed"] : [:])
             let url = files.root.appendingPathComponent("offline-saves.json")
             try JSONEncoder().encode([request]).write(to: url)
             let library = makeLibrary(localStore: files)
@@ -965,7 +965,7 @@ final class HostAPITests: XCTestCase {
                 XCTAssertEqual(restored.entries, [valid])
                 XCTAssertEqual(restored.completed, [valid.saveIdentity])
                 XCTAssertEqual(restored.state, .waiting, "restored from \(state)")
-                XCTAssertNil(restored.error)
+                XCTAssertEqual(restored.trackFailures, [:])
             }
         }
         let files = store()
@@ -988,15 +988,20 @@ final class HostAPITests: XCTestCase {
         try files.prepare()
         let valid = LocalEntry(track: Track(id: "track-a", title: "Fixture", artist: nil, suffix: "wav", size: 3), sha256: audioSHA256)
         let url = files.root.appendingPathComponent("offline-saves.json")
-        try JSONEncoder().encode([OfflineSaveRequest(id: "album", library: libraryID, entries: [valid],
-                                                     state: .failed, error: "Storage is full")]).write(to: url)
+        // A queue from before failures were kept per track: the request has one message and no failed IDs.
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            OfflineSaveRequest(id: "album", library: libraryID, entries: [valid], state: .failed))) as? [String: Any])
+        old["trackFailures"] = nil
+        old["error"] = "Storage is full"
+        try JSONSerialization.data(withJSONObject: [old]).write(to: url)
         let library = makeLibrary(localStore: files)
         library.transfer.setSavesBackgrounded(true)
         let persisted = try JSONDecoder().decode([OfflineSaveRequest].self, from: Data(contentsOf: url))
         for queue in [library.transfer.saveRequests, persisted] {
             let restored = try XCTUnwrap(queue.first)
             XCTAssertEqual(restored.state, .failed)
-            XCTAssertEqual(restored.error, "Storage is full")
+            // The track that was not saved is the one that failed.
+            XCTAssertEqual(restored.trackFailures, [valid.track.id: "Storage is full"])
         }
     }
 

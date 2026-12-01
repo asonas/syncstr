@@ -685,7 +685,7 @@ struct LibraryView: View {
                request.state != .complete && !library.hasManagedCopy(track) {
                 Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
                     .font(.caption).foregroundStyle(.secondary)
-                    .help(request.error ?? "保存操作から中止または再試行できます")
+                    .help(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます")
             } else if library.localFiles[track.id] != nil {
                 Text("保存済み").font(.caption).foregroundStyle(.secondary)
             }

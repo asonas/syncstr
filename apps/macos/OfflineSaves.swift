@@ -7,35 +7,39 @@ struct OfflineSaveRequest: Codable, Identifiable {
     var library: String
     var entries: [LocalEntry]
     var completed: Set<String> = []
+    /// `failed` is written only when a pass has ended with nothing waiting and `trackFailures` is not empty.
     var state: State = .waiting
-    var error: String?
     /// Tracks whose stored rows were unreadable when the save was asked for. Their content is unknown
-    /// until the catalog is read again. An older version decodes the queue without this field and writes it
-    /// back, so these tracks are lost after a downgrade; keeping them through one is not a requirement.
+    /// until the catalog is read again. One that failed stays here with its message in `trackFailures`,
+    /// so a retry can ask for it again even when the displayed list no longer shows it.
     var unresolved: [Track] = []
     /// A save the person asked for, which may use cellular data. It stays manual across retries.
     var manual = false
-    /// Track IDs that cannot be saved, such as a track the host removed. They are not tried again in this request.
-    var failedTracks: Set<String> = []
+    /// Why each track that cannot be saved failed, by track ID. They are not tried again in this request.
+    var trackFailures: [String: String] = [:]
 
     var isPending: Bool { [.waiting, .wifi, .saving].contains(state) }
     var trackCount: Int {
-        entries.count + unresolved.count + failedTracks.filter { id in !entries.contains { $0.track.id == id } }.count
+        entries.count + unresolved.count + trackFailures.keys.filter { id in
+            !entries.contains { $0.track.id == id } && !unresolved.contains { $0.id == id }
+        }.count
     }
 
     init(id: String, library: String, entries: [LocalEntry], completed: Set<String> = [], state: State = .waiting,
-         error: String? = nil, unresolved: [Track] = [], manual: Bool = false) {
+         unresolved: [Track] = [], manual: Bool = false, trackFailures: [String: String] = [:]) {
         self.id = id
         self.library = library
         self.entries = entries
         self.completed = completed
         self.state = state
-        self.error = error
         self.unresolved = unresolved
         self.manual = manual
+        self.trackFailures = trackFailures
     }
 
-    private enum CodingKeys: String, CodingKey { case id, library, entries, completed, state, error, unresolved, manual, failedTracks }
+    private enum CodingKeys: String, CodingKey { case id, library, entries, completed, state, unresolved, manual, trackFailures }
+    /// Written until failures were kept per track: one message for the request and the IDs that failed.
+    private enum EarlierKeys: String, CodingKey { case error, failedTracks }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -44,10 +48,21 @@ struct OfflineSaveRequest: Codable, Identifiable {
         entries = try container.decode([LocalEntry].self, forKey: .entries)
         completed = try container.decode(Set<String>.self, forKey: .completed)
         state = try container.decode(State.self, forKey: .state)
-        error = try container.decodeIfPresent(String.self, forKey: .error)
         unresolved = try container.decodeIfPresent([Track].self, forKey: .unresolved) ?? []
         manual = try container.decodeIfPresent(Bool.self, forKey: .manual) ?? false
-        failedTracks = try container.decodeIfPresent(Set<String>.self, forKey: .failedTracks) ?? []
+        if let failures = try container.decodeIfPresent([String: String].self, forKey: .trackFailures) {
+            trackFailures = failures
+        } else {
+            let earlier = try decoder.container(keyedBy: EarlierKeys.self)
+            let message = try earlier.decodeIfPresent(String.self, forKey: .error) ?? LocalMusicError.invalidData.localizedDescription
+            var failed = try earlier.decodeIfPresent(Set<String>.self, forKey: .failedTracks) ?? []
+            // A failed request from before the IDs were kept does not say which track failed.
+            if failed.isEmpty, state == .failed {
+                failed = Set(entries.filter { !completed.contains($0.trackSaveIdentity) && !completed.contains($0.saveIdentity) }.map(\.track.id))
+                    .union(unresolved.map(\.id))
+            }
+            trackFailures = Dictionary(uniqueKeysWithValues: failed.map { ($0, message) })
+        }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -57,10 +72,9 @@ struct OfflineSaveRequest: Codable, Identifiable {
         try container.encode(entries, forKey: .entries)
         try container.encode(completed, forKey: .completed)
         try container.encode(state, forKey: .state)
-        try container.encodeIfPresent(error, forKey: .error)
         try container.encode(unresolved, forKey: .unresolved)
         try container.encode(manual, forKey: .manual)
-        try container.encode(failedTracks, forKey: .failedTracks)
+        try container.encode(trackFailures, forKey: .trackFailures)
     }
 }
 
@@ -74,14 +88,18 @@ extension Library {
               var request = transfer.saveRequests.last(where: { request in
                   request.library == catalog.id
                       && (request.entries.contains { $0.track.id == track.id } || request.unresolved.contains { $0.id == track.id }
-                          || request.failedTracks.contains(track.id))
+                          || request.trackFailures[track.id] != nil)
                       && request.state != .complete && request.state != .cancelled
               }) else { return nil }
-        // A request of another scope, such as the album, describes this track only by the track's own state.
-        if request.failedTracks.contains(track.id) {
+        // A request of another scope, such as the album, describes this track only by the track's own state
+        // and its own failure.
+        if let failure = request.trackFailures[track.id] {
             request.state = .failed
+            request.trackFailures = [track.id: failure]
         } else if request.state == .failed {
             return nil
+        } else {
+            request.trackFailures = [:]
         }
         return request
     }
@@ -149,12 +167,13 @@ extension LocalTransfer {
             // A retry carries the tracks of the earlier request, including ones the displayed list no longer shows.
             let previous = saveRequests.first { $0.library == catalog.id && $0.id == scope && $0.state != .cancelled && $0.state != .complete }
             var wanted = tracks
-            var failedTracks = Set<String>()
+            // A track the catalog no longer has stays failed, with the message it failed with.
+            var failures: [String: String] = [:]
             if let previous {
                 wanted += previous.entries.map(\.track) + previous.unresolved
                 let known = Set(wanted.map(\.id))
-                for id in previous.failedTracks where !known.contains(id) {
-                    if let entry = byID[id] { wanted.append(entry.track) } else { failedTracks.insert(id) }
+                for (id, message) in previous.trackFailures where !known.contains(id) {
+                    if let entry = byID[id] { wanted.append(entry.track) } else { failures[id] = message }
                 }
             }
             var entries: [LocalEntry] = []
@@ -164,15 +183,16 @@ extension LocalTransfer {
                 if let entry = byID[track.id] { entries.append(entry) }
                 // A missing track may be an unreadable row, so it waits for the catalog to be read again.
                 else if snapshot.mayHold(track.id) { unresolved.append(track) }
-                else if previous != nil { failedTracks.insert(track.id) }
+                else if let previous {
+                    failures[track.id] = previous.trackFailures[track.id] ?? LocalMusicError.invalidData.localizedDescription
+                }
                 else { throw LocalMusicError.invalidData }
             }
             guard !entries.isEmpty || !unresolved.isEmpty else { throw LocalMusicError.invalidData }
             stopSaveWorker()
             var updated = saveRequests.filter { $0.library != catalog.id || $0.id != scope }
-            var request = OfflineSaveRequest(id: scope, library: catalog.id, entries: entries, unresolved: unresolved, manual: true)
-            request.failedTracks = failedTracks
-            if !failedTracks.isEmpty { request.error = LocalMusicError.invalidData.localizedDescription }
+            let request = OfflineSaveRequest(id: scope, library: catalog.id, entries: entries, unresolved: unresolved,
+                                             manual: true, trackFailures: failures)
             updated.append(request)
             try persistSaves(updated)
             resumeSaves(explicit: scope)
@@ -204,21 +224,24 @@ extension LocalTransfer {
         let ids = Set(tracks.map(\.id))
         var updated = saveRequests
         for index in updated.indices where updated[index].entries.contains(where: { ids.contains($0.track.id) })
-            || updated[index].unresolved.contains(where: { ids.contains($0.id) }) || !updated[index].failedTracks.isDisjoint(with: ids) {
+            || updated[index].unresolved.contains(where: { ids.contains($0.id) })
+            || updated[index].trackFailures.keys.contains(where: ids.contains) {
             if let library = hostConnection?.library ?? retainedHostLibrary, updated[index].library != library { continue }
             let remaining = updated[index].entries.filter { !ids.contains($0.track.id) }
             updated[index].unresolved.removeAll { ids.contains($0.id) }
-            // A removed track no longer counts as failed, so a later retry of the album does not bring it back.
-            updated[index].failedTracks.subtract(ids)
-            if remaining.isEmpty && updated[index].unresolved.isEmpty && updated[index].failedTracks.isEmpty {
+            // A removed track no longer counts as failed, so its message goes with it and a later retry of the
+            // album does not bring the track back.
+            for id in ids { updated[index].trackFailures[id] = nil }
+            if remaining.isEmpty && updated[index].unresolved.isEmpty && updated[index].trackFailures.isEmpty {
                 updated[index].state = .cancelled
             } else {
                 updated[index].entries = remaining
                 updated[index].completed.formIntersection(remaining.map { usesHostCatalog ? $0.trackSaveIdentity : $0.saveIdentity })
-                if updated[index].state == .failed, updated[index].failedTracks.isEmpty, updated[index].unresolved.isEmpty,
-                   remaining.allSatisfy({ updated[index].completed.contains(usesHostCatalog ? $0.trackSaveIdentity : $0.saveIdentity) }) {
-                    updated[index].state = .complete
-                    updated[index].error = nil
+                if updated[index].state == .failed, updated[index].trackFailures.isEmpty {
+                    // Nothing failed any more: the request is complete, unless something is left that the worker has to look at.
+                    updated[index].state = updated[index].unresolved.isEmpty
+                        && remaining.allSatisfy({ updated[index].completed.contains(usesHostCatalog ? $0.trackSaveIdentity : $0.saveIdentity) })
+                        ? .complete : .waiting
                 }
             }
         }
@@ -241,17 +264,19 @@ extension LocalTransfer {
             for index in restored.indices {
                 let entries = restored[index].entries.filter(LocalMusicStore.valid)
                 if entries.count != restored[index].entries.count {
+                    for dropped in restored[index].entries where !LocalMusicStore.valid(dropped) {
+                        restored[index].trackFailures[dropped.track.id] = nil
+                    }
                     restored[index].entries = entries
                     restored[index].completed.formIntersection(entries.flatMap { [$0.saveIdentity, $0.trackSaveIdentity] })
-                    // The failure may have come from a dropped entry; let the worker check the rest again.
-                    if restored[index].state == .failed {
-                        restored[index].state = .waiting
-                        restored[index].error = nil
-                    }
                 }
-                if restored[index].state == .saving { restored[index].state = .waiting }
+                // A failed request with no failure left, for example when the failure came from a dropped entry,
+                // has nothing to show or retry, so the worker checks the rest again.
+                if restored[index].state == .saving || (restored[index].state == .failed && restored[index].trackFailures.isEmpty) {
+                    restored[index].state = .waiting
+                }
             }
-            restored.removeAll { $0.entries.isEmpty && $0.unresolved.isEmpty && $0.failedTracks.isEmpty }
+            restored.removeAll { $0.entries.isEmpty && $0.unresolved.isEmpty && $0.trackFailures.isEmpty }
             try persistSaves(restored)
         } catch { status = "保存待ちを読み込めませんでした。\(error.localizedDescription)" }
     }
@@ -342,21 +367,23 @@ extension LocalTransfer {
                     guard saveRequests[index].library == catalog.id, saveRequests[index].isPending else { continue }
                     try Task.checkCancellation()
                     let automatic = !saveRequests[index].manual && saveRequests[index].id != explicit
-                    var failure: String?
                     // `waiting` keeps the request pending; `holdDownloads` stops fetching for the rest of it.
                     // A track that waits for the catalog only sets `waiting`, so healthy tracks after it still download.
                     var waiting = false
                     var holdDownloads = false
                     var stillUnresolved: [Track] = []
                     for track in saveRequests[index].unresolved {
-                        if let entry = byID[track.id] {
+                        if saveRequests[index].trackFailures[track.id] != nil {
+                            stillUnresolved.append(track)
+                        } else if let entry = byID[track.id] {
                             if !saveRequests[index].entries.contains(where: { $0.track.id == track.id }) { saveRequests[index].entries.append(entry) }
                         } else if waitsForRepair(track.id) {
                             stillUnresolved.append(track)
                             waiting = true
                         } else {
-                            saveRequests[index].failedTracks.insert(track.id)
-                            failure = unrepairable.contains(track.id) ? unusable : LocalMusicError.invalidData.localizedDescription
+                            stillUnresolved.append(track)
+                            saveRequests[index].trackFailures[track.id] = unrepairable.contains(track.id)
+                                ? unusable : LocalMusicError.invalidData.localizedDescription
                         }
                     }
                     saveRequests[index].unresolved = stillUnresolved
@@ -365,17 +392,13 @@ extension LocalTransfer {
                         var entry = requested
                         try Task.checkCancellation()
                         guard saveGeneration == token else { return }
-                        if request.failedTracks.contains(requested.track.id) {
-                            failure = failure ?? request.error ?? LocalMusicError.invalidData.localizedDescription
-                            continue
-                        }
+                        if request.trackFailures[requested.track.id] != nil { continue }
                         saveRequests[index].completed.remove(entry.trackSaveIdentity)
                         do {
                             guard let current = byID[requested.track.id], current.sha256 == requested.sha256 else {
                                 if byID[requested.track.id] == nil && waitsForRepair(requested.track.id) { waiting = true; continue }
-                                saveRequests[index].failedTracks.insert(requested.track.id)
                                 if unrepairable.contains(requested.track.id) {
-                                    failure = unusable
+                                    saveRequests[index].trackFailures[requested.track.id] = unusable
                                     continue
                                 }
                                 throw LocalMusicError.invalidData
@@ -424,7 +447,6 @@ extension LocalTransfer {
                                     continue
                                 }
                                 saveRequests[index].state = .saving
-                                saveRequests[index].error = nil
                                 try persistSaves(saveRequests)
                                 if let source = makeLibrarySource() {
                                     saveSource = source
@@ -452,21 +474,19 @@ extension LocalTransfer {
                             else {
                                 // A track that cannot be saved is not tried again in this request, so a request
                                 // still waiting for other tracks does not repeat a download that fails.
-                                saveRequests[index].failedTracks.insert(requested.track.id)
-                                failure = (error as? CocoaError)?.code == .fileWriteOutOfSpace
+                                saveRequests[index].trackFailures[requested.track.id] = (error as? CocoaError)?.code == .fileWriteOutOfSpace
                                     ? "この端末の空き容量が不足しているため保存できません。空き容量を増やして再試行してください。"
                                     : error.localizedDescription
                             }
-                            saveRequests[index].error = error.localizedDescription
                         }
                     }
                     guard saveGeneration == token else { return }
                     // A track that failed, including one still missing from a whole catalog, keeps the request from completing.
-                    let finished = saveRequests[index].unresolved.isEmpty && saveRequests[index].failedTracks.isEmpty
+                    let finished = saveRequests[index].unresolved.isEmpty && saveRequests[index].trackFailures.isEmpty
                         && saveRequests[index].entries.allSatisfy { self.saveRequests[index].completed.contains($0.trackSaveIdentity) }
-                    // A request fails only when no track can still progress.
-                    saveRequests[index].state = finished ? .complete : waiting ? (saveRequests[index].state == .wifi ? .wifi : .waiting) : .failed
-                    if let failure { saveRequests[index].error = failure }
+                    // A request fails only when no track can still progress and some track failed.
+                    saveRequests[index].state = finished ? .complete
+                        : waiting || saveRequests[index].trackFailures.isEmpty ? (saveRequests[index].state == .wifi ? .wifi : .waiting) : .failed
                     try persistSaves(saveRequests)
                 }
             } catch is CancellationError {
@@ -640,13 +660,15 @@ extension LocalTransfer {
             request.unresolved = []
             guard !request.entries.isEmpty else { return nil }
             request.completed.formIntersection(request.entries.map(\.trackSaveIdentity))
-            request.failedTracks.formIntersection(request.entries.map(\.track.id))
+            // The failures of removed tracks go with them.
+            let left = Set(request.entries.map(\.track.id))
+            request.trackFailures = request.trackFailures.filter { left.contains($0.key) }
             // Kept only so the leftover files can be removed again; it must not start saving them.
-            if request.isPending { request.state = request.failedTracks.isEmpty ? .complete : .failed }
+            if request.isPending || request.state == .failed { request.state = request.trackFailures.isEmpty ? .complete : .failed }
             return request
         }
         // The queue file sits in the same folder; when nothing could be removed, writing it would fail the same way.
-        let stateOf = { (requests: [OfflineSaveRequest]) in requests.map { [$0.state.rawValue] + $0.failedTracks.sorted() } }
+        let stateOf = { (requests: [OfflineSaveRequest]) in requests.map { [$0.state.rawValue] + $0.trackFailures.keys.sorted() } }
         if kept.map(\.entries) != saveRequests.map(\.entries) || saveRequests.contains(where: { !$0.unresolved.isEmpty })
             || stateOf(kept) != stateOf(saveRequests) {
             // Kept in memory even when the write fails, so the leftovers are not saved again in this session.
@@ -670,13 +692,18 @@ struct OfflineSaveControls: View {
     private var total: Int { progress.total }
     private var allSaved: Bool { progress.allSaved }
     private var removalPending: Bool { tracks.contains(where: library.isLocalCopyRemovalPending) }
+    /// A track shows why it failed; an album or a playlist shows how many of its tracks failed.
+    private var failure: String? {
+        guard let failures = request?.trackFailures, !failures.isEmpty else { return nil }
+        return compact ? tracks.first.flatMap { failures[$0.id] } : "\(failures.count)曲を保存できませんでした"
+    }
 
     var body: some View {
         if compact || iconOnly {
             Menu {
                 Text(saveStatus)
                 if !removalPending {
-                    if let request, let error = request.error { Text(error) }
+                    if let failure, failure != saveStatus { Text(failure) }
                     if pending, let request {
                         Button(request.trackCount > tracks.count ? "アルバム全体の保存を中止" : "保存を中止") {
                             library.transfer.cancelSave(request)
@@ -721,14 +748,14 @@ struct OfflineSaveControls: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if !compact { Text("\(saved)/\(total)曲を保存済み").font(.caption).monospacedDigit() }
                 Button(compact && request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
-                if !compact, let error = request.error { Text(error).font(.caption).foregroundStyle(.secondary) }
+                if !compact, let failure { Text(failure).font(.caption).foregroundStyle(.secondary) }
             } else if allSaved {
                 Text(compact ? "保存済み" : "\(saved)曲を保存済み").font(.caption).foregroundStyle(.secondary)
             } else {
                 if saved > 0 { Text("\(saved)/\(total)曲を保存済み").font(.caption) }
                 if let request, request.state == .failed {
-                    Text(compact ? "保存できませんでした" : request.error ?? "保存できませんでした").font(.caption).foregroundStyle(.secondary)
-                        .help(request.error ?? "保存できませんでした")
+                    Text(compact ? "保存できませんでした" : failure ?? "保存できませんでした").font(.caption).foregroundStyle(.secondary)
+                        .help(failure ?? "保存できませんでした")
                 }
                 Button {
                     Task { await library.transfer.requestSave(tracks, scope: scope) }
@@ -765,7 +792,7 @@ struct OfflineSaveControls: View {
         case .wifi: return "Wi-Fi接続待ち"
         case .waiting: return "接続待ち"
         case .saving: return "保存中・\(saved)/\(total)曲を保存済み"
-        case .failed: return "保存できませんでした"
+        case .failed: return compact ? "保存できませんでした" : failure ?? "保存できませんでした"
         default: return saved > 0 ? "\(saved)/\(total)曲を保存済み" : "未保存"
         }
     }
