@@ -126,7 +126,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 Each run creates its own Simulator, reboots it after initial data migration,
 and deletes it on success or failure. Before each test phase,
 the runner checks readiness and boots the same owned device again if Xcode left
-it shut down. Readiness checks retain their 180-second timeout. Boot/restart
+it shut down. Boot-status and readiness checks allow 420 seconds. Boot/restart
 preparation failures are classified as Simulator infrastructure
 failures; after cleanup, verification retries once with a fresh device. Actual
 test failures rerun once with `-retry-tests-on-failure -test-iterations 2`, with
@@ -139,10 +139,13 @@ Passing fallback tests appear as flaky; a repeated crash, failure, skipped test,
 or another test that already exhausted its retry still fails the run.
 Cleanup has a 60-second timeout per command. UI execution and its crash fallback
 each allow 1800 seconds; unit, responsiveness, and other commands retain their
-1200-second limits, and readiness checks retain 180 seconds. Completed UI phases
+1200-second limits, and boot-status and readiness checks allow 420 seconds. Completed UI phases
 in weekly runs 42438084095 and 42454766252 took 901.740–1126.470 seconds;
 run 42434464322 hit the old 1200-second UI limit without a readable result.
 The 1800-second limit gives the largest completed phase about 60% headroom.
+Since 2026-11-20 a first boot on hosted runners took 160–201 seconds, and weekly
+run 46323253338 hit the old 180-second boot-status limit on both attempts before
+any test ran. The 420-second limit is about twice the longest wait observed.
 
 The CI job allows 100 minutes. Across those three weekly runs, the largest
 measured non-UI job duration was 1480.530 seconds (iPhone run 42454766252:

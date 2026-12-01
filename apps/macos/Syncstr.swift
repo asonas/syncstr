@@ -37,6 +37,7 @@ struct LibraryView: View {
     @State private var hoveredTrack: String?
     @State private var albumScrollPosition = ScrollPosition(idType: String.self)
     @State private var expandedFolders = Set<String>()
+    @State private var queueSearch = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -88,6 +89,7 @@ struct LibraryView: View {
         .focusedSceneObject(library)
         .toolbarBackground(.hidden, for: .windowToolbar)
         .task { await library.restoreLibrary() }
+        .onChange(of: library.showingNowPlaying) { queueSearch = "" }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await library.restoreLibrary() }
             if library.transfer.hasHostActivity { library.transfer.refreshConnection() }
@@ -126,7 +128,7 @@ struct LibraryView: View {
     }
 
     private var searchPlaceholder: String {
-        library.selectedPlaylist == nil ? "\(library.destination.rawValue)を検索" : "曲を検索"
+        library.showingNowPlaying || library.selectedPlaylist != nil ? "曲を検索" : "\(library.destination.rawValue)を検索"
     }
 
     private var contentHeader: some View {
@@ -144,7 +146,8 @@ struct LibraryView: View {
                 if showingAlbumGrid {
                     if library.destination != .recentlyAdded { albumSortMenu }
                 }
-                LibrarySearchField(text: $library.search, placeholder: searchPlaceholder)
+                LibrarySearchField(text: library.showingNowPlaying ? $queueSearch : $library.search,
+                                   placeholder: searchPlaceholder)
                     .frame(minWidth: 120, idealWidth: 240, maxWidth: 240)
                     .layoutPriority(-1)
             }
@@ -631,16 +634,15 @@ struct LibraryView: View {
         }
     }
 
-    private func trackRows(_ tracks: [Track], showArtist: Bool = true, preservingQueue: Bool = false) -> some View {
+    private func trackRows(_ tracks: [Track], showArtist: Bool = true) -> some View {
         LazyVStack(spacing: 0) {
-            trackRowContents(tracks, showArtist: showArtist, preservingQueue: preservingQueue)
+            trackRowContents(tracks, showArtist: showArtist)
         }
     }
 
-    private func trackRowContents(_ tracks: [Track], showArtist: Bool, preservingQueue: Bool = false) -> some View {
+    private func trackRowContents(_ tracks: [Track], showArtist: Bool) -> some View {
         ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
-            trackRow(track, index: index, play: { library.play(track, in: preservingQueue ? nil : tracks) },
-                     showArtist: showArtist)
+            trackRow(track, index: index, play: { library.play(track, in: tracks) }, showArtist: showArtist)
                 .overlay(alignment: .bottom) { rule }
         }
     }
@@ -756,21 +758,51 @@ struct LibraryView: View {
                         }
                     }
                     seeking
-                    HStack(spacing: 20) {
-                        Toggle("シャッフル", isOn: Binding(
-                            get: { library.shuffled }, set: { library.setShuffle($0) }
-                        ))
-                        Picker("リピート", selection: $library.repeatMode) {
-                            ForEach(PlaybackRepeat.allCases, id: \.self) { mode in
-                                Text(mode.rawValue).tag(mode)
-                            }
-                        }.pickerStyle(.menu)
-                        Slider(value: Binding(
-                            get: { library.volume }, set: { library.setVolume($0) }
-                        ), in: 0...1) { Text("音量") }
-                            .frame(maxWidth: 180)
+                    HStack(spacing: 16) {
+                        Button { library.setShuffle(!library.shuffled) } label: {
+                            Image(systemName: "shuffle").frame(width: 32, height: 32)
+                                .foregroundStyle(library.shuffled ? Studio.signal : AppearanceColors.primary)
+                        }
+                        .buttonBorderShape(.circle)
+                        .help("シャッフル")
+                        .accessibilityLabel("シャッフル")
+                        .accessibilityAddTraits(library.shuffled ? .isSelected : [])
+                        Button { library.repeatMode = library.repeatMode.next } label: {
+                            MacIcon("repeat").frame(width: 32, height: 32)
+                                .foregroundStyle(library.repeatMode == .off ? AppearanceColors.primary : Studio.signal)
+                                .overlay(alignment: .topTrailing) {
+                                    if library.repeatMode == .one {
+                                        Text("1").font(.system(size: 10, weight: .bold)).foregroundStyle(Studio.signal)
+                                    }
+                                }
+                        }
+                        .buttonBorderShape(.circle)
+                        .help("リピート: \(library.repeatMode.rawValue)")
+                        .accessibilityLabel("リピート")
+                        .accessibilityValue(library.repeatMode.rawValue)
+                        Spacer(minLength: 0)
+                        HStack(spacing: 8) {
+                            MacIcon("volume").foregroundStyle(Studio.fog)
+                            Slider(value: Binding(
+                                get: { library.volume }, set: { library.setVolume($0) }
+                            ), in: 0...1) { Text("音量") }
+                                .labelsHidden()
+                                .frame(width: 180)
+                        }
                     }
-                    trackRows(library.queue, showArtist: false, preservingQueue: true)
+                    let rows = Array(library.queue.enumerated()).filter { _, track in
+                        queueSearch.isEmpty || track.title.localizedStandardContains(queueSearch)
+                            || (track.artist ?? "アーティスト不明").localizedStandardContains(queueSearch)
+                    }
+                    LazyVStack(spacing: 0) {
+                        ForEach(rows, id: \.element.id) { index, track in
+                            trackRow(track, index: index, play: { library.play(track) }, showArtist: false)
+                                .overlay(alignment: .bottom) { rule }
+                        }
+                    }
+                    if rows.isEmpty && !queueSearch.isEmpty {
+                        Text("一致する曲がありません。").foregroundStyle(Studio.fog)
+                    }
                     if let failure = library.playbackFailure {
                         Text(failure).foregroundStyle(Studio.fog)
                         Button("再試行", action: library.resumePlayback)
