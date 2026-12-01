@@ -449,6 +449,7 @@ struct LibraryView: View {
                 }
                 Color.clear.frame(width: 40)
             }.frame(maxWidth: .infinity, minHeight: 48)
+            Color.clear.frame(width: saveStatusColumnWidth)
             Color.clear.frame(width: 32, height: 32)
         }
         .font(.system(size: 14))
@@ -624,6 +625,7 @@ struct LibraryView: View {
                                 Text("アルバム").frame(maxWidth: .infinity, alignment: .leading)
                             }
                             Text("時間").frame(width: 40, alignment: .trailing)
+                            Color.clear.frame(width: saveStatusColumnWidth)
                             Color.clear.frame(width: 32)
                         }.font(.system(size: 12)).foregroundStyle(Studio.fog)
                             .padding(.horizontal, 8).frame(height: 32).background(Studio.graphite)
@@ -646,6 +648,8 @@ struct LibraryView: View {
                 .overlay(alignment: .bottom) { rule }
         }
     }
+
+    private var saveStatusColumnWidth: CGFloat { 56 }
 
     private func trackRow(_ track: Track, index: Int, rowID: String? = nil, play: @escaping () -> Void,
                           showArtist: Bool, showAlbum: Bool = false, dense: Bool = false,
@@ -683,14 +687,18 @@ struct LibraryView: View {
             }.buttonStyle(.plain)
                 .accessibilityLabel("\(track.title)、\(track.artist ?? "アーティスト不明")、\(time(track.duration ?? 0))")
                 .accessibilityAddTraits(library.current?.id == track.id ? .isSelected : [])
-            if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
-               request.state != .complete && !library.hasManagedCopy(track) {
-                Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .help(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます")
-            } else if library.localFiles[track.id] != nil {
-                Text("保存済み").font(.caption).foregroundStyle(.secondary)
+            ZStack(alignment: .leading) {
+                Color.clear
+                if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
+                   request.state != .complete && !library.hasManagedCopy(track) {
+                    Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
+                        .help(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます")
+                } else if library.localFiles[track.id] != nil {
+                    Text("保存済み")
+                }
             }
+            .frame(width: saveStatusColumnWidth)
+            .font(.caption).foregroundStyle(.secondary)
             Menu {
                 Button("再生", action: play)
                 if library.showsOfflineSaveControls {
