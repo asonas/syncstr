@@ -114,10 +114,30 @@ extension Library {
     func saveProgress(for tracks: [Track], scope: String) -> SaveProgress {
         let request = saveRequest(for: tracks, scope: scope)
         let pending = request?.isPending ?? false
-        let failed = request?.state == .failed
+        let failures = failedSaves(for: tracks, scope: scope).count
+        // Failures other requests hold make the save one to retry, but leave a pending one pending.
+        let failed = request?.state == .failed || (!pending && failures > 0)
         var total = tracks.count
         if pending || failed, let request, request.id == scope { total = max(total, request.trackCount) }
-        return SaveProgress(saved: tracks.filter(hasManagedCopy).count, total: total, pending: pending, failed: failed)
+        return SaveProgress(saved: tracks.filter(hasManagedCopy).count, total: total, pending: pending, failed: failed,
+                            failedTracks: failures)
+    }
+
+    /// The tracks a save of this scope counts as failed, each once. A track's own entry point counts what its
+    /// menu shows. An album or a playlist counts the failures of its own request, which can name tracks the
+    /// displayed list lacks, and the displayed tracks that failed in any other request of the library, such as
+    /// one retried from its own menu.
+    func failedSaves(for tracks: [Track], scope: String) -> Set<String> {
+        guard let catalog = localCatalog else { return [] }
+        if tracks.count == 1, let track = tracks.first, scope == "track:" + track.id {
+            return Set(saveRequest(for: tracks, scope: scope)?.trackFailures.keys.map { $0 } ?? [])
+        }
+        let shown = Set(tracks.map(\.id))
+        var failed = Set<String>()
+        for request in transfer.saveRequests where request.library == catalog.id && request.state != .cancelled {
+            failed.formUnion(request.id == scope ? Set(request.trackFailures.keys) : shown.intersection(request.trackFailures.keys))
+        }
+        return failed
     }
 }
 
@@ -126,6 +146,8 @@ struct SaveProgress: Equatable {
     var total: Int
     var pending: Bool
     var failed = false
+    /// How many tracks failed, wherever the failure is held.
+    var failedTracks = 0
     var allSaved: Bool { !pending && !failed && total > 0 && saved == total }
     /// Whether saving can be asked for. A failed request can always be retried: its tracks may still have the
     /// copies of an earlier save, so the saved count alone would hide the retry.
@@ -759,9 +781,10 @@ struct OfflineSaveControls: View {
     private var removalPending: Bool { tracks.contains(where: library.isLocalCopyRemovalPending) }
     /// A track shows why it failed; an album or a playlist shows how many of its tracks failed.
     private var failure: String? {
-        guard let failures = request?.trackFailures, !failures.isEmpty else { return nil }
-        return compact ? tracks.first.flatMap { failures[$0.id] } : "\(failures.count)曲を保存できませんでした"
+        if compact { return tracks.first.flatMap { request?.trackFailures[$0.id] } }
+        return progress.failedTracks > 0 ? "\(progress.failedTracks)曲を保存できませんでした" : nil
     }
+    private var failed: Bool { progress.failed }
 
     var body: some View {
         if compact || iconOnly {
@@ -774,7 +797,7 @@ struct OfflineSaveControls: View {
                             library.transfer.cancelSave(request)
                         }
                     } else if progress.offersSave {
-                        Button(request?.state == .failed ? "保存を再試行" : "この端末に保存") {
+                        Button(failed ? "保存を再試行" : "この端末に保存") {
                             Task { await library.transfer.requestSave(tracks, scope: scope) }
                         }
                     }
@@ -787,7 +810,7 @@ struct OfflineSaveControls: View {
                     if removalPending || (pending && saved < total) {
                         ProgressView().controlSize(.small)
                     } else {
-                        Image(allSaved ? "regen-circle-check" : request?.state == .failed ? "regen-circle-alert" : compact ? "regen-dots" : "regen-cloud-download")
+                        Image(allSaved ? "regen-circle-check" : failed ? "regen-circle-alert" : compact ? "regen-dots" : "regen-cloud-download")
                             .resizable().renderingMode(.template).scaledToFit().frame(width: 20, height: 20)
                     }
                 }
@@ -818,7 +841,7 @@ struct OfflineSaveControls: View {
                 Text(compact ? "保存済み" : "\(saved)曲を保存済み").font(.caption).foregroundStyle(.secondary)
             } else {
                 if saved > 0 { Text("\(saved)/\(total)曲を保存済み").font(.caption) }
-                if let request, request.state == .failed {
+                if failed {
                     Text(compact ? "保存できませんでした" : failure ?? "保存できませんでした").font(.caption).foregroundStyle(.secondary)
                         .help(failure ?? "保存できませんでした")
                 }
@@ -834,11 +857,11 @@ struct OfflineSaveControls: View {
                             .frame(width: 32, height: 32)
 #endif
                     } else {
-                        Text(request?.state == .failed ? "保存を再試行" : compact ? "保存" : "この端末に保存")
+                        Text(failed ? "保存を再試行" : compact ? "保存" : "この端末に保存")
                     }
                 }
-                .accessibilityLabel(request?.state == .failed ? "保存を再試行" : "この端末に保存")
-                .help(request?.state == .failed ? "保存を再試行" : "この端末に保存")
+                .accessibilityLabel(failed ? "保存を再試行" : "この端末に保存")
+                .help(failed ? "保存を再試行" : "この端末に保存")
             }
             if !compact && tracks.contains(where: library.canRemoveLocalCopy) && !pending && !removalPending {
                 Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = tracks }
@@ -853,11 +876,11 @@ struct OfflineSaveControls: View {
     private var saveStatus: String {
         if removalPending { return "保存の解除待ち" }
         if allSaved { return "保存済み" }
+        if failed { return compact ? "保存できませんでした" : failure ?? "保存できませんでした" }
         switch request?.state {
         case .wifi: return "Wi-Fi接続待ち"
         case .waiting: return "接続待ち"
         case .saving: return "保存中・\(saved)/\(total)曲を保存済み"
-        case .failed: return compact ? "保存できませんでした" : failure ?? "保存できませんでした"
         default: return saved > 0 ? "\(saved)/\(total)曲を保存済み" : "未保存"
         }
     }

@@ -434,7 +434,7 @@ final class OfflineSaveTests: XCTestCase {
                                                             completed: Set(entries.dropLast().map(\.trackSaveIdentity)), state: .failed,
                                                             trackFailures: [entries[2].track.id: "fixture"])]
         let progress = library.saveProgress(for: tracks, scope: "album")
-        XCTAssertEqual(progress, SaveProgress(saved: 3, total: 3, pending: false, failed: true))
+        XCTAssertEqual(progress, SaveProgress(saved: 3, total: 3, pending: false, failed: true, failedTracks: 1))
         XCTAssertTrue(progress.offersSave)
         XCTAssertFalse(SaveProgress(saved: 1, total: 3, pending: true).offersSave, "A pending save offers cancelling instead")
         XCTAssertTrue(SaveProgress(saved: 1, total: 3, pending: false).offersSave)
@@ -584,15 +584,103 @@ final class OfflineSaveTests: XCTestCase {
             OfflineSaveRequest(id: "album", library: catalog, entries: Array(entries.prefix(2)), state: .failed,
                                trackFailures: [track.id: "fixture"])
         ]
-        // The playlist's own save ended and its only track has a copy.
+        // The playlist's own save ended and its only track has a copy. Its request stays its own: what the menu
+        // would cancel or show as pending is never the album's request.
+        XCTAssertEqual(library.saveRequest(for: [track], scope: "playlist:one")?.id, "playlist:one")
         XCTAssertEqual(library.saveRequest(for: [track], scope: "playlist:one")?.state, .complete)
+        // It counts the track as failed like any other playlist, and offers the retry.
         let progress = library.saveProgress(for: [track], scope: "playlist:one")
-        XCTAssertTrue(progress.allSaved)
-        XCTAssertFalse(progress.offersSave)
+        XCTAssertEqual(progress, SaveProgress(saved: 1, total: 1, pending: false, failed: true, failedTracks: 1))
+        XCTAssertTrue(progress.offersSave)
         // A playlist with no request of its own does not borrow the album's either.
         XCTAssertNil(library.saveRequest(for: [track], scope: "playlist:other"))
         // The track's own menu still shows the album's failure.
         XCTAssertEqual(library.saveRequest(for: [track], scope: "track:" + track.id)?.state, .failed)
+    }
+
+    /// An album failed on its second track, the track was retried from its own menu, and the retry failed too.
+    private func albumWhoseRetriedTrackFailedAgain() async throws -> (Library, LocalMusicStore, [LocalEntry]) {
+        let (store, entries) = try fixture()
+        try Data(repeating: 1, count: 1024).write(to: store.fileURL(entries[0]))
+        try store.database().saveAudioPin(entries[0])
+        let library = makeLibrary(localStore: store)
+        await library.openSavedLocalLibrary()
+        await library.inventoryTask?.value
+        let catalog = try XCTUnwrap(library.localCatalog?.id)
+        library.transfer.saveRequests = [OfflineSaveRequest(id: "album", library: catalog, entries: Array(entries.prefix(2)),
+                                                            completed: [entries[0].trackSaveIdentity], state: .failed,
+                                                            trackFailures: [entries[1].track.id: "album"])]
+        library.transfer.saveRetryInterval = .seconds(60)
+        library.transfer.setSavesBackgrounded(true)
+        await library.transfer.requestSave([entries[1].track], scope: "track:track-2")
+        // The host replaces the track's audio before the worker reaches it, so the retry fails as well.
+        let replaced = LocalEntry(track: entries[1].track, sha256: String(repeating: "f", count: 64))
+        try saveHostFixture([entries[0], replaced, entries[2]], in: store)
+        library.transfer.setSavesBackgrounded(false)
+        try await settled(library.transfer)
+        return (library, store, entries)
+    }
+
+    func testAlbumCountsATrackWhoseOwnRetryFailedAgain() async throws {
+        let (library, _, entries) = try await albumWhoseRetriedTrackFailedAgain()
+        let track = entries[1].track
+        // The track left the album's request when it was retried, so only its own request holds the failure.
+        XCTAssertEqual(library.transfer.saveRequests.first { $0.id == "album" }?.trackFailures, [:])
+        let own = library.saveRequest(for: [track], scope: "track:track-2")
+        XCTAssertEqual(own?.state, .failed)
+        XCTAssertEqual(own?.trackFailures, [track.id: LocalMusicError.invalidData.localizedDescription])
+        // The album still says one of its tracks failed, and offers the retry.
+        let progress = library.saveProgress(for: entries.prefix(2).map(\.track), scope: "album")
+        XCTAssertEqual(progress, SaveProgress(saved: 1, total: 2, pending: false, failed: true, failedTracks: 1))
+        XCTAssertTrue(progress.offersSave)
+        XCTAssertFalse(progress.allSaved)
+    }
+
+    func testRetryingTheAlbumSettlesTheFailureATracksOwnRequestHeld() async throws {
+        let (library, store, entries) = try await albumWhoseRetriedTrackFailedAgain()
+        let tracks = entries.prefix(2).map(\.track)
+        XCTAssertTrue(library.saveProgress(for: tracks, scope: "album").failed, "The album menu offers the retry taken below")
+        // The host has the track's audio again, and the retry comes from the album menu.
+        try saveHostFixture(entries, in: store)
+        try cache(entries[1], transfer: library.transfer, number: 2)
+        await library.transfer.requestSave(tracks, scope: "album")
+        try await settled(library.transfer)
+        await library.inventoryTask?.value
+        XCTAssertEqual(library.transfer.saveRequests.first { $0.id == "album" }?.state, .complete)
+        XCTAssertEqual(library.saveProgress(for: tracks, scope: "album"), SaveProgress(saved: 2, total: 2, pending: false))
+        XCTAssertTrue(library.saveProgress(for: tracks, scope: "album").allSaved)
+        // The track's earlier request gave the track up to the album, so it holds no failure to show again.
+        XCTAssertEqual(library.transfer.saveRequests.first { $0.id == "track:track-2" }?.trackFailures, [:])
+        let own = library.saveRequest(for: [tracks[1]], scope: "track:track-2")
+        XCTAssertNotEqual(own?.state, .failed)
+        XCTAssertEqual(own?.trackFailures ?? [:], [:])
+        XCTAssertFalse(library.saveProgress(for: [tracks[1]], scope: "track:track-2").offersSave)
+    }
+
+    func testTrackThatFailedInTwoRequestsIsCountedOnce() async throws {
+        let (store, entries) = try fixture()
+        let library = makeLibrary(localStore: store)
+        await library.openSavedLocalLibrary()
+        await library.inventoryTask?.value
+        let catalog = try XCTUnwrap(library.localCatalog?.id)
+        let failed = entries[1].track.id
+        library.transfer.saveRequests = [
+            OfflineSaveRequest(id: "album", library: catalog, entries: Array(entries.prefix(2)), state: .failed,
+                               trackFailures: [failed: "album", "track-gone": "gone"]),
+            OfflineSaveRequest(id: "track:track-2", library: catalog, entries: [entries[1]], state: .failed,
+                               trackFailures: [failed: "track"]),
+            // A cancelled request's failure is nobody's any more.
+            OfflineSaveRequest(id: "playlist:old", library: catalog, entries: [entries[2]], state: .cancelled,
+                               trackFailures: [entries[2].track.id: "cancelled"])
+        ]
+        let tracks = entries.map(\.track)
+        // A playlist with no request of its own shows the track once, though two requests hold a failure for it.
+        XCTAssertEqual(library.failedSaves(for: tracks, scope: "playlist:new"), [failed])
+        XCTAssertEqual(library.saveProgress(for: tracks, scope: "playlist:new").failedTracks, 1)
+        // The album also counts the track its own request failed on that the list no longer shows.
+        XCTAssertEqual(library.saveProgress(for: tracks, scope: "album").failedTracks, 2)
+        // A list that does not show the track counts nothing.
+        XCTAssertFalse(library.saveProgress(for: [entries[0].track], scope: "playlist:new").failed)
     }
 
     func testSaveThatCannotBeWrittenLeavesTheQueuedSavesRunning() async throws {
