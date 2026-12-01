@@ -369,7 +369,9 @@ final class LocalTransfer: ObservableObject {
         busy = true
         let attempt = generation
         let files = store
-        defer { if generation == attempt { busy = false; resumeSaves() } }
+        // Whether the host answered with a catalog, usable or not.
+        var answered = false
+        defer { if generation == attempt { busy = false; resumeSaves(afterRefreshAnswered: answered) } }
         let (stored, retained) = try await CatalogStorage.shared.perform {
             let database = try files.database()
             let host = try database.hostConnection()
@@ -407,11 +409,15 @@ final class LocalTransfer: ObservableObject {
             do { result = try await source.refreshCatalog() }
             catch LocalMusicError.invalidData {
                 // Asking again would get the same answer, so a save waiting for a repair must not wait for this host.
-                if generation == attempt && !Task.isCancelled { hostCatalogRejected = true }
+                if generation == attempt && !Task.isCancelled {
+                    hostCatalogRejected = true
+                    answered = true
+                }
                 throw LocalMusicError.invalidData
             }
             try Task.checkCancellation()
             guard generation == attempt else { throw CancellationError() }
+            answered = true
             switch result {
             case .unchanged:
                 status = nil

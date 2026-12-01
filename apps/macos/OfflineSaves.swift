@@ -324,9 +324,35 @@ extension LocalTransfer {
         } else { resumeSaves() }
     }
 
+    private var savesCanStart: Bool {
+        !retainsHostCatalog && !savesBackgrounded && removingAllSaves == nil && saveWorker == nil
+            && saveRequests.contains(where: { (hostConnection == nil || $0.library == hostConnection?.library) && $0.isPending })
+    }
+
+    /// Starts the worker again after the retry interval, or once the host accepts audio requests again if that is later.
+    private func scheduleSaveRetry() {
+        let deadline = hostConnection.flatMap { hostAudioGate.deadline(for: $0.address.origin) }
+        let interval = saveRetryInterval
+        let gate = hostAudioGate
+        saveRetry = Task { [weak self] in
+            let now = gate.now()
+            let retryAt = max(now + interval, deadline ?? now)
+            do { try await gate.sleepUntil(retryAt); try Task.checkCancellation() } catch { return }
+            self?.saveRetry = nil
+            self?.resumeSaves()
+        }
+    }
+
+    /// Called when a host refresh ends. One the host answered may have changed what waiting saves wait for,
+    /// so they start at once. One that failed changed nothing: starting at once would skip the retry interval
+    /// on every failed refresh, so the saves keep the retry they have, or get one.
+    func resumeSaves(afterRefreshAnswered answered: Bool) {
+        if answered { return resumeSaves() }
+        if savesCanStart && saveRetry == nil { scheduleSaveRetry() }
+    }
+
     func resumeSaves(explicit: String? = nil) {
-        guard !retainsHostCatalog, !savesBackgrounded, removingAllSaves == nil, saveWorker == nil,
-              saveRequests.contains(where: { (hostConnection == nil || $0.library == hostConnection?.library) && $0.isPending }) else { return }
+        guard savesCanStart else { return }
         saveRetry?.cancel()
         saveRetry = nil
         let token = saveGeneration
@@ -341,15 +367,7 @@ extension LocalTransfer {
                 if saveGeneration == token {
                     saveWorker = nil
                     if saveRequests.contains(where: { (snapshotReadFailed || $0.library == processableLibrary) && $0.isPending }) {
-                        let deadline = hostConnection.flatMap { self.hostAudioGate.deadline(for: $0.address.origin) }
-                        let interval = saveRetryInterval
-                        let gate = hostAudioGate
-                        saveRetry = Task { [weak self] in
-                            let now = gate.now()
-                            let retryAt = max(now + interval, deadline ?? now)
-                            do { try await gate.sleepUntil(retryAt); try Task.checkCancellation() } catch { return }
-                            self?.resumeSaves()
-                        }
+                        scheduleSaveRetry()
                     }
                 }
             }
@@ -357,7 +375,12 @@ extension LocalTransfer {
                 try Task.checkCancellation()
                 guard saveGeneration == token else { return }
                 guard let snapshot = try await store.snapshotInBackground(),
-                      hostConnection?.library == snapshot.catalog.id else { return }
+                      hostConnection?.library == snapshot.catalog.id else {
+                    // The stored catalog is not this host's yet, for example between a switch's commit and its
+                    // publishing, so this host's saves are tried again later instead of being left without a retry.
+                    processableLibrary = hostConnection?.library
+                    return
+                }
                 let catalog = snapshot.catalog
                 try Task.checkCancellation()
                 guard saveGeneration == token else { return }

@@ -894,6 +894,50 @@ final class HostAPITests: XCTestCase {
         transfer.stopSaveWorker()
     }
 
+    func testRefreshThatFailsLeavesWaitingSavesToTheirRetry() async throws {
+        let (reply, _, _) = try fixture()
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let reachable = LockedFlag()
+        reachable.value = true
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            guard request.url?.path == "/api/v1/catalog" else { throw URLError(.unsupportedURL) }
+            guard reachable.value else { throw URLError(.cannotConnectToHost) }
+            return request.value(forHTTPHeaderField: "If-None-Match") == nil ? reply : HostReply(status: 304)
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        let track = try XCTUnwrap(files.database().snapshot()?.catalog.entries.last?.track)
+        try breakStoredHostEntry(track.id, in: files)
+        reachable.value = false
+        // A repair has just failed, so the worker below asks for none and only schedules its retry.
+        transfer.catalogRepairInterval = .seconds(3600)
+        _ = try? await transfer.refreshHost()
+        transfer.saveRetryInterval = .seconds(60)
+        transfer.saveRequests = [OfflineSaveRequest(id: "track", library: libraryID, entries: [], unresolved: [track], manual: true)]
+        transfer.resumeSaves()
+        try await waitFor { transfer.saveWorker == nil && transfer.stoppingSaveWorkers.isEmpty }
+        let scheduled = try XCTUnwrap(transfer.saveRetry)
+
+        _ = try? await transfer.refreshHost()
+        XCTAssertNil(transfer.saveWorker, "A refresh that failed changed nothing for the waiting save")
+        XCTAssertFalse(scheduled.isCancelled)
+
+        // With no retry left, for example after the network path changed, a failed refresh schedules one.
+        transfer.stopSaveWorker()
+        XCTAssertNil(transfer.saveRetry)
+        _ = try? await transfer.refreshHost()
+        XCTAssertNil(transfer.saveWorker)
+        XCTAssertNotNil(transfer.saveRetry)
+
+        // A refresh the host answers may have repaired the row, so the save starts at once.
+        reachable.value = true
+        let waiting = try XCTUnwrap(transfer.saveRetry)
+        let result = try await transfer.refreshHost()
+        XCTAssertEqual(result, .updated)
+        XCTAssertTrue(waiting.isCancelled)
+        transfer.stopSaveWorker()
+    }
+
     func testUsableAnswerFromTheHostLetsRepairsBeTriedAgain() async throws {
         let (reply, _, _) = try fixture()
         let files = store()

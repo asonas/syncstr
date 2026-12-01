@@ -481,6 +481,24 @@ final class OfflineSaveTests: XCTestCase {
         XCTAssertEqual(request.state, .waiting)
     }
 
+    func testSaveThatFindsAnotherLibrarysCatalogStoredIsTriedAgain() async throws {
+        let (store, entries) = try fixture()
+        let transfer = try await hostTransfer(store)
+        let library = try XCTUnwrap(transfer.hostConnection?.library)
+        // A switch to another library has been committed and not published yet.
+        let database = try store.database()
+        let other = try HostConnection(address: HostAddress("https://other.example.test"), library: "other", name: "Other", hosts: [])
+        try database.saveHostCatalog(CatalogUpdate(catalog: LocalCatalog(id: "other", name: "Other", entries: entries, source: .host), etag: "other"),
+                                     connection: other, replacing: database.hostConnection())
+        transfer.saveRequests = [OfflineSaveRequest(id: "album", library: library, entries: [entries[0]])]
+        transfer.saveRetryInterval = .seconds(60)
+        transfer.resumeSaves()
+        try await settled(transfer)
+        XCTAssertEqual(transfer.saveRequests.first?.state, .waiting)
+        XCTAssertNotNil(transfer.saveRetry, "The save is looked at again instead of waiting for something else to start it")
+        transfer.stopSaveWorker()
+    }
+
     func testSaveOfATrackWhoseRowKeyAloneBrokeWaitsForTheRepair() async throws {
         let (store, entries) = try fixture()
         let transfer = try await hostTransfer(store)
