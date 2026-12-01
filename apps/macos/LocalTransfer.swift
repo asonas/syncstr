@@ -111,9 +111,12 @@ final class LocalTransfer: ObservableObject {
     /// A refresh that has started but not yet decided whether to send the ETag; a repair asked for now rides on it.
     private var hostRefreshPreparing = false
     var catalogRepairNow: () -> ContinuousClock.Instant = { .now }
-    /// Rows still unreadable when read back right after the whole catalog was written,
-    /// so saves of these tracks fail until the person asks again.
+    /// Rows still unreadable when read back right after the host's catalog was written,
+    /// so saves of these tracks fail until the person asks again or the host answers with a usable catalog.
     var unrepairableIDs: Set<String> = []
+    /// The host's last answer was a catalog this app cannot use, so no unreadable row can be repaired from it.
+    /// Saves waiting for a repair fail until the person asks again or the host answers with a usable catalog.
+    var hostCatalogRejected = false
     /// Reached when a refresh has started and not yet decided whether to send the ETag.
     var onHostRefreshPreparing: (() -> Void)?
     /// Reached when a save asked for during delete-all starts waiting for the removal.
@@ -244,6 +247,7 @@ final class LocalTransfer: ObservableObject {
         hostCatalogIncomplete = false
         lastCatalogRepair = nil
         unrepairableIDs = []
+        hostCatalogRejected = false
     }
 
     func disconnectHost(didCommit: (@Sendable () async -> Void)? = nil) async throws {
@@ -267,6 +271,7 @@ final class LocalTransfer: ObservableObject {
         hostCatalogIncomplete = false
         lastCatalogRepair = nil
         unrepairableIDs = []
+        hostCatalogRejected = false
         hostAudio = HostAudioFiles()
         observedSwitch = nil
         catalog = nil
@@ -337,6 +342,12 @@ final class LocalTransfer: ObservableObject {
         }
     }
 
+    /// Returns once no host operation runs or is queued behind one. It sees only operations that have been
+    /// registered: `refreshRequested()` registers its own from a task, so wait for a sign that it started first.
+    func waitForHostOperations() async {
+        while let operation = hostOperation { _ = await operation.task.result }
+    }
+
     /// A refresh the person asked for, from Settings, the sidebar or pull to refresh.
     func refreshRequested() {
         guard hostConnection != nil else { return }
@@ -359,7 +370,9 @@ final class LocalTransfer: ObservableObject {
         busy = true
         let attempt = generation
         let files = store
-        defer { if generation == attempt { busy = false; resumeSaves() } }
+        // Whether the host answered with a catalog, usable or not.
+        var answered = false
+        defer { if generation == attempt { busy = false; resumeSaves(afterRefreshAnswered: answered) } }
         let (stored, retained) = try await CatalogStorage.shared.perform {
             let database = try files.database()
             let host = try database.hostConnection()
@@ -393,14 +406,27 @@ final class LocalTransfer: ObservableObject {
         defer { source.stop() }
         connectionEvent("refresh_host", outcome: "started", fields: ["connection_mode": "host"])
         do {
-            let result = try await source.refreshCatalog()
+            let result: CatalogRefresh
+            do { result = try await source.refreshCatalog() }
+            catch LocalMusicError.invalidData {
+                // Asking again would get the same answer, so a save waiting for a repair must not wait for this host.
+                if generation == attempt && !Task.isCancelled {
+                    hostCatalogRejected = true
+                    answered = true
+                }
+                throw LocalMusicError.invalidData
+            }
             try Task.checkCancellation()
             guard generation == attempt else { throw CancellationError() }
+            answered = true
             switch result {
             case .unchanged:
                 status = nil
                 connected = true
                 changedHostLibrary = nil
+                // The host still has the catalog stored here, which was usable, so a repair may be tried again.
+                unrepairableIDs = []
+                hostCatalogRejected = false
                 let refreshed = Date.now
                 if (try? await CatalogStorage.shared.commit({ try files.database().markHostRefreshed(host, at: refreshed) })) != nil,
                    generation == attempt { hostRefreshedAt = refreshed }
@@ -419,12 +445,14 @@ final class LocalTransfer: ObservableObject {
                 let prepared = try await CatalogStorage.shared.commitHostCatalog(update, host: host, replacing: host,
                     refreshedAt: refreshed, store: files, didCommit: didCommit)
                 try publishHost(update, prepared: prepared, host: host, refreshedAt: refreshed, changingHost: false)
-                hostCatalogIncomplete = false
-                if fetchingWhole {
-                    // Rows the whole catalog left unreadable come from the host, so fetching again would not help.
+                hostCatalogRejected = false
+                // Every update writes all rows again, so what an earlier one left unreadable is checked again too.
+                if hostCatalogIncomplete || !unrepairableIDs.isEmpty {
+                    // Rows the host's catalog left unreadable come from the host, so fetching again would not help.
                     let left = try? await CatalogStorage.shared.perform { try files.database().snapshot()?.unreadableIDs ?? [] }
                     if generation == attempt { unrepairableIDs = left ?? [] }
                 }
+                hostCatalogIncomplete = false
                 connectionEvent("refresh_host", outcome: "succeeded", fields: ["result": "updated", "remote_catalog_id": host.library])
                 return .updated
             }

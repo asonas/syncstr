@@ -694,22 +694,24 @@ final class HostAPITests: XCTestCase {
         await transfer.restoreHost()
         transfer.refreshConnection()
         await fulfillment(of: [entered], timeout: 10)
-        // The save worker asks while the whole fetch runs; it rides on that fetch instead of queueing another.
-        transfer.requestCatalogRepair(1, for: libraryID)
-        // The fetch takes half an interval, so counting from its end would still hold the next repair back below.
-        now = start + transfer.catalogRepairInterval / 2
-        release.signal()
-        try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(tags.values.filter { $0 == nil }.count, 1)
-
-        // The interval counts from the start of that fetch.
-        transfer.requestCatalogRepair(1, for: libraryID)
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(tags.values.filter { $0 == nil }.count, 1)
+        // The fetch has run for longer than an interval, so only its being in flight holds this repair back:
+        // the save worker's request rides on it instead of queueing another refresh.
         now = start + transfer.catalogRepairInterval + .seconds(1)
         transfer.requestCatalogRepair(1, for: libraryID)
-        for _ in 0..<100 where tags.values.filter({ $0 == nil }).count < 2 { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertEqual(tags.values.filter { $0 == nil }.count, 2)
+        release.signal()
+        await transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.count, 1, "No refresh was queued behind the whole fetch")
+
+        // The interval counts from the start of that fetch; counted from its end, this repair would be held back.
+        transfer.requestCatalogRepair(1, for: libraryID)
+        await transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true])
+
+        // Half an interval after the second fetch started, another repair waits.
+        now = start + transfer.catalogRepairInterval + .seconds(1) + transfer.catalogRepairInterval / 2
+        transfer.requestCatalogRepair(1, for: libraryID)
+        await transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.count, 2)
     }
 
     func testRepairAskedForWhileARefreshIsBeingPreparedJoinsIt() async throws {
@@ -742,8 +744,8 @@ final class HostAPITests: XCTestCase {
         transfer.requestCatalogRepair(1, for: libraryID)
         hold.signal()
         try await blocker.value
-        for _ in 0..<100 where tags.values.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
-        try await Task.sleep(for: .milliseconds(500))
+        // A repair that did not ride would have queued a second refresh, which this waits for as well.
+        await transfer.waitForHostOperations()
         XCTAssertEqual(tags.values.filter { $0 == nil }.count, 1, "The repair rode on the refresh being prepared")
         XCTAssertEqual(tags.values.count, 1)
     }
@@ -753,27 +755,32 @@ final class HostAPITests: XCTestCase {
         let files = store()
         let address = try HostAddress("https://confirmed.example.test")
         let tags = CatalogRequestTags()
+        let broken = LockedFlag()
+        let asked = expectation(description: "the whole catalog was asked for after the row broke")
+        asked.assertForOverFulfill = false
         let library = makeLibrary(localStore: files, hostConfiguration: configuration { request in
             guard request.url?.lastPathComponent == "catalog" else { return reply }
             let tag = request.value(forHTTPHeaderField: "If-None-Match")
             tags.append(tag)
+            if tag == nil, broken.value { asked.fulfill() }
             return tag == nil ? reply : HostReply(status: 304)
         })
         _ = try await library.transfer.confirmHost(address, information: hostInformation(address))
         // A repair ran just now, so an automatic refresh would keep the ETag for the whole interval.
         library.transfer.catalogRepairInterval = .seconds(3600)
         library.transfer.requestCatalogRepair(1, for: libraryID)
-        for _ in 0..<500 where tags.values.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        // The repair has written its catalog before the row breaks. Otherwise its write could hold the database
+        // while the row is being broken, or repair the row in place of the refresh below.
+        await library.transfer.waitForHostOperations()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true])
         try breakStoredHostEntry("track-b", in: files)
+        broken.value = true
 
         // The sidebar button and pull to refresh are the person's request: no interval, and the stored rows are checked.
         library.reload()
-        for _ in 0..<500 {
-            if try files.database().snapshot()?.unreadableEntries == 0 { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await fulfillment(of: [asked], timeout: 15)
+        await library.transfer.waitForHostOperations()
         XCTAssertEqual(try files.database().snapshot()?.unreadableEntries, 0)
-        XCTAssertEqual(tags.values.last ?? "missing", nil)
     }
 
     func testRefreshThePersonAsksForReachesTheHostWhenTheStoredHeaderBroke() async throws {
@@ -816,6 +823,141 @@ final class HostAPITests: XCTestCase {
         }
         XCTAssertEqual(result, .updated)
         XCTAssertEqual(transfer.unrepairableIDs, ["track-b"])
+    }
+
+    func testSaveOfAnUnreadableTrackFailsWhenTheHostAnswersWithAnUnusableCatalog() async throws {
+        let (reply, _, _) = try fixture()
+        // The host's catalog now holds a track this app cannot use, so the whole answer is rejected.
+        let (unusable, _, _) = try fixture(secondHash: "not-a-hash")
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let tags = CatalogRequestTags()
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            guard request.url?.path == "/api/v1/catalog" else { throw URLError(.unsupportedURL) }
+            tags.append(request.value(forHTTPHeaderField: "If-None-Match"))
+            return tags.values.count == 1 ? reply : unusable
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        let track = try XCTUnwrap(files.database().snapshot()?.catalog.entries.last?.track)
+        try breakStoredHostEntry(track.id, in: files)
+        transfer.saveRetryInterval = .seconds(60)
+        let failed = expectation(description: "the save failed instead of waiting for another repair")
+        let observation = transfer.$saveRequests.filter { $0.first?.state == .failed }.first().sink { _ in failed.fulfill() }
+        await transfer.requestSave([track], scope: "track")
+        await fulfillment(of: [failed], timeout: 15)
+        observation.cancel()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true], "One repair asked for the whole catalog")
+        XCTAssertTrue(transfer.hostCatalogRejected)
+        XCTAssertEqual(transfer.saveRequests.first?.trackFailures,
+                       [track.id: "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"])
+    }
+
+    func testRetryingAnAlbumRepairsATrackTheListNoLongerShows() async throws {
+        let (reply, _, _) = try fixture()
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let tags = CatalogRequestTags()
+        let repair = expectation(description: "the retry asked for the whole catalog at once")
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            switch request.url?.path {
+            case "/api/v1/catalog":
+                let tag = request.value(forHTTPHeaderField: "If-None-Match")
+                tags.append(tag)
+                let whole = tags.values.filter { $0 == nil }.count
+                // Only the first fetch succeeds, so the row stays unreadable.
+                if tag == nil, whole > 1 {
+                    if whole == 3 { repair.fulfill() }
+                    throw URLError(.cannotConnectToHost)
+                }
+                return tag == nil ? reply : HostReply(status: 304)
+            case "/api/v1/audio/" + self.audioSHA256: return HostReply(data: Data("abc".utf8))
+            default: throw URLError(.unsupportedURL)
+            }
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        let entries = try XCTUnwrap(files.database().snapshot()?.catalog.entries)
+        try breakStoredHostEntry("track-b", in: files)
+        // A repair has just been tried, so the worker would wait a whole interval before the next one.
+        transfer.catalogRepairInterval = .seconds(3600)
+        _ = try? await transfer.refreshHost()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true])
+        // The album failed on the row the host sent unusable, and the list now shows only the other track.
+        transfer.unrepairableIDs = ["track-b"]
+        transfer.saveRequests = [OfflineSaveRequest(id: "album", library: libraryID, entries: [entries[0]], state: .failed,
+                                                    unresolved: [entries[1].track], manual: true, trackFailures: ["track-b": "fixture"])]
+        transfer.saveRetryInterval = .seconds(60)
+        await transfer.requestSave([entries[0].track], scope: "album")
+        XCTAssertEqual(transfer.unrepairableIDs, [])
+        XCTAssertEqual(transfer.saveRequests.first?.unresolved.map(\.id), ["track-b"])
+        XCTAssertEqual(transfer.saveRequests.first?.trackFailures, [:])
+        await fulfillment(of: [repair], timeout: 15)
+        transfer.stopSaveWorker()
+    }
+
+    func testRefreshThatFailsLeavesWaitingSavesToTheirRetry() async throws {
+        let (reply, _, _) = try fixture()
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let reachable = LockedFlag()
+        reachable.value = true
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            guard request.url?.path == "/api/v1/catalog" else { throw URLError(.unsupportedURL) }
+            guard reachable.value else { throw URLError(.cannotConnectToHost) }
+            return request.value(forHTTPHeaderField: "If-None-Match") == nil ? reply : HostReply(status: 304)
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        let track = try XCTUnwrap(files.database().snapshot()?.catalog.entries.last?.track)
+        try breakStoredHostEntry(track.id, in: files)
+        reachable.value = false
+        // A repair has just failed, so the worker below asks for none and only schedules its retry.
+        transfer.catalogRepairInterval = .seconds(3600)
+        _ = try? await transfer.refreshHost()
+        transfer.saveRetryInterval = .seconds(60)
+        transfer.saveRequests = [OfflineSaveRequest(id: "track", library: libraryID, entries: [], unresolved: [track], manual: true)]
+        transfer.resumeSaves()
+        try await waitFor { transfer.saveWorker == nil && transfer.stoppingSaveWorkers.isEmpty }
+        let scheduled = try XCTUnwrap(transfer.saveRetry)
+
+        _ = try? await transfer.refreshHost()
+        XCTAssertNil(transfer.saveWorker, "A refresh that failed changed nothing for the waiting save")
+        XCTAssertFalse(scheduled.isCancelled)
+
+        // With no retry left, for example after the network path changed, a failed refresh schedules one.
+        transfer.stopSaveWorker()
+        XCTAssertNil(transfer.saveRetry)
+        _ = try? await transfer.refreshHost()
+        XCTAssertNil(transfer.saveWorker)
+        XCTAssertNotNil(transfer.saveRetry)
+
+        // A refresh the host answers may have repaired the row, so the save starts at once.
+        reachable.value = true
+        let waiting = try XCTUnwrap(transfer.saveRetry)
+        let result = try await transfer.refreshHost()
+        XCTAssertEqual(result, .updated)
+        XCTAssertTrue(waiting.isCancelled)
+        transfer.stopSaveWorker()
+    }
+
+    func testUsableAnswerFromTheHostLetsRepairsBeTriedAgain() async throws {
+        let (reply, _, _) = try fixture()
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let changed = LockedFlag()
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            guard request.url?.lastPathComponent == "catalog" else { return reply }
+            return request.value(forHTTPHeaderField: "If-None-Match") == nil || changed.value ? reply : HostReply(status: 304)
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        // Both an unchanged catalog and a new one that leaves no row unreadable end what earlier answers recorded.
+        for updated in [false, true] {
+            transfer.unrepairableIDs = ["track-b"]
+            transfer.hostCatalogRejected = true
+            changed.value = updated
+            let result = try await transfer.refreshHost()
+            XCTAssertEqual(result, updated ? .updated : .unchanged)
+            XCTAssertEqual(transfer.unrepairableIDs, [])
+            XCTAssertFalse(transfer.hostCatalogRejected)
+        }
     }
 
     func testAutomaticRefreshWithinTheIntervalSendsTheETag() async throws {
@@ -945,7 +1087,7 @@ final class HostAPITests: XCTestCase {
             let invalid = LocalEntry(track: Track(id: "track-b", title: "Fixture", artist: nil, size: 3), sha256: String(repeating: "b", count: 64))
             let request = OfflineSaveRequest(id: "album", library: libraryID, entries: [invalid, valid],
                                              completed: [invalid.saveIdentity, valid.saveIdentity], state: state,
-                                             error: state == .failed ? "Old v5 track failed" : nil)
+                                             trackFailures: state == .failed ? [invalid.track.id: "Old v5 track failed"] : [:])
             let url = files.root.appendingPathComponent("offline-saves.json")
             try JSONEncoder().encode([request]).write(to: url)
             let library = makeLibrary(localStore: files)
@@ -958,7 +1100,7 @@ final class HostAPITests: XCTestCase {
                 XCTAssertEqual(restored.entries, [valid])
                 XCTAssertEqual(restored.completed, [valid.saveIdentity])
                 XCTAssertEqual(restored.state, .waiting, "restored from \(state)")
-                XCTAssertNil(restored.error)
+                XCTAssertEqual(restored.trackFailures, [:])
             }
         }
         let files = store()
@@ -981,15 +1123,20 @@ final class HostAPITests: XCTestCase {
         try files.prepare()
         let valid = LocalEntry(track: Track(id: "track-a", title: "Fixture", artist: nil, suffix: "wav", size: 3), sha256: audioSHA256)
         let url = files.root.appendingPathComponent("offline-saves.json")
-        try JSONEncoder().encode([OfflineSaveRequest(id: "album", library: libraryID, entries: [valid],
-                                                     state: .failed, error: "Storage is full")]).write(to: url)
+        // A queue from before failures were kept per track: the request has one message and no failed IDs.
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            OfflineSaveRequest(id: "album", library: libraryID, entries: [valid], state: .failed))) as? [String: Any])
+        old["trackFailures"] = nil
+        old["error"] = "Storage is full"
+        try JSONSerialization.data(withJSONObject: [old]).write(to: url)
         let library = makeLibrary(localStore: files)
         library.transfer.setSavesBackgrounded(true)
         let persisted = try JSONDecoder().decode([OfflineSaveRequest].self, from: Data(contentsOf: url))
         for queue in [library.transfer.saveRequests, persisted] {
             let restored = try XCTUnwrap(queue.first)
             XCTAssertEqual(restored.state, .failed)
-            XCTAssertEqual(restored.error, "Storage is full")
+            // The track that was not saved is the one that failed.
+            XCTAssertEqual(restored.trackFailures, [valid.track.id: "Storage is full"])
         }
     }
 

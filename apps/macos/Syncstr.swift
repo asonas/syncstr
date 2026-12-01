@@ -687,7 +687,7 @@ struct LibraryView: View {
                request.state != .complete && !library.hasManagedCopy(track) {
                 Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
                     .font(.caption).foregroundStyle(.secondary)
-                    .help(request.error ?? "保存操作から中止または再試行できます")
+                    .help(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます")
             } else if library.localFiles[track.id] != nil {
                 Text("保存済み").font(.caption).foregroundStyle(.secondary)
             }
@@ -699,6 +699,9 @@ struct LibraryView: View {
                     } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
                        [.waiting, .wifi, .saving].contains(request.state) {
                         Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
+                    } else if let failed = library.saveRequest(for: [track], scope: "track:" + track.id), failed.state == .failed {
+                        if let failure = failed.trackFailures[track.id] { Text(failure) }
+                        Button("保存を再試行") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
                     } else if library.localFiles[track.id] == nil {
                         Button("この端末に保存") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
                     }

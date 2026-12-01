@@ -194,6 +194,23 @@ final class CatalogMigrationTests: XCTestCase {
         XCTAssertTrue(snapshot.unreadableIDs.isEmpty)
     }
 
+    func testRowWhoseKeyAloneBrokeStillNamesItsTrackAsUnreadable() throws {
+        let (store, catalog) = try storeWithAudio()
+        let moved = catalog.entries[0]
+        var readable = moved
+        readable.track.id = "readable"
+        readable.track.coverArt = "readable"
+        try saveHostFixture([moved, readable], in: store)
+        try rekeyStoredHostEntry(moved.track.id, to: "broken-key", in: store)
+
+        let snapshot = try XCTUnwrap(store.database().snapshot())
+        XCTAssertEqual(snapshot.catalog.entries, [readable])
+        // The payload still names the track, so a save of it can wait for the repair like any unreadable row.
+        XCTAssertEqual(snapshot.unreadableIDs, ["broken-key", moved.track.id])
+        XCTAssertTrue(snapshot.mayHold(moved.track.id))
+        XCTAssertEqual(snapshot.unreadableEntries, 1)
+    }
+
     func testRowNamingAnotherTrackDoesNotHideThatTrack() throws {
         let (store, catalog) = try storeWithAudio()
         let healthy = catalog.entries[0]
