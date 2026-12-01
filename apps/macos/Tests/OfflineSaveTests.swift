@@ -440,6 +440,109 @@ final class OfflineSaveTests: XCTestCase {
         XCTAssertTrue(SaveProgress(saved: 1, total: 3, pending: false).offersSave)
     }
 
+    func testTrackShowsItsFailureInAnotherRequestWhateverItsCopyOrOwnRequest() async throws {
+        let (store, entries) = try fixture()
+        for (number, entry) in entries.prefix(2).enumerated() {
+            try Data(repeating: UInt8(number + 1), count: 1024).write(to: store.fileURL(entry))
+            try store.database().saveAudioPin(entry)
+        }
+        let library = makeLibrary(localStore: store)
+        await library.openSavedLocalLibrary()
+        await library.inventoryTask?.value
+        let catalog = try XCTUnwrap(library.localCatalog?.id)
+        library.transfer.saveRequests = [
+            // An earlier save of the second track alone ended; the album failed on both tracks later.
+            OfflineSaveRequest(id: "track:track-2", library: catalog, entries: [entries[1]],
+                               completed: [entries[1].trackSaveIdentity], state: .complete),
+            OfflineSaveRequest(id: "album", library: catalog, entries: entries, state: .failed,
+                               trackFailures: [entries[0].track.id: "first", entries[1].track.id: "second"])
+        ]
+        // The first track still has its copy and has no request of its own.
+        XCTAssertTrue(library.hasManagedCopy(entries[0].track))
+        let first = library.saveRequest(for: [entries[0].track], scope: "track:track-1")
+        XCTAssertEqual(first?.state, .failed)
+        XCTAssertEqual(first?.trackFailures, [entries[0].track.id: "first"])
+        XCTAssertTrue(library.saveProgress(for: [entries[0].track], scope: "track:track-1").offersSave)
+        // The second track's own request ended before the album failed on it.
+        let second = library.saveRequest(for: [entries[1].track], scope: "track:track-2")
+        XCTAssertEqual(second?.state, .failed)
+        XCTAssertEqual(second?.trackFailures, [entries[1].track.id: "second"])
+        XCTAssertTrue(library.saveProgress(for: [entries[1].track], scope: "track:track-2").offersSave)
+    }
+
+    func testRetryingOneTrackTakesItsFailureOutOfTheOtherRequests() async throws {
+        let (store, entries) = try fixture()
+        let transfer = try await hostTransfer(store)
+        // Only the queue is looked at; no worker runs.
+        transfer.setSavesBackgrounded(true)
+        let library = try XCTUnwrap(transfer.hostConnection?.library)
+        let retried = entries[1]
+        let saved: Set<String> = [entries[0].trackSaveIdentity]
+        transfer.saveRequests = [
+            // Another track failed too, so the album stays failed.
+            OfflineSaveRequest(id: "album", library: library, entries: [entries[0], retried], completed: saved, state: .failed,
+                               trackFailures: [retried.track.id: "fixture", "track-gone": "gone"]),
+            // The track failed while its row was unreadable, and nothing else is left.
+            OfflineSaveRequest(id: "playlist:a", library: library, entries: [entries[0]], completed: saved, state: .failed,
+                               unresolved: [retried.track], trackFailures: [retried.track.id: "fixture"]),
+            // The track is still one of the entries to save.
+            OfflineSaveRequest(id: "playlist:b", library: library, entries: [entries[0], retried], completed: saved, state: .failed,
+                               trackFailures: [retried.track.id: "fixture"])
+        ]
+        await transfer.requestSave([retried.track], scope: "track:track-2")
+        let requests = Dictionary(uniqueKeysWithValues: transfer.saveRequests.map { ($0.id, $0) })
+        XCTAssertEqual(requests["track:track-2"]?.isPending, true)
+        XCTAssertEqual(requests["album"]?.trackFailures, ["track-gone": "gone"])
+        XCTAssertEqual(requests["album"]?.state, .failed)
+        XCTAssertEqual(requests["playlist:a"]?.trackFailures, [:])
+        XCTAssertEqual(requests["playlist:a"]?.unresolved.map(\.id), [])
+        XCTAssertEqual(requests["playlist:a"]?.state, .complete)
+        XCTAssertEqual(requests["playlist:b"]?.trackFailures, [:])
+        XCTAssertEqual(requests["playlist:b"]?.state, .waiting, "The playlist saves the track too instead of staying failed")
+        let queue = try JSONDecoder().decode([OfflineSaveRequest].self, from: Data(contentsOf: store.root.appendingPathComponent("offline-saves.json")))
+        XCTAssertEqual(queue.map(\.trackFailures.count).reduce(0, +), 1)
+    }
+
+    func testSaveThatCannotBeWrittenLeavesTheQueuedSavesRunning() async throws {
+        let (store, entries) = try fixture()
+        let transfer = try await hostTransfer(store)
+        let library = try XCTUnwrap(transfer.hostConnection?.library)
+        transfer.saveRequests = [OfflineSaveRequest(id: "album", library: library, entries: [entries[0]])]
+        transfer.saveRetryInterval = .seconds(60)
+        // A folder in the queue file's place cannot be replaced, so every write of the queue fails.
+        let queue = store.root.appendingPathComponent("offline-saves.json")
+        try? FileManager.default.removeItem(at: queue)
+        try FileManager.default.createDirectory(at: queue.appendingPathComponent("held"), withIntermediateDirectories: true)
+        await transfer.requestSave([entries[1].track], scope: "track:track-2")
+        XCTAssertNotNil(transfer.status)
+        XCTAssertEqual(transfer.saveRequests.map(\.id), ["album"], "The save that could not be written is not queued")
+        try await settled(transfer)
+        // Asking stopped the worker and its retry; the album that was already waiting must not be left without either.
+        XCTAssertNotNil(transfer.saveRetry)
+        transfer.stopSaveWorker()
+    }
+
+#if os(macOS)
+    func testRepairOfARowWhoseKeyAloneBrokeIsRecordedAsOneUnreadableRow() async throws {
+        let (store, entries) = try fixture()
+        let library = makeLibrary(localStore: store)
+        await library.transfer.restoreHost()
+        let host = try XCTUnwrap(library.transfer.hostConnection)
+        library.transfer.hostAudioGate.deferRequests(to: host.address.origin, for: .seconds(300))
+        try rekeyStoredHostEntry(entries[1].track.id, to: "broken-key", in: store)
+        library.transfer.saveRequests = [OfflineSaveRequest(id: "track:track-2", library: host.library, entries: [entries[1]], manual: true)]
+        library.transfer.saveRetryInterval = .seconds(60)
+        library.transfer.resumeSaves()
+        try await settled(library.transfer)
+        library.transfer.stopSaveWorker()
+        let trace = library.diagnostics.begin(title: "Fixture", track: entries[1].track.id, sha256: nil, library: host.library)
+        library.diagnostics.captureConnections(in: trace)
+        let events = await library.diagnostics.recent().first?.events ?? []
+        // The row has two IDs, its broken key and the track its payload names, and is one row.
+        XCTAssertEqual(events.filter { $0.event == "host_catalog_incomplete" }.compactMap { $0.fields["unreadable_entries"] }, ["1"])
+    }
+#endif
+
     func testRetryKeepsATrackTheListNoLongerShowsAsFailed() async throws {
         let (store, entries) = try fixture()
         let transfer = try await hostTransfer(store)
@@ -632,6 +735,9 @@ final class OfflineSaveTests: XCTestCase {
         // The message was the last failure's. With two failed tracks it cannot be given to either, so neither names a cause.
         XCTAssertEqual(request.trackFailures, ["track-2": "保存できませんでした", "track-gone": "保存できませんでした"])
         XCTAssertEqual(request.trackCount, 3)
+        // A single failed track is the one the message was about.
+        let single = try JSONDecoder().decode([OfflineSaveRequest].self, from: Data(old.replacingOccurrences(of: #","track-gone""#, with: "").utf8))
+        XCTAssertEqual(single.first?.trackFailures, ["track-2": "Storage is full"])
         // The queue is written back in the current shape.
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: store.root.appendingPathComponent("offline-saves.json")))
                                  as? [[String: Any]])
@@ -735,9 +841,6 @@ final class OfflineSaveTests: XCTestCase {
 
     func testRemovingOneSaveComparesTheAudioThePlayerHolds() async throws {
         let (store, entries) = try fixture()
-        // A single failed track is the one the message was about.
-        let single = try JSONDecoder().decode([OfflineSaveRequest].self, from: Data(old.replacingOccurrences(of: #","track-gone""#, with: "").utf8))
-        XCTAssertEqual(single.first?.trackFailures, ["track-2": "Storage is full"])
         try Data(repeating: 1, count: 1024).write(to: store.fileURL(entries[0]))
         try store.database().saveAudioPin(entries[0])
         let library = makeLibrary(localStore: store)

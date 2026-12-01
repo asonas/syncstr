@@ -697,7 +697,8 @@ struct LibraryView: View {
                     } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
                        [.waiting, .wifi, .saving].contains(request.state) {
                         Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
-                    } else if library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed {
+                    } else if let failed = library.saveRequest(for: [track], scope: "track:" + track.id), failed.state == .failed {
+                        if let failure = failed.trackFailures[track.id] { Text(failure) }
                         Button("保存を再試行") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
                     } else if library.localFiles[track.id] == nil {
                         Button("この端末に保存") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }

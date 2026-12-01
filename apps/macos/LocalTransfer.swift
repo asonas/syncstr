@@ -342,7 +342,8 @@ final class LocalTransfer: ObservableObject {
         }
     }
 
-    /// Returns once no host operation runs or is queued behind one.
+    /// Returns once no host operation runs or is queued behind one. It sees only operations that have been
+    /// registered: `refreshRequested()` registers its own from a task, so wait for a sign that it started first.
     func waitForHostOperations() async {
         while let operation = hostOperation { _ = await operation.task.result }
     }

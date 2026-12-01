@@ -87,25 +87,24 @@ extension Library {
 
     func saveRequest(for tracks: [Track], scope: String) -> OfflineSaveRequest? {
         guard let catalog = localCatalog else { return nil }
-        if let own = transfer.saveRequests.first(where: { $0.library == catalog.id && $0.id == scope }) { return own }
-        guard tracks.count == 1, let track = tracks.first, !hasManagedCopy(track),
-              var request = transfer.saveRequests.last(where: { request in
-                  request.library == catalog.id
-                      && (request.entries.contains { $0.track.id == track.id } || request.unresolved.contains { $0.id == track.id }
-                          || request.trackFailures[track.id] != nil)
-                      && request.state != .complete && request.state != .cancelled
-              }) else { return nil }
+        let own = transfer.saveRequests.first { $0.library == catalog.id && $0.id == scope }
+        if let own, own.isPending || own.state == .failed { return own }
+        guard tracks.count == 1, let track = tracks.first else { return own }
         // A request of another scope, such as the album, describes this track only by the track's own state
-        // and its own failure.
-        if let failure = request.trackFailures[track.id] {
-            request.state = .failed
-            request.trackFailures = [track.id: failure]
-        } else if request.state == .failed {
-            return nil
-        } else {
-            request.trackFailures = [:]
+        // and its own failure. The failure comes first: it shows whether or not the track still has a copy,
+        // and whatever an earlier request of the track's own scope ended as.
+        let others = transfer.saveRequests.filter { $0.library == catalog.id && $0.state != .complete && $0.state != .cancelled }
+        if var failed = others.last(where: { $0.trackFailures[track.id] != nil }) {
+            failed.state = .failed
+            failed.trackFailures = failed.trackFailures.filter { $0.key == track.id }
+            return failed
         }
-        return request
+        if let own { return own }
+        guard !hasManagedCopy(track), var pending = others.last(where: { request in
+            request.isPending && (request.entries.contains { $0.track.id == track.id } || request.unresolved.contains { $0.id == track.id })
+        }) else { return nil }
+        pending.trackFailures = [:]
+        return pending
     }
 
     /// A pending or failed save of this scope comes first: it can hold tracks that the displayed catalog lacks,
@@ -204,8 +203,27 @@ extension LocalTransfer {
             var updated = saveRequests.filter { $0.library != catalog.id || $0.id != scope }
             let request = OfflineSaveRequest(id: scope, library: catalog.id, entries: entries, unresolved: unresolved,
                                              manual: true, trackFailures: failures)
+            // The tracks tried again are this request's now. Another request, such as the album a track failed in,
+            // gives up their failures, so the album does not go on showing a failure that the retry settles.
+            let retried = Set(entries.map(\.track.id)).union(unresolved.map(\.id))
+            for index in updated.indices where updated[index].library == catalog.id
+                && updated[index].trackFailures.keys.contains(where: retried.contains) {
+                let failures = updated[index].trackFailures
+                updated[index].unresolved.removeAll { retried.contains($0.id) && failures[$0.id] != nil }
+                updated[index].trackFailures = failures.filter { !retried.contains($0.key) }
+                if updated[index].state == .failed, updated[index].trackFailures.isEmpty {
+                    // Complete when nothing else is left; otherwise the worker saves the rest, the retried track included.
+                    updated[index].state = updated[index].unresolved.isEmpty
+                        && updated[index].entries.allSatisfy({ updated[index].completed.contains($0.trackSaveIdentity) }) ? .complete : .waiting
+                }
+            }
             updated.append(request)
-            try persistSaves(updated)
+            do { try persistSaves(updated) }
+            catch {
+                // The worker and its retry were stopped for this write, so the saves already in the queue start again.
+                resumeSaves()
+                throw error
+            }
             resumeSaves(explicit: scope)
         } catch is CancellationError {
             return
@@ -396,7 +414,8 @@ extension LocalTransfer {
                 let rejected = hostCatalogRejected
                 func waitsForRepair(_ id: String) -> Bool { snapshot.mayHold(id) && !rejected && !unrepairable.contains(id) }
                 let repairable = rejected ? 0 : snapshot.unreadableIDs.subtracting(unrepairable).count + snapshot.unreadableWithoutID
-                if repairable > 0 { requestCatalogRepair(repairable, for: catalog.id) }
+                // The repair is recorded with the number of rows; a row whose key and payload disagree has two IDs.
+                if repairable > 0 { requestCatalogRepair(snapshot.unreadableEntries, for: catalog.id) }
                 let unusable = "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"
                 let byID = Dictionary(catalog.entries.map { ($0.track.id, $0) }, uniquingKeysWith: { first, _ in first })
                 for index in saveRequests.indices {
