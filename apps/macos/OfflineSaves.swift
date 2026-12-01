@@ -164,12 +164,6 @@ extension LocalTransfer {
                 guard preparingSaves[scope]?.token == token else { return }
             }
             let byID = Dictionary(catalog.entries.map { ($0.track.id, $0) }, uniquingKeysWith: { first, _ in first })
-            // Asking again gives a track the host sent unusable another repair.
-            unrepairableIDs.subtract(ids)
-            if tracks.contains(where: { snapshot.unreadableIDs.contains($0.id) }) {
-                resetCatalogRepairInterval()
-                hostCatalogRejected = false
-            }
             // A retry carries the tracks of the earlier request, including ones the displayed list no longer shows.
             let previous = saveRequests.first { $0.library == catalog.id && $0.id == scope && $0.state != .cancelled && $0.state != .complete }
             var wanted = tracks
@@ -195,6 +189,13 @@ extension LocalTransfer {
                 else { throw LocalMusicError.invalidData }
             }
             guard !entries.isEmpty || !unresolved.isEmpty else { throw LocalMusicError.invalidData }
+            // Asking again gives every track that waits for a repair another one at once, even after the host
+            // sent it unusable. That includes the tracks carried over from the earlier request.
+            if !unresolved.isEmpty {
+                unrepairableIDs.subtract(unresolved.map(\.id))
+                hostCatalogRejected = false
+                resetCatalogRepairInterval()
+            }
             stopSaveWorker()
             var updated = saveRequests.filter { $0.library != catalog.id || $0.id != scope }
             let request = OfflineSaveRequest(id: scope, library: catalog.id, entries: entries, unresolved: unresolved,

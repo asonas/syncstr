@@ -852,6 +852,48 @@ final class HostAPITests: XCTestCase {
                        [track.id: "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"])
     }
 
+    func testRetryingAnAlbumRepairsATrackTheListNoLongerShows() async throws {
+        let (reply, _, _) = try fixture()
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let tags = CatalogRequestTags()
+        let repair = expectation(description: "the retry asked for the whole catalog at once")
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            switch request.url?.path {
+            case "/api/v1/catalog":
+                let tag = request.value(forHTTPHeaderField: "If-None-Match")
+                tags.append(tag)
+                let whole = tags.values.filter { $0 == nil }.count
+                // Only the first fetch succeeds, so the row stays unreadable.
+                if tag == nil, whole > 1 {
+                    if whole == 3 { repair.fulfill() }
+                    throw URLError(.cannotConnectToHost)
+                }
+                return tag == nil ? reply : HostReply(status: 304)
+            case "/api/v1/audio/" + self.audioSHA256: return HostReply(data: Data("abc".utf8))
+            default: throw URLError(.unsupportedURL)
+            }
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        let entries = try XCTUnwrap(files.database().snapshot()?.catalog.entries)
+        try breakStoredHostEntry("track-b", in: files)
+        // A repair has just been tried, so the worker would wait a whole interval before the next one.
+        transfer.catalogRepairInterval = .seconds(3600)
+        _ = try? await transfer.refreshHost()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true])
+        // The album failed on the row the host sent unusable, and the list now shows only the other track.
+        transfer.unrepairableIDs = ["track-b"]
+        transfer.saveRequests = [OfflineSaveRequest(id: "album", library: libraryID, entries: [entries[0]], state: .failed,
+                                                    unresolved: [entries[1].track], manual: true, trackFailures: ["track-b": "fixture"])]
+        transfer.saveRetryInterval = .seconds(60)
+        await transfer.requestSave([entries[0].track], scope: "album")
+        XCTAssertEqual(transfer.unrepairableIDs, [])
+        XCTAssertEqual(transfer.saveRequests.first?.unresolved.map(\.id), ["track-b"])
+        XCTAssertEqual(transfer.saveRequests.first?.trackFailures, [:])
+        await fulfillment(of: [repair], timeout: 15)
+        transfer.stopSaveWorker()
+    }
+
     func testUsableAnswerFromTheHostLetsRepairsBeTriedAgain() async throws {
         let (reply, _, _) = try fixture()
         let files = store()
