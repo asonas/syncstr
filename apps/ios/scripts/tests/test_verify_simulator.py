@@ -20,7 +20,7 @@ class SimulatorRunnerTests(unittest.TestCase):
                                ("unit-retry", 1200), ("responsiveness", 1200),
                                ("boot", 1200), ("ui-summary", 1200),
                                ("ui-tests", 1200), ("ui-retry-tests", 1200),
-                               ("bootstatus", 180), ("ui-ready", 180)):
+                               ("bootstatus", 420), ("ui-ready", 420)):
             with self.subTest(name=name):
                 self.assertEqual(runner.command_timeout(name), expected)
 
@@ -125,7 +125,7 @@ if os.environ.get("FAIL") == "delete" and command[1:3] == ["simctl", "delete"]:
         self.assertTrue((output / "ui.log").exists())
         timings = json.loads((output / "command-timings.json").read_text())
         self.assertEqual(timings["ui"]["timeoutSeconds"], 1800)
-        self.assertEqual(timings["bootstatus"]["timeoutSeconds"], 180)
+        self.assertEqual(timings["bootstatus"]["timeoutSeconds"], 420)
         self.assertGreaterEqual(timings["ui"]["elapsedSeconds"], 0)
         self.assertAlmostEqual(timings["ui"]["remainingSeconds"],
                                1800 - timings["ui"]["elapsedSeconds"])
