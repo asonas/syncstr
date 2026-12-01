@@ -34,7 +34,6 @@ struct StudioButton: ButtonStyle {
 struct LibraryView: View {
     @ObservedObject var library: Library
     @State private var hostSetup: HostSetupRequest?
-    @State private var hoveredTrack: String?
     @State private var albumScrollPosition = ScrollPosition(idType: String.self)
     @State private var expandedFolders = Set<String>()
     @State private var queueSearch = ""
@@ -422,8 +421,8 @@ struct LibraryView: View {
                 ForEach(shown) { row in
                     Group {
                         if let track = row.track, let queueIndex = row.queueIndex {
-                            trackRow(track, index: row.number, rowID: row.id,
-                                     play: { library.playPlaylist(playable, at: queueIndex) }, showArtist: showArtist)
+                            MacTrackRow(library: library, track: track, index: row.number,
+                                        play: { library.playPlaylist(playable, at: queueIndex) }, showArtist: showArtist)
                         } else {
                             unplayableRow(row, showArtist: showArtist)
                         }
@@ -449,7 +448,7 @@ struct LibraryView: View {
                 }
                 Color.clear.frame(width: 40)
             }.frame(maxWidth: .infinity, minHeight: 48)
-            Color.clear.frame(width: saveStatusColumnWidth)
+            Color.clear.frame(width: MacTrackRow.saveStatusColumnWidth)
             Color.clear.frame(width: 32, height: 32)
         }
         .font(.system(size: 14))
@@ -467,7 +466,7 @@ struct LibraryView: View {
             if album.detailArtist == "V.A." {
                 Text("V.A.").font(.system(size: 20)).foregroundStyle(Studio.fog)
             } else {
-                Button { showArtist(album.artist) } label: {
+                Button { library.showArtist(album.artist) } label: {
                     Text(album.detailArtist ?? album.artist).font(.system(size: 20)).foregroundStyle(Studio.signal)
                 }.buttonStyle(.plain)
             }
@@ -614,8 +613,9 @@ struct LibraryView: View {
                 LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
                     Section {
                         ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
-                            trackRow(track, index: index, play: { library.play(track, in: tracks) }, showArtist: wide,
-                                     showAlbum: wide, dense: true, striped: index.isMultiple(of: 2))
+                            MacTrackRow(library: library, track: track, index: index,
+                                        play: { library.play(track, in: tracks) }, showArtist: wide,
+                                        showAlbum: wide, dense: true, striped: index.isMultiple(of: 2))
                         }
                     } header: {
                         HStack(spacing: 16) {
@@ -625,7 +625,7 @@ struct LibraryView: View {
                                 Text("アルバム").frame(maxWidth: .infinity, alignment: .leading)
                             }
                             Text("時間").frame(width: 40, alignment: .trailing)
-                            Color.clear.frame(width: saveStatusColumnWidth)
+                            Color.clear.frame(width: MacTrackRow.saveStatusColumnWidth)
                             Color.clear.frame(width: 32)
                         }.font(.system(size: 12)).foregroundStyle(Studio.fog)
                             .padding(.horizontal, 8).frame(height: 32).background(Studio.graphite)
@@ -644,101 +644,10 @@ struct LibraryView: View {
 
     private func trackRowContents(_ tracks: [Track], showArtist: Bool) -> some View {
         ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
-            trackRow(track, index: index, play: { library.play(track, in: tracks) }, showArtist: showArtist)
+            MacTrackRow(library: library, track: track, index: index,
+                        play: { library.play(track, in: tracks) }, showArtist: showArtist)
                 .overlay(alignment: .bottom) { rule }
         }
-    }
-
-    private var saveStatusColumnWidth: CGFloat { 56 }
-
-    private func trackRow(_ track: Track, index: Int, rowID: String? = nil, play: @escaping () -> Void,
-                          showArtist: Bool, showAlbum: Bool = false, dense: Bool = false,
-                          striped: Bool = false) -> some View {
-        let selected = library.current?.id == track.id
-        let accentSelection = selected && !dense
-        let secondary = accentSelection ? Color.white : Studio.fog
-        let hoverID = rowID ?? track.id
-        return HStack(spacing: 16) {
-            Button(action: play) {
-                HStack(spacing: 16) {
-                    if !dense {
-                        Group {
-                            if selected || hoveredTrack == hoverID {
-                                MacIcon("filled-play").foregroundStyle(accentSelection ? Color.white : Studio.signal)
-                            }
-                            else { Text("\(index + 1)").foregroundStyle(Studio.fog) }
-                        }.frame(width: 24).accessibilityHidden(true)
-                    }
-                    Text(track.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                    if showArtist {
-                        Text(track.artist ?? "アーティスト不明").foregroundStyle(secondary)
-                            .font(.system(size: showAlbum ? 14 : 12)).lineLimit(1)
-                            .frame(width: showAlbum ? nil : 280, alignment: .leading)
-                            .frame(maxWidth: showAlbum ? .infinity : nil, alignment: .leading)
-                    }
-                    if showAlbum {
-                        Text(track.albumDisplayTitle).foregroundStyle(secondary)
-                            .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    Text(time(track.duration ?? 0)).monospacedDigit().foregroundStyle(secondary)
-                        .font(.system(size: 12))
-                        .frame(width: 40, alignment: .trailing)
-                }.frame(maxWidth: .infinity, minHeight: dense ? 32 : 48).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .accessibilityLabel("\(track.title)、\(track.artist ?? "アーティスト不明")、\(time(track.duration ?? 0))")
-                .accessibilityAddTraits(library.current?.id == track.id ? .isSelected : [])
-            ZStack(alignment: .leading) {
-                Color.clear
-                if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
-                   request.state != .complete && !library.hasManagedCopy(track) {
-                    Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
-                        .help(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます")
-                } else if library.localFiles[track.id] != nil {
-                    Text("保存済み")
-                }
-            }
-            .frame(width: saveStatusColumnWidth)
-            .font(.caption).foregroundStyle(.secondary)
-            Menu {
-                Button("再生", action: play)
-                if library.showsOfflineSaveControls {
-                    if library.isLocalCopyRemovalPending(track) {
-                        Text("保存の解除待ち")
-                    } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
-                       [.waiting, .wifi, .saving].contains(request.state) {
-                        Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
-                    } else if let failed = library.saveRequest(for: [track], scope: "track:" + track.id), failed.state == .failed {
-                        if let failure = failed.trackFailures[track.id] { Text(failure) }
-                        Button("保存を再試行") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
-                    } else if library.localFiles[track.id] == nil {
-                        Button("この端末に保存") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
-                    }
-                    if library.canRemoveLocalCopy(track) && !library.isLocalCopyRemovalPending(track) {
-                        Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }.disabled(library.transfer.busy)
-                    }
-                }
-                Button("アルバムを表示") { library.openAlbum(track.albumKey) }
-                Button("アーティストを表示") { self.showArtist(track.artist ?? "アーティスト不明") }
-            } label: { Text("\(track.title)のその他の操作").hidden().frame(width: 32, height: 32) }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 32, height: 32)
-            .overlay { MacIcon("dots").foregroundStyle(secondary).allowsHitTesting(false) }
-            .accessibilityLabel("\(track.title)のその他の操作")
-        }
-        .font(.system(size: 14))
-        .foregroundStyle(accentSelection ? Color.white : selected && dense ? Studio.signal : AppearanceColors.primary)
-        .padding(.horizontal, 8)
-        .background(selected ? (dense ? Studio.control : Studio.button)
-                    : hoveredTrack == hoverID ? Studio.control
-                    : striped ? Studio.carbon : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 4))
-        .onHover { hoveredTrack = $0 ? hoverID : nil }
-        .help("\(track.title)\n\(track.artist ?? "アーティスト不明")")
-    }
-
-    private func showArtist(_ artist: String) {
-        library.navigate(.artists)
-        library.selectedArtist = artist
-        library.search = ""
     }
 
     private func playButton(_ tracks: [Track]) -> some View {
@@ -804,7 +713,7 @@ struct LibraryView: View {
                     }
                     LazyVStack(spacing: 0) {
                         ForEach(rows, id: \.element.id) { index, track in
-                            trackRow(track, index: index, play: { library.play(track) }, showArtist: false)
+                            MacTrackRow(library: library, track: track, index: index, play: { library.play(track) }, showArtist: false)
                                 .overlay(alignment: .bottom) { rule }
                         }
                     }
@@ -847,9 +756,9 @@ struct LibraryView: View {
     private var miniSeeking: some View {
         VStack(spacing: 4) {
             HStack(spacing: 8) {
-                Text(time(library.position))
+                Text(playbackTime(library.position))
                 Spacer(minLength: 0)
-                Text("−" + time(max(0, library.duration - library.position)))
+                Text("−" + playbackTime(max(0, library.duration - library.position)))
             }.font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
             playbackSlider.controlSize(.small).tint(.primary)
         }
@@ -888,9 +797,9 @@ struct LibraryView: View {
         VStack(spacing: 4) {
             playbackSlider
             HStack(spacing: 8) {
-                Text(time(library.position))
+                Text(playbackTime(library.position))
                 Spacer(minLength: 0)
-                Text(time(library.duration))
+                Text(playbackTime(library.duration))
             }.font(.system(size: 12)).monospacedDigit().foregroundStyle(Studio.fog)
         }
     }
@@ -900,14 +809,117 @@ struct LibraryView: View {
                               set: { library.seek(to: $0) }), in: 0...max(library.duration, 1))
             .disabled(!library.canSeek)
             .accessibilityLabel("再生位置")
-            .accessibilityValue("\(time(library.position)) / \(time(library.duration))")
-            .help("\(time(library.position)) / \(time(library.duration))")
+            .accessibilityValue("\(playbackTime(library.position)) / \(playbackTime(library.duration))")
+            .help("\(playbackTime(library.position)) / \(playbackTime(library.duration))")
     }
+}
 
-    private func time(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
-        let value = Int(seconds)
-        return String(format: "%d:%02d", value / 60, value % 60)
+private func playbackTime(_ seconds: Double) -> String {
+    guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+    let value = Int(seconds)
+    return String(format: "%d:%02d", value / 60, value % 60)
+}
+
+private extension Library {
+    func showArtist(_ artist: String) {
+        navigate(.artists)
+        selectedArtist = artist
+        search = ""
+    }
+}
+
+private struct MacTrackRow: View {
+    static let saveStatusColumnWidth: CGFloat = 56
+
+    @ObservedObject var library: Library
+    let track: Track
+    let index: Int
+    let play: () -> Void
+    let showArtist: Bool
+    var showAlbum = false
+    var dense = false
+    var striped = false
+    @State private var isHovered = false
+
+    var body: some View {
+        let selected = library.current?.id == track.id
+        let accentSelection = selected && !dense
+        let secondary = accentSelection ? Color.white : Studio.fog
+        return HStack(spacing: 16) {
+            Button(action: play) {
+                HStack(spacing: 16) {
+                    if !dense {
+                        Group {
+                            if selected || isHovered {
+                                MacIcon("filled-play").foregroundStyle(accentSelection ? Color.white : Studio.signal)
+                            }
+                            else { Text("\(index + 1)").foregroundStyle(Studio.fog) }
+                        }.frame(width: 24).accessibilityHidden(true)
+                    }
+                    Text(track.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    if showArtist {
+                        Text(track.artist ?? "アーティスト不明").foregroundStyle(secondary)
+                            .font(.system(size: showAlbum ? 14 : 12)).lineLimit(1)
+                            .frame(width: showAlbum ? nil : 280, alignment: .leading)
+                            .frame(maxWidth: showAlbum ? .infinity : nil, alignment: .leading)
+                    }
+                    if showAlbum {
+                        Text(track.albumDisplayTitle).foregroundStyle(secondary)
+                            .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Text(playbackTime(track.duration ?? 0)).monospacedDigit().foregroundStyle(secondary)
+                        .font(.system(size: 12))
+                        .frame(width: 40, alignment: .trailing)
+                }.frame(maxWidth: .infinity, minHeight: dense ? 32 : 48).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityLabel("\(track.title)、\(track.artist ?? "アーティスト不明")、\(playbackTime(track.duration ?? 0))")
+                .accessibilityAddTraits(library.current?.id == track.id ? .isSelected : [])
+            ZStack(alignment: .leading) {
+                Color.clear
+                if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
+                   request.state != .complete && !library.hasManagedCopy(track) {
+                    Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
+                        .help(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます")
+                } else if library.localFiles[track.id] != nil {
+                    Text("保存済み")
+                }
+            }
+            .frame(width: Self.saveStatusColumnWidth)
+            .font(.caption).foregroundStyle(.secondary)
+            Menu {
+                Button("再生", action: play)
+                if library.showsOfflineSaveControls {
+                    if library.isLocalCopyRemovalPending(track) {
+                        Text("保存の解除待ち")
+                    } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
+                       [.waiting, .wifi, .saving].contains(request.state) {
+                        Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
+                    } else if let failed = library.saveRequest(for: [track], scope: "track:" + track.id), failed.state == .failed {
+                        if let failure = failed.trackFailures[track.id] { Text(failure) }
+                        Button("保存を再試行") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
+                    } else if library.localFiles[track.id] == nil {
+                        Button("この端末に保存") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
+                    }
+                    if library.canRemoveLocalCopy(track) && !library.isLocalCopyRemovalPending(track) {
+                        Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }.disabled(library.transfer.busy)
+                    }
+                }
+                Button("アルバムを表示") { library.openAlbum(track.albumKey) }
+                Button("アーティストを表示") { library.showArtist(track.artist ?? "アーティスト不明") }
+            } label: { Text("\(track.title)のその他の操作").hidden().frame(width: 32, height: 32) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 32, height: 32)
+            .overlay { MacIcon("dots").foregroundStyle(secondary).allowsHitTesting(false) }
+            .accessibilityLabel("\(track.title)のその他の操作")
+        }
+        .font(.system(size: 14))
+        .foregroundStyle(accentSelection ? Color.white : selected && dense ? Studio.signal : AppearanceColors.primary)
+        .padding(.horizontal, 8)
+        .background(selected ? (dense ? Studio.control : Studio.button)
+                    : isHovered ? Studio.control
+                    : striped ? Studio.carbon : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 4))
+        .onHover { isHovered = $0 }
+        .help("\(track.title)\n\(track.artist ?? "アーティスト不明")")
     }
 }
 
