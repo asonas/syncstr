@@ -40,6 +40,8 @@ struct OfflineSaveRequest: Codable, Identifiable {
     private enum CodingKeys: String, CodingKey { case id, library, entries, completed, state, unresolved, manual, trackFailures }
     /// Written until failures were kept per track: one message for the request and the IDs that failed.
     private enum EarlierKeys: String, CodingKey { case error, failedTracks }
+    /// The failure of a track whose cause is not known. The menus show the same words as the failed state.
+    static let unexplainedFailure = "保存できませんでした"
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,14 +56,16 @@ struct OfflineSaveRequest: Codable, Identifiable {
             trackFailures = failures
         } else {
             let earlier = try decoder.container(keyedBy: EarlierKeys.self)
-            let message = try earlier.decodeIfPresent(String.self, forKey: .error) ?? LocalMusicError.invalidData.localizedDescription
             var failed = try earlier.decodeIfPresent(Set<String>.self, forKey: .failedTracks) ?? []
             // A failed request from before the IDs were kept does not say which track failed.
             if failed.isEmpty, state == .failed {
                 failed = Set(entries.filter { !completed.contains($0.trackSaveIdentity) && !completed.contains($0.saveIdentity) }.map(\.track.id))
                     .union(unresolved.map(\.id))
             }
-            trackFailures = Dictionary(uniqueKeysWithValues: failed.map { ($0, message) })
+            // The one message belonged to whichever track failed last. With several failed tracks it cannot be
+            // matched to one of them, so they get a message that names no cause.
+            let error = failed.count == 1 ? try earlier.decodeIfPresent(String.self, forKey: .error) : nil
+            trackFailures = Dictionary(uniqueKeysWithValues: failed.map { ($0, error ?? Self.unexplainedFailure) })
         }
     }
 

@@ -617,7 +617,7 @@ final class OfflineSaveTests: XCTestCase {
         XCTAssertEqual(request.state, .waiting)
     }
 
-    func testQueueWrittenWithOneErrorForTheRequestGivesItToTheTracksThatFailed() throws {
+    func testQueueWrittenWithOneErrorForTheRequestKeepsItOnlyForASingleFailedTrack() throws {
         let (store, entries) = try fixture()
         let encoded = try entries.prefix(2).map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
         let saved = entries[0].trackSaveIdentity
@@ -629,7 +629,8 @@ final class OfflineSaveTests: XCTestCase {
         let transfer = LocalTransfer(store: store, pathMonitor: nil)
         let request = try XCTUnwrap(transfer.saveRequests.first)
         XCTAssertEqual(request.state, .failed)
-        XCTAssertEqual(request.trackFailures, ["track-2": "Storage is full", "track-gone": "Storage is full"])
+        // The message was the last failure's. With two failed tracks it cannot be given to either, so neither names a cause.
+        XCTAssertEqual(request.trackFailures, ["track-2": "保存できませんでした", "track-gone": "保存できませんでした"])
         XCTAssertEqual(request.trackCount, 3)
         // The queue is written back in the current shape.
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: store.root.appendingPathComponent("offline-saves.json")))
@@ -734,6 +735,9 @@ final class OfflineSaveTests: XCTestCase {
 
     func testRemovingOneSaveComparesTheAudioThePlayerHolds() async throws {
         let (store, entries) = try fixture()
+        // A single failed track is the one the message was about.
+        let single = try JSONDecoder().decode([OfflineSaveRequest].self, from: Data(old.replacingOccurrences(of: #","track-gone""#, with: "").utf8))
+        XCTAssertEqual(single.first?.trackFailures, ["track-2": "Storage is full"])
         try Data(repeating: 1, count: 1024).write(to: store.fileURL(entries[0]))
         try store.database().saveAudioPin(entries[0])
         let library = makeLibrary(localStore: store)
