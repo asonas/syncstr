@@ -20,7 +20,18 @@
             let database = try library.localStore.database()
             let host = try HostConnection(address: HostAddress("https://music.example.test"), library: catalog.id,
                                           name: catalog.name, hosts: [])
-            try database.saveHostCatalog(CatalogUpdate(catalog: catalog, etag: "fixture"), connection: host, replacing: nil)
+            func playlist(_ name: String, kind: String, parent: String? = nil) -> PlaylistDocument {
+                PlaylistDocument(id: "fixture:" + name, sourceLibrary: "fixture", sourcePlaylist: name,
+                                 sourceFingerprint: String(repeating: "b", count: 64), name: name, kind: kind,
+                                 parent: parent.map { "fixture:" + $0 }, definition: [:], items: [])
+            }
+            let playlists = [
+                playlist("Zoo Mix", kind: "snapshot"), playlist("Alpha Mix", kind: "manual"),
+                playlist("Mix Folder", kind: "folder"),
+                playlist("beta set", kind: "snapshot", parent: "Mix Folder"),
+                playlist("Live Set", kind: "manual", parent: "Mix Folder"),
+            ]
+            try database.saveHostCatalog(CatalogUpdate(catalog: catalog, playlists: playlists, etag: "fixture"), connection: host, replacing: nil)
             _ = try database.forgetHost()
             return library
         }

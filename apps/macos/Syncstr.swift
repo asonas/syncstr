@@ -196,7 +196,7 @@ struct LibraryView: View {
         if library.playlists.isEmpty {
             sidebarNote(library.refreshingPlaylists ? "プレイリストを同期中…" : "プレイリストがありません。")
         }
-        ForEach(library.playlists.outline(expanding: expandedFolders)) { row in
+        ForEach(library.playlistOutline.rows(expanding: expandedFolders)) { row in
             let document = row.document
             if document.kind == "folder" {
                 let expanded = expandedFolders.contains(document.id)

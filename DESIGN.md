@@ -51,6 +51,8 @@ adaptive separator color so white artwork remains distinct from light content.
 
 ## iPhone UI Guidance
 
+In the playlist browser on iPhone and iPad, list folders first at each level. Sort folder names and the combined list of smart playlist snapshots and regular playlists in the same UTF-8 byte order as the Mac sidebar.
+
 The [iOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK5LuLHIm8Qt?node-id=18-3) defines information hierarchy and alignment. Preserve the existing UI colors and use the spacing scale below, without adding a separate iOS spacing scale.
 
 - Use native navigation, tabs, the tab bottom accessory, sheets, and sliders. Let the system provide Liquid Glass for navigation and controls; keep content on the adaptive content surface. Do not cover the mini-player accessory with an opaque background.
@@ -107,7 +109,7 @@ The [macOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK
 - Do not repeat the sidebar selection as a content heading such as “Albums.” Omit headings such as “Library,” “Now Playing,” or “Playback Queue” when they do not help explain an action or information. Remove spacing reserved for any removed heading.
 - Communicate selection and playback through backgrounds, colors, and icons. Do not repeat visually apparent state with “Selected” or “Playing” text. Supply VoiceOver labels and accessibility attributes such as selection state.
 - Show waiting, sending, failure, and other states needed to choose the next action. This is not a blanket rule to remove status text.
-- Keep Recently Added, albums, artists, tracks, hidden albums, and the host's playlists in the persistent sidebar, each destination with its own icon. List playlists as a folder tree under a “Playlists” caption, with folders first, then smart playlist snapshots, then playlists, each in host order. A folder row expands in place, a playlist row opens the playlist detail, which reuses the album detail layout and track rows. Pin “Refresh Library” below the scrolling list. Do not add a heading that repeats the brand or a button to close the sidebar.
+- Keep Recently Added, albums, artists, tracks, hidden albums, and the host's playlists in the persistent sidebar, each destination with its own icon. List playlists as a folder tree under a “Playlists” caption, with folders first at each level. Sort folders by name and sort smart playlist snapshots together with regular playlists by name. Compare UTF-8 bytes so ASCII names use case-sensitive ASCII order. A folder row expands in place, a playlist row opens the playlist detail, which reuses the album detail layout and track rows. Pin “Refresh Library” below the scrolling list. Do not add a heading that repeats the brand or a button to close the sidebar.
 - In the macOS Now Playing view, Shuffle and Repeat are circular, icon-only buttons like Back. An active mode uses the accent color. Repeat cycles through off, all, and one, and marks one with a small “1”. Shuffle keeps the SF Symbol exception; Repeat and the volume icon beside the trailing volume slider are Regen icons. Search there filters the queue by title and artist without changing the library search, and clears when the view closes.
 - Put host connection controls in Settings on both platforms. Keep save progress and cancellation visible.
 

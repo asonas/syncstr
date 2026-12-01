@@ -57,12 +57,14 @@ enum PlaybackRepeat: String, CaseIterable, Codable {
 final class Library: ObservableObject {
     @Published private(set) var playlists: [PlaylistDocument] = [] {
         didSet {
+            playlistOutline = PlaylistOutline(playlists)
             if let id = selectedPlaylist, !playlists.contains(where: { $0.id == id }) {
                 selectedPlaylist = nil
                 search = ""
             }
         }
     }
+    private(set) var playlistOutline = PlaylistOutline([])
     @Published private(set) var playlistConflicts: Set<String> = []
     @Published var playlistMessage: String?
     @Published private(set) var refreshingPlaylists = false

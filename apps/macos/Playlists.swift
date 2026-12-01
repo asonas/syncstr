@@ -20,8 +20,6 @@ struct PlaylistDocument: Codable, Equatable, Identifiable {
     let definition: [String: String]
     var items: [PlaylistItem]
 
-    static let kindOrder = ["folder", "snapshot", "manual"]
-
     func validate() throws {
         func identity(_ value: String) -> Bool {
             !value.isEmpty && value.utf8.count <= 256 && value.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
@@ -49,14 +47,33 @@ struct PlaylistOutlineRow: Identifiable {
     var id: String { document.id }
 }
 
-extension Array where Element == PlaylistDocument {
-    func outline(expanding folders: Set<String>) -> [PlaylistOutlineRow] {
-        let children = Dictionary(grouping: self, by: \.parent)
+struct PlaylistOutline {
+    private let children: [String?: [PlaylistDocument]]
+
+    init(_ documents: [PlaylistDocument]) {
+        children = Dictionary(grouping: documents, by: \.parent).mapValues { siblings in
+            siblings.sorted { lhs, rhs in
+                let lhsFolder = lhs.kind == "folder"
+                let rhsFolder = rhs.kind == "folder"
+                if lhsFolder != rhsFolder { return lhsFolder }
+                if lhs.name.utf8.elementsEqual(rhs.name.utf8) {
+                    return lhs.id.utf8.lexicographicallyPrecedes(rhs.id.utf8)
+                }
+                return lhs.name.utf8.lexicographicallyPrecedes(rhs.name.utf8)
+            }
+        }
+    }
+
+    func children(of parent: String?) -> [PlaylistDocument] {
+        children[parent] ?? []
+    }
+
+    func rows(expanding folders: Set<String>) -> [PlaylistOutlineRow] {
         // Swift compares strings by canonical equivalence, while the store's keys are byte-exact, so a
         // folder can be its own parent here even though the host and the store hold distinct IDs.
         func rows(under parent: String?, depth: Int, path: Set<String>) -> [PlaylistOutlineRow] {
-            let siblings = children[parent] ?? []
-            return PlaylistDocument.kindOrder.flatMap { kind in siblings.filter { $0.kind == kind } }.flatMap { document in
+            let siblings = children(of: parent)
+            return siblings.flatMap { document in
                 [PlaylistOutlineRow(document: document, depth: depth)]
                     + (folders.contains(document.id) && !path.contains(document.id)
                         ? rows(under: document.id, depth: depth + 1, path: path.union([document.id])) : [])
@@ -64,7 +81,9 @@ extension Array where Element == PlaylistDocument {
         }
         return rows(under: nil, depth: 0, path: [])
     }
+}
 
+extension Array where Element == PlaylistDocument {
     func ancestors(of id: String) -> [String] {
         var ancestors: [String] = []
         var parent = first { $0.id == id }?.parent

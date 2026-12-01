@@ -2,6 +2,30 @@ import XCTest
 
 final class LibraryExperienceTests: XCTestCase {
     @MainActor
+    func testPlaylistNameOrderAtRootAndInsideFolder() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-fixture"]
+        app.launch()
+        let browse = app.staticTexts["すべてのプレイリスト"].firstMatch
+        XCTAssertTrue(browse.waitForExistence(timeout: 10))
+        browse.tap()
+
+        func assertOrder(_ names: [String]) {
+            var previousY: CGFloat = -.infinity
+            for name in names {
+                let label = app.staticTexts[name].firstMatch
+                XCTAssertTrue(label.waitForExistence(timeout: 5), name)
+                XCTAssertGreaterThan(label.frame.midY, previousY, name)
+                previousY = label.frame.midY
+            }
+        }
+        assertOrder(["Mix Folder", "Alpha Mix", "Zoo Mix"])
+        app.staticTexts["Mix Folder"].firstMatch.tap()
+        assertOrder(["Live Set", "beta set"])
+    }
+
+    @MainActor
     func testAlbumActionsAndCenteredArtistNavigation() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

@@ -285,31 +285,37 @@ struct LibraryPresentationTests {
         let inner = playlistDocument("inner", kind: "folder", parent: "folder")
         let nested = playlistDocument("nested", kind: "manual", parent: "inner")
         let top = playlistDocument("top", kind: "snapshot")
-        let documents = [folder, top, inner, nested]
-        func names(_ expanded: Set<String>) -> [String] { documents.outline(expanding: expanded).map(\.document.name) }
+        let outline = PlaylistOutline([folder, top, inner, nested])
+        func names(_ expanded: Set<String>) -> [String] { outline.rows(expanding: expanded).map(\.document.name) }
         #expect(names([]) == ["folder", "top"])
         #expect(names([folder.id]) == ["folder", "inner", "top"])
         #expect(names([inner.id]) == ["folder", "top"])
         #expect(names([folder.id, inner.id]) == ["folder", "inner", "nested", "top"])
-        #expect(documents.outline(expanding: [folder.id, inner.id]).map(\.depth) == [0, 1, 2, 0])
+        #expect(outline.rows(expanding: [folder.id, inner.id]).map(\.depth) == [0, 1, 2, 0])
     }
 
     @Test
-    func playlistOutlineListsFoldersThenSnapshotsThenPlaylistsInHostOrder() {
-        let first = playlistDocument("first", kind: "manual")
-        let folder = playlistDocument("folder", kind: "folder")
-        let smart = playlistDocument("smart", kind: "snapshot")
-        let second = playlistDocument("second", kind: "manual")
-        let later = playlistDocument("later", kind: "folder")
-        let documents = [first, folder, smart, second, later]
-        #expect(documents.outline(expanding: []).map(\.document.name) == ["folder", "later", "smart", "first", "second"])
+    func playlistOutlineSortsFoldersFirstAndMixesPlaylistKindsInASCIIOrder() {
+        let outline = PlaylistOutline([
+            playlistDocument("z", kind: "folder"),
+            playlistDocument("東京", kind: "manual"),
+            playlistDocument("mix", kind: "snapshot"),
+            playlistDocument("2", kind: "manual"),
+            playlistDocument("Zoo", kind: "manual"),
+            playlistDocument("A", kind: "folder"),
+            playlistDocument("10", kind: "snapshot"),
+            playlistDocument("b", kind: "snapshot", parent: "A"),
+            playlistDocument("a", kind: "manual", parent: "A"),
+        ])
+        #expect(outline.rows(expanding: ["library:A"]).map(\.document.name) ==
+                ["A", "a", "b", "z", "10", "2", "Zoo", "mix", "東京"])
     }
 
     @Test
     func playlistOutlineEndsWhenAFolderIsItsOwnParentUnderStringEquality() {
         let composed = playlistDocument("\u{E9}", kind: "folder")
         let decomposed = playlistDocument("e\u{301}", kind: "folder", parent: "\u{E9}")
-        let rows = [composed, decomposed].outline(expanding: [composed.id])
+        let rows = PlaylistOutline([composed, decomposed]).rows(expanding: [composed.id])
         #expect(rows.map { Array($0.document.id.utf8) } == [Array(composed.id.utf8), Array(decomposed.id.utf8)])
         #expect(rows.map(\.depth) == [0, 1])
     }

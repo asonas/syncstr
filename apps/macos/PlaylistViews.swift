@@ -18,8 +18,6 @@ struct PlaylistBrowser: View {
     @ObservedObject var library: Library
     var parent: String? = nil
 
-    private var children: [PlaylistDocument] { library.playlists.filter { $0.parent == parent } }
-
     private var title: String { parent == nil ? "すべてのプレイリスト" : library.playlists.first { $0.id == parent }?.name ?? "フォルダ" }
 
     var body: some View {
@@ -45,40 +43,45 @@ struct PlaylistBrowser: View {
     }
 
     private var content: some View {
-        List {
+        let children = library.playlistOutline.children(of: parent)
+        let playlistsStart = children.firstIndex { $0.kind != "folder" } ?? children.endIndex
+        return List {
             if children.isEmpty {
                 Text(library.refreshingPlaylists ? "プレイリストを同期中…" : "プレイリストはありません")
                     .foregroundStyle(.secondary)
             }
-            ForEach(PlaylistDocument.kindOrder, id: \.self) { kind in
-                let values = children.filter { $0.kind == kind }
-                if !values.isEmpty {
-                    Section(kind == "folder" ? "フォルダ" : kind == "snapshot" ? "スマートプレイリストのスナップショット" : "プレイリスト") {
-                        ForEach(values) { document in
-                            NavigationLink {
-                                if document.kind == "folder" {
-                                    AnyView(PlaylistBrowser(library: library, parent: document.id).navigationTitle(document.name))
-                                } else {
-                                    AnyView(PlaylistDetail(library: library, document: document))
-                                }
-                            } label: {
-                                HStack(spacing: 16) {
-                                    PlaylistArtwork(library: library, document: document).frame(width: 48, height: 48)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(document.name)
-                                        if document.kind != "folder" { Text("\(document.items.count)曲").font(.caption).foregroundStyle(.secondary) }
-                                        if library.playlistConflicts.contains(document.id) { Text("競合があります").font(.caption).foregroundStyle(.secondary) }
-                                    }
-                                }
-                                .padding(.vertical, 4)
+            section("フォルダ", documents: children[..<playlistsStart])
+            section("プレイリスト", documents: children[playlistsStart...])
+        }
+        .scrollContentBackground(.hidden)
+        .background(AppearanceColors.content)
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, documents: ArraySlice<PlaylistDocument>) -> some View {
+        if !documents.isEmpty {
+            Section(title) {
+                ForEach(documents) { document in
+                    NavigationLink {
+                        if document.kind == "folder" {
+                            AnyView(PlaylistBrowser(library: library, parent: document.id).navigationTitle(document.name))
+                        } else {
+                            AnyView(PlaylistDetail(library: library, document: document))
+                        }
+                    } label: {
+                        HStack(spacing: 16) {
+                            PlaylistArtwork(library: library, document: document).frame(width: 48, height: 48)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(document.name)
+                                if document.kind != "folder" { Text("\(document.items.count)曲").font(.caption).foregroundStyle(.secondary) }
+                                if library.playlistConflicts.contains(document.id) { Text("競合があります").font(.caption).foregroundStyle(.secondary) }
                             }
                         }
+                        .padding(.vertical, 4)
                     }
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AppearanceColors.content)
     }
 }
 
