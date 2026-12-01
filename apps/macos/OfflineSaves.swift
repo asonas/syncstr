@@ -166,7 +166,10 @@ extension LocalTransfer {
             let byID = Dictionary(catalog.entries.map { ($0.track.id, $0) }, uniquingKeysWith: { first, _ in first })
             // Asking again gives a track the host sent unusable another repair.
             unrepairableIDs.subtract(ids)
-            if tracks.contains(where: { snapshot.unreadableIDs.contains($0.id) }) { resetCatalogRepairInterval() }
+            if tracks.contains(where: { snapshot.unreadableIDs.contains($0.id) }) {
+                resetCatalogRepairInterval()
+                hostCatalogRejected = false
+            }
             // A retry carries the tracks of the earlier request, including ones the displayed list no longer shows.
             let previous = saveRequests.first { $0.library == catalog.id && $0.id == scope && $0.state != .cancelled && $0.state != .complete }
             var wanted = tracks
@@ -358,11 +361,13 @@ extension LocalTransfer {
                 try Task.checkCancellation()
                 guard saveGeneration == token else { return }
                 processableLibrary = catalog.id
-                // A track the catalog lacks waits only while it may be one of the unreadable rows. A row the whole
-                // catalog left unreadable is the host's, so its save fails instead of waiting for a repair.
+                // A track the catalog lacks waits only while it may be one of the unreadable rows. A row the host's
+                // catalog left unreadable is the host's, and so is every row while the host answers with a catalog
+                // that cannot be used; their saves fail instead of waiting for a repair.
                 let unrepairable = unrepairableIDs
-                func waitsForRepair(_ id: String) -> Bool { snapshot.mayHold(id) && !unrepairable.contains(id) }
-                let repairable = snapshot.unreadableIDs.subtracting(unrepairable).count + snapshot.unreadableWithoutID
+                let rejected = hostCatalogRejected
+                func waitsForRepair(_ id: String) -> Bool { snapshot.mayHold(id) && !rejected && !unrepairable.contains(id) }
+                let repairable = rejected ? 0 : snapshot.unreadableIDs.subtracting(unrepairable).count + snapshot.unreadableWithoutID
                 if repairable > 0 { requestCatalogRepair(repairable, for: catalog.id) }
                 let unusable = "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"
                 let byID = Dictionary(catalog.entries.map { ($0.track.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -385,7 +390,8 @@ extension LocalTransfer {
                             waiting = true
                         } else {
                             stillUnresolved.append(track)
-                            saveRequests[index].trackFailures[track.id] = unrepairable.contains(track.id)
+                            // It may be an unreadable row and still does not wait: the host has it unusable.
+                            saveRequests[index].trackFailures[track.id] = snapshot.mayHold(track.id)
                                 ? unusable : LocalMusicError.invalidData.localizedDescription
                         }
                     }
@@ -400,7 +406,7 @@ extension LocalTransfer {
                         do {
                             guard let current = byID[requested.track.id], current.sha256 == requested.sha256 else {
                                 if byID[requested.track.id] == nil && waitsForRepair(requested.track.id) { waiting = true; continue }
-                                if unrepairable.contains(requested.track.id) {
+                                if byID[requested.track.id] == nil && snapshot.mayHold(requested.track.id) {
                                     saveRequests[index].trackFailures[requested.track.id] = unusable
                                     continue
                                 }

@@ -825,6 +825,55 @@ final class HostAPITests: XCTestCase {
         XCTAssertEqual(transfer.unrepairableIDs, ["track-b"])
     }
 
+    func testSaveOfAnUnreadableTrackFailsWhenTheHostAnswersWithAnUnusableCatalog() async throws {
+        let (reply, _, _) = try fixture()
+        // The host's catalog now holds a track this app cannot use, so the whole answer is rejected.
+        let (unusable, _, _) = try fixture(secondHash: "not-a-hash")
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let tags = CatalogRequestTags()
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            guard request.url?.path == "/api/v1/catalog" else { throw URLError(.unsupportedURL) }
+            tags.append(request.value(forHTTPHeaderField: "If-None-Match"))
+            return tags.values.count == 1 ? reply : unusable
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        let track = try XCTUnwrap(files.database().snapshot()?.catalog.entries.last?.track)
+        try breakStoredHostEntry(track.id, in: files)
+        transfer.saveRetryInterval = .seconds(60)
+        let failed = expectation(description: "the save failed instead of waiting for another repair")
+        let observation = transfer.$saveRequests.filter { $0.first?.state == .failed }.first().sink { _ in failed.fulfill() }
+        await transfer.requestSave([track], scope: "track")
+        await fulfillment(of: [failed], timeout: 15)
+        observation.cancel()
+        XCTAssertEqual(tags.values.map { $0 == nil }, [true, true], "One repair asked for the whole catalog")
+        XCTAssertTrue(transfer.hostCatalogRejected)
+        XCTAssertEqual(transfer.saveRequests.first?.trackFailures,
+                       [track.id: "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"])
+    }
+
+    func testUsableAnswerFromTheHostLetsRepairsBeTriedAgain() async throws {
+        let (reply, _, _) = try fixture()
+        let files = store()
+        let address = try HostAddress("https://confirmed.example.test")
+        let changed = LockedFlag()
+        let transfer = makeTransfer(store: files, hostConfiguration: configuration { request in
+            guard request.url?.lastPathComponent == "catalog" else { return reply }
+            return request.value(forHTTPHeaderField: "If-None-Match") == nil || changed.value ? reply : HostReply(status: 304)
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        // Both an unchanged catalog and a new one that leaves no row unreadable end what earlier answers recorded.
+        for updated in [false, true] {
+            transfer.unrepairableIDs = ["track-b"]
+            transfer.hostCatalogRejected = true
+            changed.value = updated
+            let result = try await transfer.refreshHost()
+            XCTAssertEqual(result, updated ? .updated : .unchanged)
+            XCTAssertEqual(transfer.unrepairableIDs, [])
+            XCTAssertFalse(transfer.hostCatalogRejected)
+        }
+    }
+
     func testAutomaticRefreshWithinTheIntervalSendsTheETag() async throws {
         let (reply, _, _) = try fixture()
         let files = store()
