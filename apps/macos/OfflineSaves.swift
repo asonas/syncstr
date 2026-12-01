@@ -122,6 +122,9 @@ struct SaveProgress: Equatable {
     var pending: Bool
     var failed = false
     var allSaved: Bool { !pending && !failed && total > 0 && saved == total }
+    /// Whether saving can be asked for. A failed request can always be retried: its tracks may still have the
+    /// copies of an earlier save, so the saved count alone would hide the retry.
+    var offersSave: Bool { !pending && (failed || saved < total) }
 }
 
 extension LocalEntry {
@@ -708,7 +711,7 @@ struct OfflineSaveControls: View {
                         Button(request.trackCount > tracks.count ? "アルバム全体の保存を中止" : "保存を中止") {
                             library.transfer.cancelSave(request)
                         }
-                    } else if saved < total {
+                    } else if progress.offersSave {
                         Button(request?.state == .failed ? "保存を再試行" : "この端末に保存") {
                             Task { await library.transfer.requestSave(tracks, scope: scope) }
                         }

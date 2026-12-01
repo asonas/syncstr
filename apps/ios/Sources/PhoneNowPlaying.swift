@@ -72,7 +72,8 @@ struct PhoneNowPlaying: View {
                                        [.waiting, .wifi, .saving].contains(request.state) {
                                         Text(request.state == .wifi ? "Wi-Fi接続待ち" : request.state == .saving ? "保存中" : "接続待ち")
                                         Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
-                                    } else if library.localFiles[track.id] == nil {
+                                    } else if library.localFiles[track.id] == nil
+                                                || library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed {
                                         if let request = library.saveRequest(for: [track], scope: "track:" + track.id), let failure = request.trackFailures[track.id] { Text(failure) }
                                         Button(library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed ? "保存を再試行" : "この端末に保存") {
                                             Task { await library.transfer.requestSave([track], scope: "track:" + track.id) }

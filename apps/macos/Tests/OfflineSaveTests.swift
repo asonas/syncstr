@@ -417,6 +417,29 @@ final class OfflineSaveTests: XCTestCase {
         XCTAssertFalse(progress.allSaved)
     }
 
+    func testFailedRequestOffersARetryWhileItsTracksStillHaveCopies() async throws {
+        let (store, entries) = try fixture()
+        for (number, entry) in entries.enumerated() {
+            try Data(repeating: UInt8(number + 1), count: 1024).write(to: store.fileURL(entry))
+            try store.database().saveAudioPin(entry)
+        }
+        let library = makeLibrary(localStore: store)
+        await library.openSavedLocalLibrary()
+        await library.inventoryTask?.value
+        let catalog = try XCTUnwrap(library.localCatalog?.id)
+        let tracks = entries.map(\.track)
+        XCTAssertFalse(library.saveProgress(for: tracks, scope: "album").offersSave, "Everything is saved and nothing failed")
+        // A later save of the album failed on a track whose copy from an earlier save is still there.
+        library.transfer.saveRequests = [OfflineSaveRequest(id: "album", library: catalog, entries: entries,
+                                                            completed: Set(entries.dropLast().map(\.trackSaveIdentity)), state: .failed,
+                                                            trackFailures: [entries[2].track.id: "fixture"])]
+        let progress = library.saveProgress(for: tracks, scope: "album")
+        XCTAssertEqual(progress, SaveProgress(saved: 3, total: 3, pending: false, failed: true))
+        XCTAssertTrue(progress.offersSave)
+        XCTAssertFalse(SaveProgress(saved: 1, total: 3, pending: true).offersSave, "A pending save offers cancelling instead")
+        XCTAssertTrue(SaveProgress(saved: 1, total: 3, pending: false).offersSave)
+    }
+
     func testRetryKeepsATrackTheListNoLongerShowsAsFailed() async throws {
         let (store, entries) = try fixture()
         let transfer = try await hostTransfer(store)
