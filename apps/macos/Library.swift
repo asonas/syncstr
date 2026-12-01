@@ -43,6 +43,14 @@ enum PlaybackRepeat: String, CaseIterable, Codable {
     case off = "オフ"
     case all = "すべて"
     case one = "1曲"
+
+    var next: PlaybackRepeat {
+        switch self {
+        case .off: .all
+        case .all: .one
+        case .one: .off
+        }
+    }
 }
 
 @MainActor
