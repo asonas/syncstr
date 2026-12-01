@@ -101,12 +101,15 @@ extension Library {
             failed.trackFailures = failed.trackFailures.filter { $0.key == track.id }
             return failed
         }
-        if let own { return own }
-        guard !hasManagedCopy(track), var pending = others.last(where: { request in
+        // A save that is waiting for the track comes before the track's own ended request, such as the one a
+        // retry of the album took the track from: the menu shows and cancels the save that is running.
+        if !hasManagedCopy(track), var pending = others.last(where: { request in
             request.isPending && (request.entries.contains { $0.track.id == track.id } || request.unresolved.contains { $0.id == track.id })
-        }) else { return nil }
-        pending.trackFailures = [:]
-        return pending
+        }) {
+            pending.trackFailures = [:]
+            return pending
+        }
+        return own
     }
 
     /// A pending or failed save of this scope comes first: it can hold tracks that the displayed catalog lacks,
@@ -118,7 +121,9 @@ extension Library {
         // Failures other requests hold make the save one to retry, but leave a pending one pending.
         let failed = request?.state == .failed || (!pending && failures > 0)
         var total = tracks.count
-        if pending || failed, let request, request.id == scope { total = max(total, request.trackCount) }
+        // Only a request of this scope that is pending or failed adds its own tracks. One that ended, beside a
+        // failure another request holds, says nothing about what a retry would save.
+        if let request, request.id == scope, pending || request.state == .failed { total = max(total, request.trackCount) }
         return SaveProgress(saved: tracks.filter(hasManagedCopy).count, total: total, pending: pending, failed: failed,
                             failedTracks: failures)
     }
@@ -230,24 +235,7 @@ extension LocalTransfer {
             // The tracks tried again are this request's now. They leave every other request they had failed in,
             // such as the album, the way a removed track does. Left in, the album would show a failure the retry
             // settles, or save the track itself with what it remembers of it, even after this request is cancelled.
-            let retried = Set(entries.map(\.track.id)).union(unresolved.map(\.id))
-            for index in updated.indices where updated[index].library == catalog.id {
-                let moved = retried.intersection(updated[index].trackFailures.keys)
-                if moved.isEmpty { continue }
-                let remaining = updated[index].entries.filter { !moved.contains($0.track.id) }
-                updated[index].unresolved.removeAll { moved.contains($0.id) }
-                updated[index].trackFailures = updated[index].trackFailures.filter { !moved.contains($0.key) }
-                if remaining.isEmpty && updated[index].unresolved.isEmpty && updated[index].trackFailures.isEmpty {
-                    updated[index].state = .cancelled
-                } else {
-                    updated[index].entries = remaining
-                    updated[index].completed.formIntersection(remaining.map(\.trackSaveIdentity))
-                    if updated[index].state == .failed, updated[index].trackFailures.isEmpty {
-                        updated[index].state = updated[index].unresolved.isEmpty
-                            && remaining.allSatisfy({ updated[index].completed.contains($0.trackSaveIdentity) }) ? .complete : .waiting
-                    }
-                }
-            }
+            Self.release(Set(entries.map(\.track.id)).union(unresolved.map(\.id)), from: &updated, library: catalog.id, except: scope)
             updated.append(request)
             do { try persistSaves(updated) }
             catch {
@@ -260,6 +248,30 @@ extension LocalTransfer {
             return
         } catch {
             if preparingSaves[scope]?.token == token { status = error.localizedDescription }
+        }
+    }
+
+    /// Takes these tracks out of the other requests of the library in which they have a failure: the failure,
+    /// the entry and the unresolved record, as a removed track leaves a request. A request that only waits for
+    /// a track, without a failure for it, is not touched.
+    nonisolated static func release(_ ids: Set<String>, from requests: inout [OfflineSaveRequest], library: String, except scope: String) {
+        for index in requests.indices where requests[index].library == library && requests[index].id != scope {
+            let moved = ids.intersection(requests[index].trackFailures.keys)
+            if moved.isEmpty { continue }
+            let remaining = requests[index].entries.filter { !moved.contains($0.track.id) }
+            requests[index].unresolved.removeAll { moved.contains($0.id) }
+            requests[index].trackFailures = requests[index].trackFailures.filter { !moved.contains($0.key) }
+            if remaining.isEmpty && requests[index].unresolved.isEmpty && requests[index].trackFailures.isEmpty {
+                requests[index].state = .cancelled
+            } else {
+                requests[index].entries = remaining
+                requests[index].completed.formIntersection(remaining.map(\.trackSaveIdentity))
+                if requests[index].state == .failed, requests[index].trackFailures.isEmpty {
+                    let completed = requests[index].completed
+                    requests[index].state = requests[index].unresolved.isEmpty
+                        && remaining.allSatisfy({ completed.contains($0.trackSaveIdentity) }) ? .complete : .waiting
+                }
+            }
         }
     }
 
@@ -448,6 +460,15 @@ extension LocalTransfer {
                 // The repair is recorded with the number of rows; a row whose key and payload disagree has two IDs.
                 if repairable > 0 { requestCatalogRepair(snapshot.unreadableEntries, for: catalog.id) }
                 let unusable = "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"
+                // A track that is saved has no failure left to show. Another request can still hold one, for example
+                // an album that asked for audio the host has since replaced and failed earlier in this pass, so the
+                // track leaves that request as it does on a retry. Requests are only changed in place, never removed,
+                // and each is read again when the loop reaches it.
+                @MainActor func queueAfterSaving(_ id: String, under scope: String) -> [OfflineSaveRequest] {
+                    var queue = self.saveRequests
+                    Self.release([id], from: &queue, library: catalog.id, except: scope)
+                    return queue
+                }
                 let byID = Dictionary(catalog.entries.map { ($0.track.id, $0) }, uniquingKeysWith: { first, _ in first })
                 for index in saveRequests.indices {
                     guard saveRequests[index].library == catalog.id, saveRequests[index].isPending else { continue }
@@ -505,7 +526,7 @@ extension LocalTransfer {
                             guard saveGeneration == token else { return }
                             if saved {
                                 saveRequests[index].completed.insert(entry.trackSaveIdentity)
-                                try persistSaves(saveRequests)
+                                try persistSaves(queueAfterSaving(entry.track.id, under: request.id))
                                 if hostConnection != nil { savedUnannounced = false; onSaved?() }
                                 continue
                             }
@@ -549,7 +570,7 @@ extension LocalTransfer {
                             try Task.checkCancellation()
                             guard saveGeneration == token else { return }
                             saveRequests[index].completed.insert(entry.trackSaveIdentity)
-                            try persistSaves(saveRequests)
+                            try persistSaves(queueAfterSaving(entry.track.id, under: request.id))
                             savedUnannounced = false
                             onSaved?()
                         } catch {
