@@ -80,7 +80,7 @@ Record the expected behavior before, during, and after the interaction, includin
 
 Cross-device playback-state synchronization remains deferred. Music XML migration and Windows/Android clients have partial implementations; see their guides for supported behavior and outstanding acceptance. Passkey authentication belongs to the superseded account-based design and is not a requirement for opening a host library.
 
-The service specification preserves the local-transfer milestone. [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md), the identity ADRs and specific player/save/playlist contracts define subsequent direction. The [cluster model](docs/cluster-model-design.md) describes the design that ADR 0008 replaces. Historical plans do not reinstate NAS authority or account requirements. Use the app guides and source code for implemented behavior, and Linear issues for work status.
+The service specification preserves the local-transfer milestone. [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md), the identity ADRs and specific player/save/playlist contracts define subsequent direction. The [cluster model](docs/cluster-model-design.md) describes the design that ADR 0008 replaces. Historical plans do not reinstate NAS authority or account requirements. Use the app guides and source code for implemented behavior, and GitHub issues for work status. Earlier Linear issue references (`ASO-*`) are historical.
 
 - [Service specification](docs/design-spec.md), [service overview](docs/service-overview.md), [design decisions](docs/decisions.md)
 - [Design interview](docs/grill-me.md), [long-term plans](docs/plans/README.md), [initial roadmap](docs/plans/2026-08-15-syncstr-implementation-plan.md)
