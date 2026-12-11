@@ -223,6 +223,15 @@ The [migration plan](private-network-migration-plan.md) records which changes re
 - An unknown album gets 404 `not-found`. An image that breaks the rules above gets 422 `invalid-image`. Any other method gets 405 with `Allow: PUT, DELETE`.
 - The image is served from `/api/v1/artwork/{id}` like every other cover, and its ID appears in `organization.artwork.assets`.
 
+## Library search for agents
+
+An agent such as Muse can join the tailnet as a device and ask whether the library already holds an album, for example before it buys one ([#96](https://github.com/asonas/syncstr/issues/96)). Under the rule above, a device that reaches `/api/v1` may also change covers, and a tailnet grant allows ports, not paths. The search therefore has its own listener, so the tailnet policy can grant an agent's tag that port and nothing else.
+
+- `syncstr-headless serve --mcp-listen 127.0.0.2:8442` serves a [Model Context Protocol](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) endpoint at `/mcp`. Like the read listener it must be a loopback address, and Serve publishes it on its own HTTPS port.
+- It speaks the Streamable HTTP transport with JSON responses only: `POST /mcp` with one JSON-RPC message. Notifications get 202, any other method on the path gets 405 with `Allow: POST`, and a request with an `Origin` header gets 403, so a web page cannot reach it through a tailnet device.
+- The only tool is `find_album`, which is read-only. It takes part of an album title and, optionally, part of an artist name, ignoring case and full-width letters, and answers `found`, up to 20 albums with their title, album artist and track count, and how many more matched.
+- It reads the same catalog snapshot as `/api/v1/catalog`. It needs no `--api-listen`.
+
 ## Errors, limits, and timeouts
 
 Every error response except 304, 416, and an answer to `HEAD` has a JSON body. A device acts on `error` and writes its own wording. `message` is for logs and the CLI.

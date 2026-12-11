@@ -1,3 +1,4 @@
+mod mcp;
 mod socket;
 use axum::{
     Json, Router,
@@ -9,6 +10,7 @@ use axum::{
 };
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
+pub use mcp::router as mcp_router;
 pub use socket::listener;
 use std::{
     io::{self, Seek as _},

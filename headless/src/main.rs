@@ -19,7 +19,7 @@ fn loopback_address(value: &str) -> anyhow::Result<std::net::SocketAddr> {
     let address: std::net::SocketAddr = value.parse()?;
     anyhow::ensure!(
         address.ip().is_loopback(),
-        "--api-listen must be a loopback address"
+        "the listen address must be a loopback address"
     );
     Ok(address)
 }
@@ -155,6 +155,9 @@ enum Command {
         /// HTTPS origin reported to devices in library information.
         #[arg(long, requires = "api_listen", value_parser = host_origin)]
         api_address: Option<String>,
+        /// Serve the read-only library search for agents (MCP) on its own loopback HTTP socket.
+        #[arg(long, value_parser = loopback_address)]
+        mcp_listen: Option<std::net::SocketAddr>,
         #[cfg(feature = "p2p")]
         #[arg(long, requires = "peer_address_out")]
         peer_state: Option<std::path::PathBuf>,
@@ -589,6 +592,7 @@ async fn run(cli: crate::Cli) -> anyhow::Result<()> {
             listen,
             api_listen,
             api_address,
+            mcp_listen,
             #[cfg(feature = "p2p")]
             peer_state,
             #[cfg(feature = "p2p")]
@@ -682,16 +686,31 @@ async fn run(cli: crate::Cli) -> anyhow::Result<()> {
             let listener = std::net::TcpListener::bind(listen)?;
             listener.set_nonblocking(true)?;
             let api_listener = api_listen.map(std::net::TcpListener::bind).transpose()?;
+            let mcp_listener = mcp_listen.map(std::net::TcpListener::bind).transpose()?;
             let handle = axum_server::Handle::new();
             let shutdown = handle.clone();
             let api_handle = axum_server::Handle::new();
             let api_shutdown = api_handle.clone();
+            let mcp_handle = axum_server::Handle::new();
+            let mcp_shutdown = mcp_handle.clone();
             tokio::spawn(async move {
                 wait_for_shutdown().await;
                 let grace = Some(std::time::Duration::from_secs(30));
                 shutdown.graceful_shutdown(grace);
                 api_shutdown.graceful_shutdown(grace);
+                mcp_shutdown.graceful_shutdown(grace);
             });
+            let mcp_store = store.clone();
+            let mcp = async move {
+                let Some(listener) = mcp_listener else {
+                    return Ok(());
+                };
+                println!("Agent library search listening on http://{}/mcp", listener.local_addr()?);
+                syncstr_headless::host_api::listener(listener)?
+                    .handle(mcp_handle)
+                    .serve(syncstr_headless::host_api::mcp_router(mcp_store).into_make_service())
+                    .await
+            };
             println!("Listening on https://{}", listener.local_addr()?);
             let mut server = axum_server::from_tcp_rustls(listener, tls)?.handle(handle);
             configure_http(server.http_builder());
@@ -704,9 +723,9 @@ async fn run(cli: crate::Cli) -> anyhow::Result<()> {
                     store,
                     api_address.expect("required by --api-listen"),
                 );
-                tokio::try_join!(legacy, api.serve(router.into_make_service()))?;
+                tokio::try_join!(legacy, api.serve(router.into_make_service()), mcp)?;
             } else {
-                legacy.await?;
+                tokio::try_join!(legacy, mcp)?;
             }
             #[cfg(feature = "p2p")]
             if let Some((endpoint, _lock, task, publisher)) = peer {
