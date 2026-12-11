@@ -2555,8 +2555,8 @@ final class HostAPITests: XCTestCase {
         let cases: [(HostReply, HostAPIError)] = [
             (HostReply(status: 412, data: Data(#"{"error":"precondition-failed","message":"changed"}"#.utf8)), .stale),
             (HostReply(status: 422, data: Data(#"{"error":"invalid-image","message":"bad"}"#.utf8)), .invalidImage),
+            // A host from before the write route answers 404 for the unknown path, like an unknown album.
             (HostReply(status: 404, data: Data(#"{"error":"not-found","message":"missing"}"#.utf8)), .notFound),
-            // A host from before the write route answers with its GET-only refusal.
             (HostReply(status: 405, data: Data(#"{"error":"method-not-allowed","message":"GET only"}"#.utf8)), .method),
         ]
         for (reply, expected) in cases {

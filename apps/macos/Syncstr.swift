@@ -328,7 +328,7 @@ struct LibraryView: View {
                 Button("自動選択のアートワークに戻す") {
                     Task {
                         do { try await library.transfer.chooseAlbumArtwork(album.id, image: nil) }
-                        catch { artworkFailure = error.localizedDescription }
+                        catch { artworkFailure = ArtworkChangeFailure.message(error) }
                     }
                 }
             }

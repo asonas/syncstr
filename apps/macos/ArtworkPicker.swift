@@ -97,6 +97,16 @@ struct CoverArtArchive {
     }
 }
 
+enum ArtworkChangeFailure {
+    /// A host from before the write route answers 404 for the whole path, the same as for an unknown album.
+    static func message(_ error: Error) -> String {
+        if case HostAPIError.notFound = error {
+            return "このホストがアートワークの変更に対応していないか、アルバムが見つかりません。"
+        }
+        return error.localizedDescription
+    }
+}
+
 enum CoverArtError: LocalizedError {
     case unavailable, noFront
     var errorDescription: String? {
@@ -130,6 +140,8 @@ struct ArtworkPickerSheet: View {
             Text("「\(album.title)」のアートワーク").font(.headline)
             HStack {
                 TextField("MusicBrainzのリリースを検索", text: $query).onSubmit(search)
+                    // Return while editing searches; it must not apply a release picked before the edit.
+                    .onChange(of: query) { selection = nil }
                 Button("検索", action: search).disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || working)
             }
             List(results, selection: $selection) { release in
@@ -208,7 +220,7 @@ struct ArtworkPickerSheet: View {
             do {
                 try await library.transfer.chooseAlbumArtwork(album.id, image: try await image())
                 dismiss()
-            } catch { failure = error.localizedDescription }
+            } catch { failure = ArtworkChangeFailure.message(error) }
         }
     }
 }
