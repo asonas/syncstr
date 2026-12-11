@@ -256,6 +256,152 @@ async fn artwork_serves_stored_images_after_the_reference_is_removed() -> anyhow
     .await
 }
 
+async fn catalog_tag(host: &Host) -> anyhow::Result<(String, Value)> {
+    let response = host.get("catalog").send().await?;
+    let tag = response.headers()[header::ETAG].to_str()?.to_owned();
+    Ok((tag, response.json().await?))
+}
+
+fn artwork_heads(catalog: &Value) -> Vec<Value> {
+    let choices = catalog["organization"]["choices"].as_array().unwrap();
+    let parents: Vec<&Value> = choices
+        .iter()
+        .flat_map(|c| c["parents"].as_array().unwrap())
+        .collect();
+    choices
+        .iter()
+        .filter(|c| c["kind"] == "artwork" && !parents.contains(&&c["id"]))
+        .cloned()
+        .collect()
+}
+
+#[tokio::test]
+async fn a_chosen_cover_replaces_the_previous_choice_and_can_be_cleared() -> anyhow::Result<()> {
+    let host = Host::start().await?;
+    host.store
+        .merge_organization(serde_json::from_slice(include_bytes!(
+            "../fixtures/album-organization.json"
+        ))?)
+        .await?;
+    let put = |image: &'static [u8], tag: &str| {
+        host.client
+            .put(format!("{}/albums/album-a/artwork", host.url))
+            .header(header::CONTENT_TYPE, "image/jpeg")
+            .header(header::IF_MATCH, tag)
+            .body(image)
+            .send()
+    };
+    let red = include_bytes!("../fixtures/red.jpg").as_slice();
+    let blue = include_bytes!("../fixtures/blue.jpg").as_slice();
+    let (tag, _) = catalog_tag(&host).await?;
+    assert_eq!(put(red, &tag).await?.status(), StatusCode::NO_CONTENT);
+    let (tag, catalog) = catalog_tag(&host).await?;
+    let red_id = hex::encode(Sha256::digest(red));
+    assert_eq!(catalog["organization"]["artwork"]["assets"][&red_id], "");
+    assert_eq!(
+        host.get(&format!("artwork/{red_id}"))
+            .send()
+            .await?
+            .bytes()
+            .await?
+            .as_ref(),
+        red
+    );
+    // Choosing the shown cover again changes nothing, so a retried request is harmless.
+    assert_eq!(put(red, &tag).await?.status(), StatusCode::NO_CONTENT);
+    let (same, _) = catalog_tag(&host).await?;
+    assert_eq!(same, tag);
+
+    assert_eq!(put(blue, &tag).await?.status(), StatusCode::NO_CONTENT);
+    let (tag, catalog) = catalog_tag(&host).await?;
+    let heads = artwork_heads(&catalog);
+    assert_eq!(heads.len(), 1, "a new choice supersedes the old one");
+    assert_eq!(heads[0]["value"], hex::encode(Sha256::digest(blue)));
+
+    let clear = host
+        .client
+        .delete(format!("{}/albums/album-a/artwork", host.url))
+        .header(header::IF_MATCH, &tag)
+        .send()
+        .await?;
+    assert_eq!(clear.status(), StatusCode::NO_CONTENT);
+    let (_, catalog) = catalog_tag(&host).await?;
+    let heads = artwork_heads(&catalog);
+    assert_eq!(heads.len(), 1);
+    assert!(heads[0].get("value").is_none());
+    // The write skips full validation, so check that the stored document still passes it with image bytes.
+    let stored = host.store.catalog().await?.organization;
+    stored.validate()?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn artwork_writes_refuse_stale_unconditional_and_invalid_requests() -> anyhow::Result<()> {
+    let host = Host::start().await?;
+    host.store
+        .merge_organization(serde_json::from_slice(include_bytes!(
+            "../fixtures/album-organization.json"
+        ))?)
+        .await?;
+    let red = include_bytes!("../fixtures/red.jpg").as_slice();
+    let (tag, before) = catalog_tag(&host).await?;
+    let url = format!("{}/albums/album-a/artwork", host.url);
+    let send = |tag: Option<&str>, kind: &str, body: Vec<u8>, url: &str| {
+        let mut request = host
+            .client
+            .put(url)
+            .header(header::CONTENT_TYPE, kind)
+            .body(body);
+        if let Some(tag) = tag {
+            request = request.header(header::IF_MATCH, tag);
+        }
+        request.send()
+    };
+    assert_error(
+        send(None, "image/jpeg", red.to_vec(), &url).await?,
+        StatusCode::PRECONDITION_REQUIRED,
+        "precondition-required",
+    )
+    .await?;
+    assert_error(
+        send(Some("W/\"old.marker\""), "image/jpeg", red.to_vec(), &url).await?,
+        StatusCode::PRECONDITION_FAILED,
+        "precondition-failed",
+    )
+    .await?;
+    for (kind, body) in [
+        ("image/png", red.to_vec()),
+        ("image/jpeg", b"not a jpeg".to_vec()),
+        ("image/jpeg", vec![0; 600 * 1024]),
+    ] {
+        assert_error(
+            send(Some(&tag), kind, body, &url).await?,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid-image",
+        )
+        .await?;
+    }
+    assert_error(
+        send(
+            Some(&tag),
+            "image/jpeg",
+            red.to_vec(),
+            &format!("{}/albums/unknown/artwork", host.url),
+        )
+        .await?,
+        StatusCode::NOT_FOUND,
+        "not-found",
+    )
+    .await?;
+    let post = host.client.post(&url).send().await?;
+    assert_eq!(post.headers()[header::ALLOW], "PUT, DELETE");
+    assert_error(post, StatusCode::METHOD_NOT_ALLOWED, "method-not-allowed").await?;
+    let (after, catalog) = catalog_tag(&host).await?;
+    assert_eq!(after, tag, "refused writes leave the catalog unchanged");
+    assert_eq!(catalog, before);
+    Ok(())
+}
+
 async fn v4_upload(host: &Host, entry: &Entry) -> anyhow::Result<Entry> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}/v4/tracks", listener.local_addr()?);

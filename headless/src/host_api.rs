@@ -5,7 +5,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, put},
 };
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
@@ -23,6 +23,7 @@ struct Host {
     address: String,
     files: Arc<Semaphore>,
     cache: Arc<tokio::sync::Mutex<Option<Arc<Snapshot>>>>,
+    writes: Arc<tokio::sync::Mutex<()>>,
 }
 
 pub fn router(store: crate::store::Store, address: String) -> Router {
@@ -32,6 +33,14 @@ pub fn router(store: crate::store::Store, address: String) -> Router {
         .route("/api/v1/catalog", get(catalog).head(method_error))
         .route("/api/v1/audio/{id}", get(audio).head(method_error))
         .route("/api/v1/artwork/{id}", get(artwork).head(method_error))
+        // The tailnet policy is the write authorization: every device it lets read may choose a cover.
+        .route(
+            "/api/v1/albums/{id}/artwork",
+            put(choose_artwork)
+                .delete(clear_artwork)
+                .fallback(write_method_error)
+                .layer(axum::extract::DefaultBodyLimit::max(512 * 1024)),
+        )
         .method_not_allowed_fallback(method_error)
         .fallback(|| async { ApiError::Missing })
         .layer(axum::middleware::from_fn_with_state(
@@ -69,6 +78,9 @@ async fn response_headers(State(host): State<Host>, request: Request, next: Next
 enum ApiError {
     Missing,
     Busy,
+    InvalidImage,
+    PreconditionRequired,
+    Stale,
     Storage(anyhow::Error),
 }
 
@@ -86,6 +98,21 @@ impl IntoResponse for ApiError {
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate-limited",
                 "Too many concurrent downloads.",
+            ),
+            Self::InvalidImage => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid-image",
+                "The image must be a JPEG of at most 400 by 400 pixels and 512 KiB.",
+            ),
+            Self::PreconditionRequired => (
+                StatusCode::PRECONDITION_REQUIRED,
+                "precondition-required",
+                "Send If-Match with the catalog ETag.",
+            ),
+            Self::Stale => (
+                StatusCode::PRECONDITION_FAILED,
+                "precondition-failed",
+                "The catalog changed since it was read.",
             ),
             Self::Storage(error) => {
                 eprintln!("Host API storage operation failed: {error}");
@@ -111,6 +138,15 @@ async fn method_error() -> Response {
         StatusCode::METHOD_NOT_ALLOWED,
         [(header::ALLOW, "GET")],
         Json(json!({"error":"method-not-allowed","message":"This route accepts only GET."})),
+    )
+        .into_response()
+}
+
+async fn write_method_error() -> Response {
+    (
+        StatusCode::METHOD_NOT_ALLOWED,
+        [(header::ALLOW, "PUT, DELETE")],
+        Json(json!({"error":"method-not-allowed","message":"This route accepts only PUT and DELETE."})),
     )
         .into_response()
 }
@@ -289,6 +325,7 @@ impl Host {
             store,
             address,
             cache: Default::default(),
+            writes: Default::default(),
             files: Arc::new(Semaphore::new(16)),
         }
     }
@@ -558,6 +595,65 @@ async fn artwork(
         crate::api::Download::Host(permit),
     )
     .await?)
+}
+
+async fn choose_artwork(
+    State(host): State<Host>,
+    path: Result<Path<String>, axum::extract::rejection::PathRejection>,
+    headers: HeaderMap,
+    body: Result<axum::body::Bytes, axum::extract::rejection::BytesRejection>,
+) -> Result<Response, ApiError> {
+    let Path(album) = path.map_err(|_| ApiError::Missing)?;
+    let is_jpeg = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.split(';').next().unwrap_or_default().trim().eq_ignore_ascii_case("image/jpeg"));
+    let image = body.map_err(|_| ApiError::InvalidImage)?;
+    if !is_jpeg || !crate::artwork::bounded_jpeg(&image) {
+        return Err(ApiError::InvalidImage);
+    }
+    change_artwork(host, album, headers, Some(image.to_vec())).await
+}
+
+async fn clear_artwork(
+    State(host): State<Host>,
+    path: Result<Path<String>, axum::extract::rejection::PathRejection>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let Path(album) = path.map_err(|_| ApiError::Missing)?;
+    change_artwork(host, album, headers, None).await
+}
+
+async fn change_artwork(
+    host: Host,
+    album: String,
+    headers: HeaderMap,
+    image: Option<Vec<u8>>,
+) -> Result<Response, ApiError> {
+    let expected = headers
+        .get(header::IF_MATCH)
+        .ok_or(ApiError::PreconditionRequired)?
+        .to_str()
+        .map_err(|_| ApiError::Stale)?
+        .to_owned();
+    if album.is_empty() || album.len() > 4096 {
+        return Err(ApiError::Missing);
+    }
+    // Hold writes while comparing, so two devices cannot both change the catalog they read.
+    let _write = host.writes.lock().await;
+    let snapshot = host.snapshot().await?;
+    let tag = format!("\"{}.{}\"", snapshot.id, snapshot.marker);
+    let matches = expected
+        .split(',')
+        .map(str::trim)
+        .any(|v| v.strip_prefix("W/").unwrap_or(v) == tag);
+    if !matches {
+        return Err(ApiError::Stale);
+    }
+    match host.store.choose_album_artwork(album, image).await? {
+        None => Err(ApiError::Missing),
+        Some(_) => Ok(StatusCode::NO_CONTENT.into_response()),
+    }
 }
 
 #[cfg(test)]

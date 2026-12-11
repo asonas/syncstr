@@ -201,6 +201,49 @@ impl crate::store::Store {
         .await
     }
 
+    /// Records a listener's cover for an album, or returns it to automatic selection with `None`.
+    /// Returns `None` for an unknown album and `Some(false)` when nothing changed.
+    pub async fn choose_album_artwork(
+        &self,
+        album: String,
+        image: Option<Vec<u8>>,
+    ) -> anyhow::Result<Option<bool>> {
+        use sha2::Digest as _;
+        let asset = image
+            .as_deref()
+            .map(|bytes| {
+                anyhow::ensure!(crate::artwork::bounded_jpeg(bytes), "invalid image asset");
+                Ok(hex::encode(sha2::Sha256::digest(bytes)))
+            })
+            .transpose()?;
+        self.run(move |connection, _| {
+            let transaction = connection.transaction()?;
+            // Loading and validating every stored image here would hold the lock catalog reads wait on.
+            let mut metadata = organization_metadata(&transaction)?;
+            if let Some(id) = &asset {
+                metadata
+                    .artwork
+                    .get_or_insert_with(Default::default)
+                    .assets
+                    .entry(id.clone())
+                    .or_default();
+            }
+            let changed = metadata.choose_artwork(&album, asset.as_deref())?;
+            if changed == Some(true) {
+                if let (Some(id), Some(bytes)) = (&asset, &image) {
+                    insert_artwork_asset(&transaction, id, bytes)?;
+                }
+                transaction.execute(
+                    "UPDATE organization SET payload = ? WHERE singleton = 1",
+                    [serde_json::to_vec(&metadata)?],
+                )?;
+                transaction.commit()?;
+            }
+            Ok(changed)
+        })
+        .await
+    }
+
     pub async fn commit_organized(
         &self,
         entry: crate::model::Entry,

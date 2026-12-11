@@ -201,17 +201,27 @@ How one host identifies another, and how a retired host loses access, is not dec
 
 Until the changes route exists, a mirror reads the full catalog at the primary's marker and compares it with its copy.
 
-## Changes from devices come later
+## Changes from devices
 
-The first version has no write route. The [migration plan](private-network-migration-plan.md) records which changes return first (ASO-168). The first version keeps these possible:
+The [migration plan](private-network-migration-plan.md) records which changes return (ASO-168). These rules apply to every write route:
 
 - A write goes to the primary. Any host that does not accept changes answers it with 409 `not-primary`, whose body names the host's role, its condition if it has one, and the primary's address.
-- A write carries `If-Match` with the catalog `ETag`. The tag holds the switch number and the primary, so a write based on an old catalog or made under an old switch gets 412. These two answers cover every reason a host refuses a change, so the API has no other refusal code.
-- Each write carries a request ID that the device chooses, so a retry after a lost response applies once.
+- A write carries `If-Match` with the catalog `ETag`. The tag holds the switch number and the primary, so a write based on an old catalog or made under an old switch gets 412 `precondition-failed`, and a write without the header gets 428 `precondition-required`. The host compares the tag with or without its `W/` prefix.
+- A retry after a lost response must apply once. A write whose result does not depend on the current state needs no request ID: sending it again changes nothing.
 - Adding music from a device uses `PUT /api/v1/audio/{sha256}`. The device knows the hash before it uploads, and the same path serves the download.
 - A device never assumes that only the owner changes the catalog. It refreshes on the change marker either way.
 
-Any device that reaches a host can read, so writes need their own decision about who may change the library. ASO-168 makes it.
+**Who may write.** On 2026-12-11 the owner accepted the tailnet policy as the write authorization: every device that the policy lets read may also make the changes below. The host cannot tell devices apart, because every request through Serve arrives from loopback. The write routes accept only `PUT` and `DELETE` with a non-form body and the host sends no CORS headers, so a web page that a tailnet device opens cannot make a cross-origin write.
+
+### Album artwork
+
+`PUT /api/v1/albums/{id}/artwork` records the listener's cover for an album, and `DELETE` on the same path returns the album to automatic selection. The host stores the choice as the album's `artwork` choice in the organization, superseding every current `artwork` choice for that album, so the chosen cover takes priority over every automatic candidate on every device. `{id}` is an album ID or one of its aliases.
+
+- The body is the image, with `Content-Type: image/jpeg`. The image must already be a JPEG of at most 400 by 400 pixels and 512 KiB. The device resizes it; the host only checks it.
+- The answer is 204. The device reads the catalog again to see the change.
+- Choosing the cover that the album already shows, or clearing a choice that does not exist, changes nothing and also answers 204. The catalog marker stays the same.
+- An unknown album gets 404 `not-found`. An image that breaks the rules above gets 422 `invalid-image`. Any other method gets 405 with `Allow: PUT, DELETE`.
+- The image is served from `/api/v1/artwork/{id}` like every other cover, and its ID appears in `organization.artwork.assets`.
 
 ## Errors, limits, and timeouts
 
@@ -224,12 +234,15 @@ Every error response except 304, 416, and an answer to `HEAD` has a JSON body. A
 | Status | `error` | When |
 | --- | --- | --- |
 | 404 | `not-found` | An audio hash or image ID that the host does not hold, or a route that it does not serve |
-| 405 | `method-not-allowed` | Any method other than `GET` on a first-release route. `Allow: GET`. |
+| 405 | `method-not-allowed` | Any method other than `GET` on a read route (`Allow: GET`), or other than `PUT` and `DELETE` on a write route (`Allow: PUT, DELETE`) |
+| 412 | `precondition-failed` | A write whose `If-Match` does not name the current catalog |
+| 422 | `invalid-image` | An album cover that is not a JPEG of at most 400 by 400 pixels and 512 KiB |
+| 428 | `precondition-required` | A write without `If-Match` |
 | 416 | none | An unsatisfiable range, or more than one range |
 | 429 | `rate-limited` | Too many concurrent downloads. `Retry-After` gives seconds. |
 | 500 | `storage-failed` | The host could not read its store or a file |
 
-The 503 `mirror-incomplete` and `not-serving` answers of [what a mirror needs](#what-a-mirror-needs-beyond-a-device) join this table with mirrors (ASO-172), and the 409 `not-primary` and 412 answers of [changes from devices](#changes-from-devices-come-later) join this table with the first write route.
+The 503 `mirror-incomplete` and `not-serving` answers of [what a mirror needs](#what-a-mirror-needs-beyond-a-device) join this table with mirrors (ASO-172), and the 409 `not-primary` answer of [changes from devices](#changes-from-devices) joins this table with them.
 
 Limits: 16 concurrent file responses in total, with 429 and `Retry-After: 5` beyond that. The limit is global because the host cannot tell callers apart: every request through Serve arrives from loopback. 16 is provisional. The load measurement is pending. A device that gets 429 waits for `Retry-After` before its own backoff applies, and a device saving many files keeps at most 4 downloads open, so that one device cannot take every slot. Whether playback still starts while several devices save remains to be measured. 20 GiB for an audio file (`MAX_AUDIO` in `model.rs`).
 

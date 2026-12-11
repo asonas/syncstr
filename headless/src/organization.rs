@@ -111,6 +111,31 @@ impl crate::organization::Organization {
         self.validate()
     }
 
+    /// Returns `None` for an unknown album and `Some(false)` when the album already shows this choice.
+    /// `asset` must already be among the artwork assets, with or without its bytes.
+    pub fn choose_artwork(&mut self, album: &str, asset: Option<&str>) -> anyhow::Result<Option<bool>> {
+        let subject = self.canonical(album)?.to_owned();
+        if !self.albums.iter().any(|a| a.id == subject) {
+            return Ok(None);
+        }
+        let superseded: std::collections::BTreeSet<_> = self.choices.iter().flat_map(|c| &c.parents).collect();
+        let heads: Vec<_> = self.choices.iter()
+            .filter(|c| c.kind == "artwork" && self.subject(c) == subject && !superseded.contains(&c.id))
+            .collect();
+        let current = match heads.as_slice() {
+            [] => Some(None),
+            [head] => Some(head.value.as_deref()),
+            _ => None,
+        };
+        if current == Some(asset) {
+            return Ok(Some(false));
+        }
+        let parents = heads.iter().map(|c| c.id.clone()).collect();
+        self.choices.push(crate::organization::Choice { id: uuid::Uuid::new_v4().to_string(),
+            subject, kind: "artwork".into(), value: asset.map(str::to_owned), parents });
+        Ok(Some(true))
+    }
+
     #[cfg(feature = "p2p")]
     pub(crate) fn exclude_objects(&mut self, objects: &std::collections::BTreeSet<String>) -> anyhow::Result<()> {
         self.tracks.retain(|track| !objects.contains(&track.sha256));
