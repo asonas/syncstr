@@ -46,7 +46,9 @@ an album and returning centers it in the list. The title-bar search filters the
 current section. Open an album and select a track to play it; the mini-player
 opens the Now Playing view in the same window.
 
-Click an album to open it. **Hidden Albums** lists the albums the host hides. Host catalogs are read-only, so the app cannot hide or restore albums.
+Click an album to open it. **Hidden Albums** lists the albums the host hides. The app cannot hide or restore albums.
+
+To replace a wrong cover, Control-click an album in the grid or the cover in an album's page and choose **Change Artwork…**. The sheet searches MusicBrainz releases by the album title and shows each release's Cover Art Archive front image with its status, date, country, label and track count, so the official release can be told apart from cover albums and pseudo-releases. Choose a release or an image file; the app resizes it to 400 pixels and the host stores it as the album's cover for every device. **Return to Automatic Artwork** removes the choice. A host from before this change refuses the request.
 
 The three-line menu beside search sorts albums by title or artist in ascending or descending natural order. The other field breaks ties. Sorting also applies to search results and hidden albums and does not change the playback queue.
 

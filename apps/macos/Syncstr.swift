@@ -34,6 +34,8 @@ struct StudioButton: ButtonStyle {
 struct LibraryView: View {
     @ObservedObject var library: Library
     @State private var hostSetup: HostSetupRequest?
+    @State private var artworkAlbum: Album?
+    @State private var artworkFailure: String?
     @State private var albumScrollPosition = ScrollPosition(idType: String.self)
     @State private var expandedFolders = Set<String>()
     @State private var queueSearch = ""
@@ -98,6 +100,10 @@ struct LibraryView: View {
             if let hostSetup, !hostSetup.showsSettings { hostSetup.input = .link(url) }
             else { hostSetup = HostSetupRequest(input: .link(url)) }
         }
+        .sheet(item: $artworkAlbum) { album in ArtworkPickerSheet(library: library, album: album) }
+        .alert("アートワークを戻せませんでした", isPresented: Binding(get: { artworkFailure != nil }, set: { if !$0 { artworkFailure = nil } })) {
+            Button("OK") { artworkFailure = nil }
+        } message: { Text(artworkFailure ?? "") }
         .sheet(item: $hostSetup) { request in
             if request.showsSettings {
                 NavigationStack {
@@ -309,8 +315,23 @@ struct LibraryView: View {
     private func albumGridItems(_ albums: [Album]) -> some View {
         ForEach(albums) { album in
             gridCard(title: album.title, subtitle: album.artist, openLabel: "アルバムを開く",
-                     open: { library.openAlbum(album.id) }) { Artwork(url: artworkURL(album.coverArt)) }
+                     open: { library.openAlbum(album.id) }, menu: { artworkMenu(album) }) { Artwork(url: artworkURL(album.coverArt)) }
                 .id(album.id)
+        }
+    }
+
+    @ViewBuilder
+    private func artworkMenu(_ album: Album) -> some View {
+        if library.canChooseArtwork {
+            Button("アートワークを変更…") { artworkAlbum = album }
+            if library.hasChosenArtwork(album.id) {
+                Button("自動選択のアートワークに戻す") {
+                    Task {
+                        do { try await library.transfer.chooseAlbumArtwork(album.id, image: nil) }
+                        catch { artworkFailure = error.localizedDescription }
+                    }
+                }
+            }
         }
     }
 
@@ -319,10 +340,12 @@ struct LibraryView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func gridCard<Cover: View>(title: String, subtitle: String, openLabel: String,
-                                       open: @escaping () -> Void,
-                                       @ViewBuilder cover: () -> Cover) -> some View {
-        Button(action: open) {
+    private func gridCard<Cover: View, MenuItems: View>(title: String, subtitle: String, openLabel: String,
+                                                        open: @escaping () -> Void,
+                                                        @ViewBuilder menu: () -> MenuItems = { EmptyView() },
+                                                        @ViewBuilder cover: () -> Cover) -> some View {
+        let menuItems = menu()
+        return Button(action: open) {
             VStack(alignment: .leading, spacing: 8) {
                 cover()
                 VStack(alignment: .leading, spacing: 4) {
@@ -337,7 +360,7 @@ struct LibraryView: View {
         .help("\(title)\n\(subtitle)")
         .accessibilityLabel("\(title)、\(subtitle)")
         .accessibilityAction(named: Text(openLabel), open)
-        .contextMenu { Button(openLabel, action: open) }
+        .contextMenu { Button(openLabel, action: open); menuItems }
     }
 
     private var showingAlbumGrid: Bool {
@@ -461,7 +484,7 @@ struct LibraryView: View {
     private func albumDetail(_ album: Album) -> some View {
         detailPage(title: album.title, tracks: album.tracks, scope: "album:" + album.id,
                    shuffleLabel: "アルバムをシャッフル再生") {
-            Artwork(url: artworkURL(album.coverArt))
+            Artwork(url: artworkURL(album.coverArt)).contextMenu { artworkMenu(album) }
         } details: {
             if album.detailArtist == "V.A." {
                 Text("V.A.").font(.system(size: 20)).foregroundStyle(Studio.fog)

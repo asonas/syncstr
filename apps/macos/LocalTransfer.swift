@@ -348,6 +348,31 @@ final class LocalTransfer: ObservableObject {
         while let operation = hostOperation { _ = await operation.task.result }
     }
 
+    /// Records the listener's cover for an album on the host, or clears it with nil, then reads the new catalog.
+    /// A catalog that changed since the last read is read again and the change is sent once more.
+    func chooseAlbumArtwork(_ album: String, image: Data?) async throws {
+        var jpeg: Data?
+        if let image {
+            guard let normalized = ArtworkImage.normalize(image) else { throw HostAPIError.invalidImage }
+            jpeg = normalized
+        }
+        for attempt in 0..<2 {
+            guard let host = hostConnection else { throw HostAPIError.notRunning }
+            if host.etag == nil { _ = try await refreshHost() }
+            guard let current = hostConnection, let etag = current.etag else { throw HostAPIError.notRunning }
+            let client = HostAPIClient(address: current.address, configuration: hostConfiguration, audioGate: hostAudioGate,
+                                       switchObserved: hostSwitchObserver(address: current.address, library: current.library))
+            defer { client.stop() }
+            do {
+                try await client.chooseAlbumArtwork(album: album, image: jpeg, etag: etag)
+                _ = try await refreshHost()
+                return
+            } catch HostAPIError.stale where attempt == 0 {
+                _ = try await refreshHost()
+            }
+        }
+    }
+
     /// A refresh the person asked for, from Settings, the sidebar or pull to refresh.
     func refreshRequested() {
         guard hostConnection != nil else { return }

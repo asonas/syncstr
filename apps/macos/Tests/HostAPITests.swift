@@ -2517,5 +2517,54 @@ final class HostAPITests: XCTestCase {
             catch { XCTAssertEqual(error as? HostAPIError, expected) }
         }
     }
+
+    func testChoosingArtworkSendsTheReadTagAndRetriesOnceAfterTheCatalogChanged() async throws {
+        let (reply, _, jpeg) = try fixture()
+        let address = try HostAddress("https://confirmed.example.test")
+        let tag = try XCTUnwrap(reply.headers["ETag"])
+        let lock = NSLock()
+        var changes: [(method: String, tag: String?, type: String?)] = []
+        let transfer = makeTransfer(store: store(), hostConfiguration: configuration { request in
+            switch request.url?.path {
+            case "/api/v1/catalog": return reply
+            case "/api/v1/albums/album-a/artwork":
+                let count = lock.withLock {
+                    changes.append((request.httpMethod ?? "", request.value(forHTTPHeaderField: "If-Match"),
+                                    request.value(forHTTPHeaderField: "Content-Type")))
+                    return changes.count
+                }
+                if count == 1 {
+                    return HostReply(status: 412, data: Data(#"{"error":"precondition-failed","message":"changed"}"#.utf8))
+                }
+                return HostReply(status: 204)
+            default: throw URLError(.badURL)
+            }
+        })
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+
+        try await transfer.chooseAlbumArtwork("album-a", image: jpeg)
+        try await transfer.chooseAlbumArtwork("album-a", image: nil)
+        let sent = lock.withLock { changes }
+        XCTAssertEqual(sent.map(\.method), ["PUT", "PUT", "DELETE"], "a stale catalog is read again and the change sent once more")
+        XCTAssertEqual(sent.map(\.tag), [tag, tag, tag])
+        XCTAssertEqual(sent.map(\.type), ["image/jpeg", "image/jpeg", nil])
+    }
+
+    func testArtworkChangeErrorsKeepTheirMeaning() async throws {
+        let address = try HostAddress("https://confirmed.example.test")
+        let cases: [(HostReply, HostAPIError)] = [
+            (HostReply(status: 412, data: Data(#"{"error":"precondition-failed","message":"changed"}"#.utf8)), .stale),
+            (HostReply(status: 422, data: Data(#"{"error":"invalid-image","message":"bad"}"#.utf8)), .invalidImage),
+            (HostReply(status: 404, data: Data(#"{"error":"not-found","message":"missing"}"#.utf8)), .notFound),
+            // A host from before the write route answers with its GET-only refusal.
+            (HostReply(status: 405, data: Data(#"{"error":"method-not-allowed","message":"GET only"}"#.utf8)), .method),
+        ]
+        for (reply, expected) in cases {
+            let client = HostAPIClient(address: address, configuration: configuration { _ in reply })
+            defer { client.stop() }
+            do { try await client.chooseAlbumArtwork(album: "album-a", image: nil, etag: "W/\"tag\""); XCTFail("Accepted error response") }
+            catch { XCTAssertEqual(error as? HostAPIError, expected) }
+        }
+    }
 }
 

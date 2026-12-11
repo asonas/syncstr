@@ -63,7 +63,7 @@ func isHostCancellation(_ error: Error) -> Bool {
 }
 
 enum HostAPIError: LocalizedError, Equatable {
-    case address, notHost, notRunning, notFound, method, rateLimited(Int?), storage, status(Int)
+    case address, notHost, notRunning, notFound, method, rateLimited(Int?), storage, stale, invalidImage, status(Int)
     var errorDescription: String? {
         switch self {
         case .address: "HTTPSのホストアドレスを確認してください。"
@@ -73,6 +73,8 @@ enum HostAPIError: LocalizedError, Equatable {
         case .method: "このホストでは要求した操作を利用できません。"
         case .rateLimited: "ホストが混み合っています。しばらくしてから再試行してください。"
         case .storage: "ホストがライブラリを読み込めませんでした。"
+        case .stale: "ライブラリが更新されました。もう一度お試しください。"
+        case .invalidImage: "この画像は使えません。JPEGに変換できる画像を選んでください。"
         case .status(let code): "ホストから取得できませんでした（\(code)）。"
         }
     }
@@ -205,6 +207,8 @@ final class HostAPIClient: Sendable {
         case "not-found": throw HostAPIError.notFound
         case "method-not-allowed": throw HostAPIError.method
         case "storage-failed": throw HostAPIError.storage
+        case "precondition-failed", "precondition-required": throw HostAPIError.stale
+        case "invalid-image": throw HostAPIError.invalidImage
         case "rate-limited": throw HostAPIError.rateLimited(response.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init))
         default:
             switch response.statusCode {
@@ -335,6 +339,30 @@ final class HostAPIClient: Sendable {
             try await retrySleep(.seconds(delay))
             delay = min(delay * 2, 300)
         }
+    }
+
+    /// Sets the listener's cover for an album, or returns the album to automatic selection when `image` is nil.
+    /// `image` must already satisfy `ArtworkImage.valid`.
+    func chooseAlbumArtwork(album: String, image: Data?, etag: String) async throws {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove("/")
+        guard !album.isEmpty, let segment = album.addingPercentEncoding(withAllowedCharacters: allowed),
+              let url = URL(string: address.origin.absoluteString + "/api/v1/albums/" + segment + "/artwork") else {
+            throw HostAPIError.notFound
+        }
+        var change = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        change.setValue(etag, forHTTPHeaderField: "If-Match")
+        if let image {
+            change.httpMethod = "PUT"
+            change.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+            change.httpBody = image
+        } else {
+            change.httpMethod = "DELETE"
+        }
+        let (data, reply) = try await session.data(for: change)
+        let http = try response(reply)
+        if http.statusCode == 204 { return }
+        try check(http, body: data)
     }
 
     func artwork(id: String) async throws -> Data {

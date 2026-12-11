@@ -390,6 +390,13 @@ final class Library: ObservableObject {
         selectedPlaylist = id
     }
 
+    /// Whether the album shows a cover the listener chose, rather than one picked automatically.
+    func hasChosenArtwork(_ album: String) -> Bool {
+        localCatalog?.organization?.choice(subject: album, kind: "artwork")?.value != nil
+    }
+
+    var canChooseArtwork: Bool { transfer.hostConnection != nil }
+
     func openAlbum(_ id: String) {
         selectedPlaylist = nil
         selectedAlbum = id
