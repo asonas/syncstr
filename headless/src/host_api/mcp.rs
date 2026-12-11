@@ -53,18 +53,33 @@ pub fn router(store: crate::store::Store) -> Router {
 }
 
 async fn message(State(mcp): State<Mcp>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    // The owner reads which client called and how, to set up and debug an agent's connector.
+    let client = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("-");
     // A browser page must not reach this endpoint through a tailnet device (DNS rebinding).
-    if headers.contains_key(header::ORIGIN) {
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        eprintln!("MCP refused a request with Origin {origin:?} from {client}");
         return StatusCode::FORBIDDEN.into_response();
     }
     let Ok(request) = serde_json::from_slice::<Value>(&body) else {
+        eprintln!("MCP could not parse a request from {client}");
         return Json(error(Value::Null, -32700, "Parse error")).into_response();
     };
+    let method = request.get("method").and_then(Value::as_str).unwrap_or("");
+    eprintln!(
+        "MCP {method} from {client}, authorization {}",
+        if headers.contains_key(header::AUTHORIZATION) {
+            "sent"
+        } else {
+            "absent"
+        }
+    );
     let Some(id) = request.get("id").cloned() else {
         // Notifications and responses from the client need no answer.
         return StatusCode::ACCEPTED.into_response();
     };
-    let method = request.get("method").and_then(Value::as_str).unwrap_or("");
     let params = request.get("params").cloned().unwrap_or(Value::Null);
     let reply = match method {
         "initialize" => {
