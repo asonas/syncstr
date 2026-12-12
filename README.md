@@ -53,7 +53,7 @@ continue to use the existing conflict-resolution flow.
 | Android LAN playback client | [Android build and setup](apps/android/README.md), [M5 verification](docs/cluster-android-m5.md), [UI-development handoff](docs/android-ui-development-handoff.md), [Rust playback boundary](headless/src/cluster_client.rs) |
 | Remote Android development | [Agreed setup plan and acceptance checklist](docs/android-remote-development-plan.md), [syncstr-android-dev skill](.agents/skills/syncstr-android-dev/SKILL.md); Linux build, local device loop and remote skill discovery verified |
 | Windows implementation preparation | [M5 native development handoff](docs/cluster-windows-m5.md); native Windows acceptance is pending |
-| Windows playback client | [Windows build and operation guide](apps/windows/README.md) |
+| Windows playback clients | [GPUI client for the HTTPS Host API](apps/desktop/README.md), [legacy Win32 cluster client](apps/windows/README.md) |
 | Shared client binding experiment | [Windows Rust, Swift and Kotlin execution probe](experiments/client-bindings/README.md); isolated ASO-68 results and remaining native-target checks |
 | Windows and Android playback scope | [macOS reference inventory and accepted support contract](docs/windows-android-playback-support.md); full-parity follow-up scope remains in ASO-45 |
 | Shared Rust client design | [Module ownership and migration design](docs/shared-rust-client-design.md), [accepted staged decisions](docs/native-client-merge-decisions.md); Apple adoption/measurements remain gated |

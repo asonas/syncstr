@@ -48,6 +48,9 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 pub struct SearchInput {
+    label: &'static str,
+    field_id: &'static str,
+    search_icon: bool,
     pub focus: FocusHandle,
     pub content: SharedString,
     selection: Range<usize>,
@@ -62,6 +65,9 @@ pub struct SearchInput {
 impl SearchInput {
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
+            label: "Search tracks",
+            field_id: "track-search",
+            search_icon: false,
             focus: cx.focus_handle().tab_stop(true),
             content: "".into(),
             selection: 0..0,
@@ -72,6 +78,33 @@ impl SearchInput {
             scroll_x: px(0.),
             dragging: false,
         }
+    }
+
+    #[cfg(windows)]
+    pub fn address(cx: &mut Context<Self>) -> Self {
+        Self {
+            label: "https://music.example.ts.net",
+            field_id: "host-address",
+            ..Self::new(cx)
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn set(
+        &mut self,
+        label: &'static str,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.label = label;
+        self.search_icon = self.field_id != "host-address";
+        self.replace_text_in_range(
+            Some(0..self.content.encode_utf16().count()),
+            text,
+            window,
+            cx,
+        );
     }
 
     fn cursor(&self) -> usize {
@@ -341,19 +374,21 @@ impl Render for SearchInput {
         let input = cx.entity();
         let paint_input = input.clone();
         div()
-            .id("search")
+            .id(self.field_id)
             .key_context("Search")
             .track_focus(&self.focus)
             .tab_stop(true)
             .role(Role::TextInput)
-            .accessibility_id("track-search")
-            .aria_label("Search tracks")
+            .accessibility_id(self.field_id)
+            .aria_label(self.label)
             .aria_value(self.content.clone())
             .border_1()
-            .border_color(rgb(0x5c6069))
+            .border_color(rgb(0x969aa3))
             .focus_visible(|style| style.border_color(rgb(0x2a65d1)))
-            .rounded_md()
-            .p_2()
+            .rounded(px(18.))
+            .px_3()
+            .when(self.search_icon, |s| s.pl(px(36.)))
+            .py(px(5.))
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(|this, _: &Left, w, cx| this.arrow(false, false, w, cx)))
             .on_action(cx.listener(|this, _: &Right, w, cx| this.arrow(true, false, w, cx)))
@@ -406,7 +441,7 @@ impl Render for SearchInput {
                         let this = input.read(cx);
                         let style = window.text_style();
                         let display = if this.content.is_empty() {
-                            "Search tracks".into()
+                            this.label.into()
                         } else {
                             this.content.clone()
                         };
@@ -414,7 +449,15 @@ impl Render for SearchInput {
                             len: display.len(),
                             font: style.font(),
                             color: if this.content.is_empty() {
-                                rgb(0x5c6069).into()
+                                if matches!(
+                                    window.appearance(),
+                                    gpui::WindowAppearance::Dark
+                                        | gpui::WindowAppearance::VibrantDark
+                                ) {
+                                    rgb(0x969aa3).into()
+                                } else {
+                                    rgb(0x5c6069).into()
+                                }
                             } else {
                                 style.color
                             },

@@ -9,7 +9,10 @@ pub struct Track {
     pub artist: String,
     pub album: String,
     pub available: bool,
-    pub saved: bool,
+    pub number: Option<i64>,
+    pub seconds: Option<u64>,
+    pub cover: Option<String>,
+    pub search_title: String,
 }
 
 pub fn fixture_tracks(count: usize) -> Vec<Track> {
@@ -34,17 +37,23 @@ pub fn fixture_tracks(count: usize) -> Vec<Track> {
             artist: format!("Fictional Ensemble {}", id / titles.len() + 1),
             album: String::new(),
             available: true,
-            saved: false,
+            number: None,
+            seconds: None,
+            cover: None,
+            search_title: titles[id % titles.len()].to_lowercase(),
         })
         .collect()
 }
 
 pub fn filtered_indices(tracks: &[Track], query: &str) -> Vec<usize> {
+    if query.is_empty() {
+        return (0..tracks.len()).collect();
+    }
     let query = query.to_lowercase();
     tracks
         .iter()
         .enumerate()
-        .filter_map(|(index, track)| track.title.to_lowercase().contains(&query).then_some(index))
+        .filter_map(|(index, track)| track.search_title.contains(&query).then_some(index))
         .collect()
 }
 

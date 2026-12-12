@@ -1,8 +1,7 @@
 #[derive(Clone)]
 pub struct Config {
     pub root: std::path::PathBuf,
-    pub copy_from: Option<std::path::PathBuf>,
-    pub host: Option<super::Host>,
+    pub host: Option<String>,
     pub muted: bool,
 }
 impl Config {
@@ -13,7 +12,6 @@ impl Config {
                     .ok_or_else(|| anyhow::anyhow!("LOCALAPPDATA is unavailable"))?,
             )
             .join("SyncstrDesktop"),
-            copy_from: None,
             host: None,
             muted: false,
         };
@@ -26,27 +24,12 @@ impl Config {
                         .ok_or_else(|| anyhow::anyhow!("--profile needs a directory"))?
                         .into()
                 }
-                "--copy-win32-profile" => {
-                    config.copy_from = Some(
+                "--host" => {
+                    config.host = Some(
                         arguments
                             .next()
-                            .ok_or_else(|| {
-                                anyhow::anyhow!("--copy-win32-profile needs a source directory")
-                            })?
-                            .into(),
-                    )
-                }
-                "--host" => {
-                    let value = arguments
-                        .next()
-                        .ok_or_else(|| anyhow::anyhow!("--host needs member@address"))?;
-                    let (member, socket) = value
-                        .split_once('@')
-                        .ok_or_else(|| anyhow::anyhow!("--host needs member@address"))?;
-                    config.host = Some(super::Host {
-                        member: member.into(),
-                        socket: socket.parse()?,
-                    });
+                            .ok_or_else(|| anyhow::anyhow!("--host needs an HTTPS address"))?,
+                    );
                 }
                 "--muted" => config.muted = true,
                 "--demo" => {}

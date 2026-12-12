@@ -1,129 +1,182 @@
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-struct SavedOriginal {
-    original_id: String,
-    pin: syncstr_headless::catalog_client::ExactTrack,
-    file: std::path::PathBuf,
+use crate::backend::{
+    catalog::{Catalog, Entry},
+    host,
+};
+use sha2::Digest as _;
+use std::path::{Path, PathBuf};
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Snapshot {
+    pub origin: String,
+    pub catalog: Catalog,
 }
 
-pub async fn copy_win32(
-    source: &std::path::Path,
-    destination: &std::path::Path,
-) -> anyhow::Result<()> {
-    anyhow::ensure!(
-        !destination.exists(),
-        "The destination profile already exists"
-    );
-    let source = source.canonicalize()?;
-    let lock = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(source.join("node.lock"))?;
-    fs2::FileExt::try_lock_exclusive(&lock)?;
-    let parent = destination
-        .parent()
-        .ok_or_else(|| anyhow::anyhow!("Profile needs a parent directory"))?;
-    anyhow::ensure!(
-        !parent.canonicalize()?.starts_with(&source),
-        "The destination cannot be inside the source profile"
-    );
-    let staged = tempfile::Builder::new()
-        .prefix(".profile-copy-")
-        .tempdir_in(parent)?;
-    copy_tree(&source, staged.path())?;
-    let secret = crate::windows_identity::load(staged.path(), false)?;
-    let legacy = syncstr_headless::cluster_client::PlaybackClient::open(staged.path(), secret)?;
-    let catalog = legacy.catalog().await?;
-    let mut saved = Vec::new();
-    for entry in catalog.catalog.entries {
-        if let Some(file) = legacy.local_file(&entry.sha256).await? {
-            saved.push(SavedOriginal {
-                original_id: entry.track.id.clone(),
-                pin: syncstr_headless::catalog_client::ExactTrack {
-                    track_id: catalog
-                        .catalog
-                        .organization
-                        .canonical_track(&entry.track.id),
-                    sha256: entry.sha256,
-                },
-                file: file.strip_prefix(staged.path())?.to_owned(),
-            });
-        }
-    }
-    drop(legacy);
-    std::fs::write(
-        staged.path().join("win32-saves.json"),
-        serde_json::to_vec(&saved)?,
-    )?;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .open(staged.path().join("win32-saves.json"))?
-        .sync_all()?;
-    std::fs::rename(staged.path(), destination)?;
-    syncstr_headless::platform_fs::sync_directory(parent)?;
-    drop(lock);
-    Ok(())
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct Saves {
+    pub saved: std::collections::BTreeSet<(String, String)>,
+    pub pending: std::collections::BTreeSet<(String, String)>,
 }
 
-fn copy_tree(source: &std::path::Path, destination: &std::path::Path) -> anyhow::Result<()> {
-    for entry in std::fs::read_dir(source)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if name == "node.lock" || name == "device.lock" || name == "node.sqlite-shm" {
-            continue;
-        }
-        let kind = entry.file_type()?;
-        use std::os::windows::fs::MetadataExt as _;
-        anyhow::ensure!(
-            entry.metadata()?.file_attributes() & 0x400 == 0,
-            "Profile copies cannot follow reparse points"
-        );
-        let target = destination.join(name);
-        if kind.is_dir() {
-            std::fs::create_dir(&target)?;
-            copy_tree(&entry.path(), &target)?;
-        } else if kind.is_file() {
-            std::fs::copy(entry.path(), &target)?;
-            std::fs::OpenOptions::new()
-                .write(true)
-                .open(target)?
-                .sync_all()?;
-        }
-    }
-    Ok(())
+pub struct Profile {
+    pub snapshot: Snapshot,
+    pub saves: Saves,
+    root: PathBuf,
 }
 
-pub fn restore_saves(
-    root: &std::path::Path,
-    client: &mut syncstr_headless::catalog_client::Client,
-) -> anyhow::Result<usize> {
-    let path = root.join("win32-saves.json");
-    if !path.exists() {
-        return Ok(0);
-    }
-    let pending: Vec<SavedOriginal> = serde_json::from_slice(&std::fs::read(&path)?)?;
-    let mut remaining = Vec::new();
-    for original in pending {
-        anyhow::ensure!(
-            !original.file.is_absolute()
-                && original
-                    .file
-                    .components()
-                    .all(|c| matches!(c, std::path::Component::Normal(_))),
-            "Invalid relative original path"
-        );
-        match client.import_saved_audio(&original.pin, &root.join(&original.file)) {
-            Ok(_) => {}
-            Err(
-                syncstr_headless::catalog_client::Error::InvalidPin
-                | syncstr_headless::catalog_client::Error::UnavailableSource,
-            ) => remaining.push(original),
-            Err(error) => return Err(error.into()),
-        }
-    }
+fn write_json(path: &Path, value: &impl serde::Serialize) -> anyhow::Result<()> {
+    let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
     use std::io::Write as _;
-    let mut staged = tempfile::NamedTempFile::new_in(root)?;
-    staged.write_all(&serde_json::to_vec(&remaining)?)?;
-    staged.as_file().sync_all()?;
-    syncstr_headless::platform_fs::persist_replace(staged, &path)?;
-    Ok(remaining.len())
+    let mut writer = std::io::BufWriter::new(&mut file);
+    serde_json::to_writer(&mut writer, value)?;
+    writer.flush()?;
+    drop(writer);
+    file.as_file().sync_all()?;
+    file.persist(path)?;
+    Ok(())
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> anyhow::Result<Option<T>> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+impl Profile {
+    pub fn load(base: &Path) -> anyhow::Result<Option<Self>> {
+        let Some(snapshot) = read_json(&base.join("catalog.json"))? else {
+            return Ok(None);
+        };
+        Self::open(base, snapshot).map(Some)
+    }
+
+    pub fn open(base: &Path, snapshot: Snapshot) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            host::origin(&snapshot.origin)? == snapshot.origin,
+            "Invalid stored address"
+        );
+        let key = sha2::Sha256::digest(snapshot.catalog.id.as_bytes());
+        let root = base.join(format!("{key:x}"));
+        std::fs::create_dir_all(root.join("audio"))?;
+        let saves = read_json(&root.join("saves.json"))?.unwrap_or_default();
+        Ok(Self {
+            snapshot,
+            root,
+            saves,
+        })
+    }
+
+    pub fn commit(&self, base: &Path) -> anyhow::Result<()> {
+        write_json(&base.join("catalog.json"), &self.snapshot)
+    }
+
+    pub fn entry(&self, id: &str, hash: &str) -> anyhow::Result<&Entry> {
+        self.snapshot
+            .catalog
+            .entries
+            .iter()
+            .find(|e| e.track.id == id && e.sha256 == hash)
+            .ok_or_else(|| anyhow::anyhow!("This version is unavailable."))
+    }
+
+    fn object(&self, entry: &Entry) -> PathBuf {
+        self.root
+            .join("audio")
+            .join(format!("{}.{}", entry.sha256, entry.track.suffix))
+    }
+
+    pub async fn acquire(
+        &self,
+        client: &reqwest::Client,
+        entry: &Entry,
+    ) -> anyhow::Result<PathBuf> {
+        let path = self.object(entry);
+        if path.exists() {
+            let mut file = std::fs::File::open(&path)?;
+            let mut digest = sha2::Sha256::new();
+            if file.metadata()?.len() == entry.track.size
+                && std::io::copy(&mut file, &mut digest)? == entry.track.size
+                && format!("{:x}", digest.finalize()) == entry.sha256
+            {
+                return Ok(path);
+            }
+        }
+        host::audio(client, &self.snapshot.origin, entry, &path).await?;
+        Ok(path)
+    }
+
+    // The 10 GiB playback budget excludes explicitly saved tracks, even across catalog changes.
+    pub fn trim_cache(&self, playing: Option<&Path>) -> anyhow::Result<()> {
+        let protected: std::collections::HashSet<_> = self
+            .saves
+            .saved
+            .iter()
+            .map(|(_, hash)| hash.as_str())
+            .collect();
+        let mut files = Vec::new();
+        let mut total = 0;
+        for file in std::fs::read_dir(self.root.join("audio"))? {
+            let file = file?;
+            let path = file.path();
+            if !file.file_type()?.is_file()
+                || Some(path.as_path()) == playing
+                || path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|s| protected.contains(s))
+            {
+                continue;
+            }
+            let metadata = file.metadata()?;
+            total += metadata.len();
+            files.push((metadata.modified()?, metadata.len(), path));
+        }
+        files.sort_unstable();
+        for (_, size, path) in files {
+            if total <= 10 * 1024 * 1024 * 1024 {
+                break;
+            }
+            if std::fs::remove_file(path).is_ok() {
+                total -= size;
+            }
+        }
+        Ok(())
+    }
+
+    fn update_saves(&mut self, saves: Saves) -> anyhow::Result<()> {
+        write_json(&self.root.join("saves.json"), &saves)?;
+        self.saves = saves;
+        Ok(())
+    }
+
+    pub async fn save(
+        &mut self,
+        client: &reqwest::Client,
+        pin: (String, String),
+    ) -> anyhow::Result<()> {
+        self.entry(&pin.0, &pin.1)?;
+        let mut saves = self.saves.clone();
+        if !saves.saved.contains(&pin) && saves.pending.insert(pin.clone()) {
+            self.update_saves(saves)?;
+        }
+        self.acquire(client, self.entry(&pin.0, &pin.1)?).await?;
+        let mut saves = self.saves.clone();
+        saves.pending.remove(&pin);
+        saves.saved.insert(pin);
+        self.update_saves(saves)
+    }
+
+    pub fn remove(&mut self, pin: (String, String)) -> anyhow::Result<()> {
+        let path = self.object(self.entry(&pin.0, &pin.1)?);
+        let mut saves = self.saves.clone();
+        let was_saved = saves.saved.remove(&pin);
+        saves.pending.remove(&pin);
+        let shared = saves.saved.iter().any(|(_, hash)| hash == &pin.1);
+        self.update_saves(saves)?;
+        if was_saved && !shared && path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        Ok(())
+    }
 }

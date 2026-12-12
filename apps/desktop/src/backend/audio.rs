@@ -1,18 +1,20 @@
 pub enum Command {
     Play {
-        track: crate::model::Track,
-        asset: syncstr_headless::catalog_client::VerifiedAudio,
+        key: String,
+
+        asset: std::path::PathBuf,
         generation: u64,
     },
     Pause,
     Resume,
-    Stop(Option<std::sync::mpsc::Sender<()>>),
+    Seek(f64),
+    Stop,
     Shutdown,
 }
 
 pub fn start(
-    events: std::sync::mpsc::Sender<super::Event>,
-    generation: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    events: async_channel::Sender<super::Event>,
+    generation: tokio::sync::watch::Receiver<u64>,
     muted: bool,
 ) -> (
     std::sync::mpsc::Sender<Command>,
@@ -22,7 +24,7 @@ pub fn start(
     let join = std::thread::spawn(move || {
         let result = run(receive, events.clone(), generation, muted);
         if let Err(error) = result {
-            let _ = events.send(super::Event::Message(format!("Windows audio: {error}")));
+            let _ = events.try_send(super::Event::Message(format!("Windows audio: {error}")));
         }
     });
     (send, join)
@@ -30,81 +32,78 @@ pub fn start(
 
 fn run(
     receive: std::sync::mpsc::Receiver<Command>,
-    events: std::sync::mpsc::Sender<super::Event>,
-    generation: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    events: async_channel::Sender<super::Event>,
+    generation: tokio::sync::watch::Receiver<u64>,
     muted: bool,
 ) -> anyhow::Result<()> {
     let mut player = crate::windows_player::Player::new(muted)?;
-    let mut current: Option<crate::model::Track> = None;
+    let mut current: Option<String> = None;
     loop {
-        match receive.recv_timeout(std::time::Duration::from_millis(100)) {
+        let next = if current.is_some() {
+            receive.recv_timeout(std::time::Duration::from_millis(200))
+        } else {
+            receive
+                .recv()
+                .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected)
+        };
+        match next {
             Ok(Command::Play {
-                track,
+                key,
+
                 asset,
                 generation: request,
             }) => {
-                if request != generation.load(std::sync::atomic::Ordering::Acquire) {
+                if request != *generation.borrow() {
                     continue;
                 }
                 match player.play(asset) {
-                    Ok(()) => current = Some(track),
+                    Ok(()) => current = Some(key),
                     Err(error) => {
-                        let _ =
-                            events.send(super::Event::Message(format!("Playback failed: {error}")));
+                        let _ = events
+                            .try_send(super::Event::Message(format!("Playback failed: {error}")));
                     }
                 }
             }
             Ok(Command::Pause) => player.pause()?,
+            Ok(Command::Seek(seconds)) => {
+                if current.is_some()
+                    && let Err(error) = player.seek(seconds)
+                {
+                    let _ = events.try_send(super::Event::Message(error.to_string()));
+                }
+            }
             Ok(Command::Resume) => player.resume()?,
-            Ok(Command::Stop(ack)) => {
+            Ok(Command::Stop) => {
                 player.stop()?;
                 current = None;
-                if let Some(ack) = ack {
-                    let _ = ack.send(());
-                }
-                let _ = events.send(super::Event::Playback {
-                    key: String::new(),
-                    title: String::new(),
-                    playing: false,
-                    seconds: 0.,
-                    duration: 0.,
-                });
             }
             Ok(Command::Shutdown) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
-        if let Some(track) = &current {
+        if let Some(key) = &current {
             if let Some(error) = player.failure() {
-                player.stop()?;
-                current = None;
-                let _ = events.send(super::Event::Message(format!("Playback failed: {error}")));
-                let _ = events.send(super::Event::Playback {
-                    key: String::new(),
-                    title: String::new(),
+                let _ = events.try_send(super::Event::Playback {
+                    key: key.clone(),
                     playing: false,
                     seconds: 0.,
                     duration: 0.,
                 });
+                player.stop()?;
+                current = None;
+                let _ = events.try_send(super::Event::Message(format!("Playback failed: {error}")));
                 continue;
             }
             let (playing, seconds, duration) = player.state()?;
-            let _ = events.send(super::Event::Playback {
-                key: track.id.clone(),
-                title: format!("{} — {}", track.title, track.artist),
+            let _ = events.try_send(super::Event::Playback {
+                key: key.clone(),
                 playing,
                 seconds,
                 duration,
             });
             if player.ended() {
+                let _ = events.try_send(super::Event::Ended(key.clone()));
                 player.stop()?;
                 current = None;
-                let _ = events.send(super::Event::Playback {
-                    key: String::new(),
-                    title: String::new(),
-                    playing: false,
-                    seconds: duration,
-                    duration,
-                });
             }
         }
     }
