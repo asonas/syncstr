@@ -33,6 +33,8 @@ Earlier versions could also play a local Music folder or imported files. The fir
 
 ## Connect another device
 
+Both Apple clients can open the public sample library from the host connection form. The same confirmation, downloads, playback, and offline saves apply. The static example has no write endpoints. Its library and catalog documents are pinned by digest because the CDN has its own ETags. Publish changes under a new version path, leaving previous snapshots available for older builds. Private hosts still require the standard catalog ETag.
+
 Open the same host address on the other device and confirm the library there. The headless host serves both devices.
 
 ## First launch on the iPhone

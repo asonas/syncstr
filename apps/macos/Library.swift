@@ -419,7 +419,10 @@ final class Library: ObservableObject {
         localCatalog?.organization?.choice(subject: album, kind: "artwork")?.value != nil
     }
 
-    var canChooseArtwork: Bool { transfer.hostConnection != nil }
+    var canChooseArtwork: Bool {
+        guard let host = transfer.hostConnection else { return false }
+        return host.address != .samples
+    }
 
     func openAlbum(_ id: String) {
         selectedPlaylist = nil

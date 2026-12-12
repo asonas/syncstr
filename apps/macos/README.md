@@ -50,7 +50,9 @@ opens the Now Playing view in the same window.
 
 Click an album to open it. **Hidden Albums** lists the albums the host hides. The app cannot hide or restore albums.
 
-To replace a wrong cover, Control-click an album in the grid or the cover in an album's page and choose **Change Artwork…**. The sheet searches MusicBrainz releases by the album title and shows each release's Cover Art Archive front image with its status, date, country, label and track count, so the official release can be told apart from cover albums and pseudo-releases. Choose a release or an image file; the app resizes it to 400 pixels and the host stores it as the album's cover for every device. **Return to Automatic Artwork** removes the choice. A host from before this change does not know the route and answers 404, which the app reports as a host without artwork changes or a missing album.
+To replace a host cover, Control-click an album in the grid or its detail page and choose **Change Artwork…**. Select a local image, which the app resizes to at most 400 pixels and saves on the host for all its listeners. **Return to Automatic Artwork** removes the choice. The public sample library is read-only.
+
+Artwork search is optional. Implement `ArtworkSearchPlugin` and register the provider in `ArtworkSearchPlugins` at build time. Debug builds include the MusicBrainz provider. Only an explicit search sends the query and loads cover previews. Release builds contain no search provider and never download executable plugins.
 
 The three-line menu beside search sorts albums by title or artist in ascending or descending natural order. The other field breaks ties. Sorting also applies to search results and hidden albums and does not change the playback queue.
 
@@ -88,7 +90,7 @@ Configure Xcode Cloud with:
 - Project: `apps/ios/Syncstr.xcodeproj`
 - Scheme: `SyncstrMac`
 - Start condition: changes to `main`
-- Action: macOS Archive for internal TestFlight testing
+- Action: macOS Archive with **TestFlight and App Store** deployment preparation for a release candidate
 - Post-action: distribute to your internal test group
 
 [ci_post_clone.sh](../ios/ci_scripts/ci_post_clone.sh) generates both platforms' projects and schemes after cloning. The workflow project path is the generated `.xcodeproj`, not `apps/macos` or `project.yml`.

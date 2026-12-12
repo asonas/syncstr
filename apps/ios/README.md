@@ -4,6 +4,8 @@ A SwiftUI player for a host library, targeting iOS 27 or later. Both Apple targe
 
 ## Library entry and offline saves
 
+Choose **ホストに接続** then **サンプルライブラリを試す** to preview the public, read-only sample library. Confirm the displayed name to browse, play, and save music. Settings provides support and privacy links.
+
 Choose **Connect to host**, enter its address or scan its address QR code, and confirm the library. The app reads the host's `/api/v1`. After disconnecting, you can still browse the last host catalog and play saved audio.
 
 Save tracks or albums near playback controls. Requests and completed results survive restart. The app shows connection waiting, Wi-Fi waiting, progress, partial results, retry, and cancellation. Automatic resumption runs while the app is active and follows the cellular policy. Cancellation keeps successful tracks; album additions require another explicit Save. Save removal frees managed audio and its cache copy, keeps the host library entry, and confirms playback interruption. Earlier versions could import local files; the first launch after updating removes that catalog and any imported audio that no host entry or saved track shares. Installs that still kept only the older `catalog.json` keep their imported audio files. **Delete all saved music** in Settings removes them along with saved music; it is available once at least one track is saved.
@@ -67,7 +69,7 @@ Connect the repository through Xcode's Integrate → Create Workflow. Configure:
 - Project: `apps/ios/Syncstr.xcodeproj`
 - Scheme: `Syncstr`
 - Start condition: changes to `main`
-- Action: iOS Archive for internal TestFlight testing
+- Action: iOS Archive with **TestFlight and App Store** deployment preparation for a release candidate
 - Post-action: distribute to your internal test group
 
 The workflow's project path remains `apps/ios/Syncstr.xcodeproj`, even though it is generated after cloning. Do not use the directory or `project.yml` as that setting.

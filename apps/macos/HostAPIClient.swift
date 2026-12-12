@@ -1,6 +1,8 @@
 import Foundation
 
 struct HostAddress: Equatable, Sendable {
+    static let samples = try! HostAddress("https://ason.as")
+
     let origin: URL
     var host: String { origin.host! }
     var port: Int? { origin.port }
@@ -180,8 +182,15 @@ final class HostAPIClient: Sendable {
     deinit { session.invalidateAndCancel() }
 
     private func request(_ path: String, timeout: TimeInterval = 15) -> URLRequest {
-        URLRequest(url: address.origin.appendingPathComponent("api/v1/" + path),
-                   cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        let endpoint: String
+        if address == .samples {
+            let suffix = path.hasPrefix("audio/") ? "m4a" : path.hasPrefix("artwork/") ? "jpg" : "json"
+            endpoint = "syncstr/sample/v1/\(path).\(suffix)"
+        } else {
+            endpoint = "api/v1/" + path
+        }
+        return URLRequest(url: address.origin.appendingPathComponent(endpoint),
+                          cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
     }
 
     private func response(_ response: URLResponse) throws -> HTTPURLResponse {
@@ -224,6 +233,9 @@ final class HostAPIClient: Sendable {
     func library() async throws -> HostLibraryInfo {
         let (data, reply) = try await session.data(for: request("library"))
         try check(response(reply), body: data)
+        if address == .samples, LocalMusicStore.digest(data) != "6111d5133c52baa64e5433d1cad6814e1357392fe8db98b6146f87c8657f2620" {
+            throw HostAPIError.notHost
+        }
         guard let info = try? JSONDecoder().decode(HostLibraryInfo.self, from: data) else { throw HostAPIError.notHost }
         return info
     }
@@ -240,14 +252,21 @@ final class HostAPIClient: Sendable {
             let conflictedPlaylists: Set<String>
         }
         var get = request("catalog")
-        get.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        if address != .samples { get.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         get.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
         let (data, response) = try await session.data(for: get)
         let http = try self.response(response)
-        if http.statusCode == 304, etag != nil { return .unchanged }
+        if http.statusCode == 304, etag != nil, address != .samples { return .unchanged }
         try check(http, body: data)
+        // The immutable sample is served by a static CDN with its own ETag.
+        // Pin the exact bytes instead. Audio and covers keep their normal digest checks.
+        if address == .samples, LocalMusicStore.digest(data) != "b0170243b92bd3f5063b70dab0cfda55ff8bf4394576cc0bed435432c7db1585" {
+            throw LocalMusicError.invalidData
+        }
         guard var document = try? JSONDecoder().decode(Document.self, from: data) else { throw HostAPIError.notHost }
-        guard let tag = http.value(forHTTPHeaderField: "ETag"), tag == "W/\"\(document.id).\(document.marker)\"",
+        let tag = "W/\"\(document.id).\(document.marker)\""
+        if address == .samples, etag == tag { return .unchanged }
+        guard address == .samples || http.value(forHTTPHeaderField: "ETag") == tag,
               Set(document.entries.map(\.track.id)).count == document.entries.count,
               document.entries.allSatisfy(LocalMusicStore.valid) else { throw LocalMusicError.invalidData }
         let assets = document.organization.artwork?.assets ?? [:]
@@ -344,6 +363,7 @@ final class HostAPIClient: Sendable {
     /// Sets the listener's cover for an album, or returns the album to automatic selection when `image` is nil.
     /// `image` must already satisfy `ArtworkImage.valid`.
     func chooseAlbumArtwork(album: String, image: Data?, etag: String) async throws {
+        guard address != .samples else { throw HostAPIError.method }
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove("/")
         guard !album.isEmpty, let segment = album.addingPercentEncoding(withAllowedCharacters: allowed),

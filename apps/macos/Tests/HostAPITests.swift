@@ -289,6 +289,24 @@ final class HostAPITests: XCTestCase {
     }
 #endif
 
+    func testSampleLibraryRejectsModifiedSnapshotsAndNeverUploadsArtwork() async throws {
+        let config = configuration { request in
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.url?.path, "/syncstr/sample/v1/catalog.json")
+            XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            return HostReply(data: Data("{}".utf8))
+        }
+        let client = HostAPIClient(address: .samples, configuration: config)
+        do { _ = try await client.catalog(etag: "previous"); XCTFail("Accepted a modified sample") }
+        catch LocalMusicError.invalidData {}
+        for image in [Data([1]), nil] {
+            do { try await client.chooseAlbumArtwork(album: "a", image: image, etag: "t"); XCTFail("Sent a write") }
+            catch HostAPIError.method {}
+        }
+        XCTAssertNotEqual(try HostAddress("https://ason.as.example.test"), .samples)
+        XCTAssertNotEqual(try HostAddress("https://ason.as:8443"), .samples)
+    }
+
     func testAddressScanAndLinkOnlyReadInformationUntilConfirmed() async throws {
         let link = try XCTUnwrap(URL(string: "syncstr://open?host=https%3A%2F%2Fmusic.example.test%3A8441&extra=1"))
         let reply = try informationReply(library: libraryID)

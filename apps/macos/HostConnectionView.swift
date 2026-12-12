@@ -17,6 +17,13 @@ struct HostConnectionView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var flow = HostConnectionFlow()
     @State private var address = ""
+
+    private var sampleButton: some View {
+        Button("サンプルライブラリを試す") {
+            read(.text(HostAddress.samples.origin.absoluteString))
+        }
+        .accessibilityIdentifier("open-sample-library")
+    }
     @State private var reading: Task<Void, Never>?
     private var submitting: Bool {
         if case .connecting = flow.phase { return true }
@@ -125,8 +132,10 @@ struct HostConnectionView: View {
                 .labelsHidden().textFieldStyle(.roundedBorder).controlSize(.extraLarge)
                 .focused($editingAddress).task { editingAddress = true }
             if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
-            Button("別の端末のライブラリを開く方法") { showingHelp = true }
-                .buttonStyle(.link).foregroundStyle(Studio.signal)
+            HStack(spacing: 16) {
+                Button("別の端末のライブラリを開く方法") { showingHelp = true }
+                sampleButton
+            }.buttonStyle(.link).foregroundStyle(Studio.signal)
         }
         HStack(spacing: 8) {
             Spacer()
@@ -177,6 +186,11 @@ struct HostConnectionView: View {
                 .autocorrectionDisabled()
                 .onSubmit { read(.text(address)) }
             Button("ライブラリを確認") { read(.text(address)) }.disabled(address.isEmpty)
+        }
+        Section {
+            sampleButton
+        } footer: {
+            Text("ホストをお持ちでない方は、ason.as のサンプル曲で再生やオフライン保存を試せます。")
         }
         if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
             Button("QRコードを読み取る") {
