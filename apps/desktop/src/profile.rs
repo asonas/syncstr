@@ -11,8 +11,27 @@ pub struct Snapshot {
     pub catalog: Catalog,
 }
 
+pub type Pin = (String, String);
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct Listening {
+    pub favorites: std::collections::BTreeSet<String>,
+    pub recent: Vec<String>,
+}
+
+impl Listening {
+    pub fn played(&mut self, id: &str) {
+        self.recent.retain(|t| t != id);
+        self.recent.insert(0, id.to_owned());
+    }
+}
+
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Saves {
+    #[serde(default)]
+    pub failures: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub years: std::collections::BTreeMap<String, u16>,
     pub saved: std::collections::BTreeSet<(String, String)>,
     pub pending: std::collections::BTreeSet<(String, String)>,
 }
@@ -67,6 +86,14 @@ impl Profile {
         })
     }
 
+    pub fn listening(&self) -> anyhow::Result<Listening> {
+        Ok(read_json(&self.root.join("listening.json"))?.unwrap_or_default())
+    }
+
+    pub fn store_listening(&self, value: &Listening) -> anyhow::Result<()> {
+        write_json(&self.root.join("listening.json"), value)
+    }
+
     pub fn commit(&self, base: &Path) -> anyhow::Result<()> {
         write_json(&base.join("catalog.json"), &self.snapshot)
     }
@@ -104,6 +131,27 @@ impl Profile {
         }
         host::audio(client, &self.snapshot.origin, entry, &path).await?;
         Ok(path)
+    }
+
+    pub async fn prepare_playback(
+        &mut self,
+        client: &reqwest::Client,
+        pin: &Pin,
+    ) -> anyhow::Result<PathBuf> {
+        let entry = self.entry(&pin.0, &pin.1)?;
+        let result = self.acquire(client, entry).await;
+        if result.is_err() && self.saves.saved.contains(pin) {
+            // Verification and recovery both failed. Keep the user's request for the next refresh.
+            let mut saves = self.saves.clone();
+            saves.saved.remove(pin);
+            saves.pending.insert(pin.clone());
+            saves.failures.insert(
+                pin.0.clone(),
+                "端末の音源を確認できませんでした。ホストに接続して保存し直してください。".into(),
+            );
+            self.update_saves(saves)?;
+        }
+        result
     }
 
     // The 10 GiB playback budget excludes explicitly saved tracks, even across catalog changes.
@@ -144,7 +192,7 @@ impl Profile {
         Ok(())
     }
 
-    fn update_saves(&mut self, saves: Saves) -> anyhow::Result<()> {
+    pub fn update_saves(&mut self, saves: Saves) -> anyhow::Result<()> {
         write_json(&self.root.join("saves.json"), &saves)?;
         self.saves = saves;
         Ok(())
@@ -160,8 +208,12 @@ impl Profile {
         if !saves.saved.contains(&pin) && saves.pending.insert(pin.clone()) {
             self.update_saves(saves)?;
         }
-        self.acquire(client, self.entry(&pin.0, &pin.1)?).await?;
+        let asset = self.acquire(client, self.entry(&pin.0, &pin.1)?).await?;
         let mut saves = self.saves.clone();
+        if let Some(year) = crate::backend::tags(&asset).0 {
+            saves.years.insert(pin.1.clone(), year);
+        }
+        saves.failures.remove(&pin.0);
         saves.pending.remove(&pin);
         saves.saved.insert(pin);
         self.update_saves(saves)
@@ -170,6 +222,7 @@ impl Profile {
     pub fn remove(&mut self, pin: (String, String)) -> anyhow::Result<()> {
         let path = self.object(self.entry(&pin.0, &pin.1)?);
         let mut saves = self.saves.clone();
+        saves.failures.remove(&pin.0);
         let was_saved = saves.saved.remove(&pin);
         saves.pending.remove(&pin);
         let shared = saves.saved.iter().any(|(_, hash)| hash == &pin.1);

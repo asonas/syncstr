@@ -22,6 +22,9 @@ impl AssetSource for Icons {
             };
         }
         let data: &[u8] = match path {
+            "activity" => mac!("regen-activity"),
+            "dots" => mac!("regen-dots"),
+            "volume" => mac!("regen-volume"),
             "clock" => mac!("regen-clock"),
             "layers" => mac!("regen-layers"),
             "users" => mac!("regen-users"),

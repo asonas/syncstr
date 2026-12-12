@@ -15,6 +15,16 @@ pub struct Track {
     pub search_title: String,
 }
 
+#[cfg(windows)]
+impl Track {
+    pub fn pin(&self) -> (String, String) {
+        (
+            self.logical_id.clone(),
+            self.hash.clone().unwrap_or_default(),
+        )
+    }
+}
+
 pub fn fixture_tracks(count: usize) -> Vec<Track> {
     let titles = [
         "Paper Lantern Orbit",

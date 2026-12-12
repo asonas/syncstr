@@ -1,74 +1,144 @@
 use super::*;
 impl Reader {
     pub(super) fn start(&mut self, tracks: Arc<[Track]>, index: usize, shuffle: bool) {
-        if !shuffle && tracks.iter().all(|t| t.available) {
-            self.queue = tracks;
-            self.play_at(index);
-            return;
-        }
         let mut selected = 0;
-        let mut queue = Vec::new();
-        for (i, t) in tracks.iter().enumerate() {
-            if !t.available {
-                continue;
+        let tracks = if !self.offline && tracks.iter().all(|t| t.available) {
+            selected = index;
+            tracks
+        } else {
+            let mut playable = Vec::new();
+            for (i, t) in tracks.iter().enumerate() {
+                if !t.available || (self.offline && !self.saved(t)) {
+                    continue;
+                }
+                if i == index {
+                    selected = playable.len();
+                }
+                playable.push(t.clone());
             }
-            if i == index {
-                selected = queue.len()
-            }
-            queue.push(t.clone());
-        }
-        if queue.is_empty() {
+            playable.into()
+        };
+        if tracks.is_empty() {
+            self.message = "再生できる曲がありません。ホストへの接続を確認してください。".into();
             return;
         }
-        if shuffle {
-            fastrand::shuffle(&mut queue);
-            selected = 0
-        }
-        self.queue = queue.into();
-        self.play_at(selected);
+        self.queue = queue::Queue::new(tracks, selected, shuffle);
+        self.play_at(self.queue.current);
     }
     pub(super) fn play_at(&mut self, i: usize) {
-        let Some(t) = self.queue.get(i) else { return };
-        self.current = i;
-        self.playing = false;
+        let Some(t) = self.queue.tracks.get(i) else {
+            return;
+        };
+        self.queue.current = i;
+        self.playback = Playback::Preparing;
         self.seconds = 0;
+        self.lyrics = None;
         self.duration = t.seconds.unwrap_or(0);
         self.message.clear();
-        self.service.play(t.clone());
+        self.ticket = Some(self.service.play(t.clone()));
+        // Playback preempts the serial transfer worker. Continue the unfinished pins afterwards.
+        if let Some(job) = &self.saving {
+            self.service.send(Command::Save(job.clone()));
+        }
+        if self.page == Page::Now {
+            self.rebuild_in_place();
+        }
+    }
+    pub(super) fn stop(&mut self) {
+        if matches!(self.playback, Playback::Preparing) {
+            self.service.cancel();
+            if let Some(job) = &self.saving {
+                self.service.send(Command::Save(job.clone()));
+            } else {
+                self.busy = false;
+            }
+        }
+        self.service.stop();
+        self.playback = Playback::Stopped;
+        self.ticket = None;
+        self.seconds = 0;
     }
     pub(super) fn advance(&mut self, next: bool) {
-        let len = self.queue.len();
-        if len == 0 {
-            return;
+        let len = self.queue.tracks.len();
+        for step in 1..=len {
+            let index = (self.queue.current + if next { step } else { len - step }) % len;
+            if !self.offline || self.saved(&self.queue.tracks[index]) {
+                self.play_at(index);
+                return;
+            }
         }
-        self.play_at(if next {
-            (self.current + 1) % len
-        } else {
-            (self.current + len - 1) % len
-        });
+        self.message = "再生できる保存済みの曲がありません".into();
     }
     pub(super) fn toggle(&mut self) {
-        if self.playing {
-            self.service.pause()
-        } else if self.seconds == 0 || self.seconds >= self.duration || !self.message.is_empty() {
-            self.play_at(self.current)
-        } else {
-            self.service.resume()
+        match self.playback {
+            Playback::Preparing => self.stop(),
+            Playback::Playing => self.service.pause(),
+            Playback::Paused => self.service.resume(),
+            _ => self.play_at(self.queue.current),
         }
+    }
+    pub(super) fn activate(&mut self, tracks: Arc<[Track]>, index: usize) {
+        let t = &tracks[index];
+        if !t.available {
+            self.message = "このバージョンの音源は利用できません".into();
+        } else if self.is_current(t, index) {
+            self.toggle();
+        } else if self.offline && !self.saved(t) {
+            self.message = "未保存の曲です。ホストに接続し、ライブラリを更新してください。".into();
+        } else if self.page == Page::Now {
+            self.play_at(index);
+        } else {
+            self.start(tracks, index, false);
+        }
+    }
+    pub(super) fn is_current(&self, t: &Track, index: usize) -> bool {
+        self.queue
+            .tracks
+            .get(self.queue.current)
+            .is_some_and(|now| match self.page {
+                Page::Now => index == self.queue.current,
+                Page::Playlist(_) => now.id == t.id && now.hash == t.hash,
+                _ => now.logical_id == t.logical_id && now.hash == t.hash,
+            })
     }
     pub(super) fn transport(&self, full: bool, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
         let mut controls = div().flex().flex_none().items_center().gap_2();
+        let preparing = matches!(self.playback, Playback::Preparing);
+        if full {
+            let shuffled = self.queue.shuffled();
+            controls = controls.child(
+                button("shuffle-queue", "シャッフル")
+                    .size(px(40.))
+                    .rounded_full()
+                    .aria_selected(shuffled)
+                    .hover(|s| s.bg(rgb(c.control)))
+                    .child(
+                        div()
+                            .font_family("Segoe Fluent Icons")
+                            .text_size(px(20.))
+                            .text_color(rgb(if shuffled { c.accent } else { c.text }))
+                            .child("\u{e8b1}"),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.queue.shuffle(true);
+                        this.rebuild_in_place();
+                        cx.notify();
+                    })),
+            );
+        }
         for (i, symbol, label) in [
             (0, "filled-skip-back", "前の曲"),
             (
                 1,
-                if self.playing {
+                if matches!(self.playback, Playback::Playing) {
                     "filled-pause"
                 } else {
                     "filled-play"
                 },
-                if self.playing {
+                if preparing {
+                    "再生準備を中止"
+                } else if matches!(self.playback, Playback::Playing) {
                     "一時停止"
                 } else {
                     "再生"
@@ -81,7 +151,12 @@ impl Reader {
                     .size(px(if full { 40. } else { 32. }))
                     .rounded_full()
                     .hover(|s| s.bg(rgb(c.control)))
-                    .child(icon(symbol, if i == 1 { 24. } else { 20. }, c.text))
+                    .when(i == 1 && preparing, |s| {
+                        s.child(div().size(px(14.)).rounded_sm().bg(rgb(c.text)))
+                    })
+                    .when(i != 1 || !preparing, |s| {
+                        s.child(icon(symbol, if i == 1 { 24. } else { 20. }, c.text))
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if i == 1 {
                             this.toggle()
@@ -185,19 +260,135 @@ impl Reader {
             )
             .into_any_element()
     }
-    pub(super) fn mini(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let queue = self.queue.clone();
-        let t = &queue[self.current];
+    pub(super) fn full_controls(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
-        let wide = self.width >= 640.;
-        let width = (self.width - 40.).min(704.);
+        let mut group = div().w_full().flex().flex_col().gap_2();
+        let mut options =
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .child(icon("volume", 18., c.secondary));
+        for (label, delta) in [("音量を下げる", -5), ("音量を上げる", 5)] {
+            options = options.child(
+                button(label, label)
+                    .size(px(28.))
+                    .hover(|s| s.bg(rgb(c.control)))
+                    .child(if delta < 0 { "−" } else { "＋" })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.volume = (i32::from(this.volume) + delta).clamp(0, 100) as u8;
+                        this.service.volume(f64::from(this.volume) / 100.);
+                        cx.notify()
+                    })),
+            );
+            if delta < 0 {
+                options = options.child(
+                    div()
+                        .text_xs()
+                        .w(px(36.))
+                        .text_center()
+                        .child(format!("{}%", self.volume)),
+                );
+            }
+        }
+        options = options
+            .child(
+                button("output", "Windows の出力先を選択")
+                    .h(px(32.))
+                    .px_2()
+                    .text_color(rgb(c.accent))
+                    .hover(|s| s.bg(rgb(c.control)))
+                    .child("出力先")
+                    .on_click(|_, _, cx| cx.open_url("ms-settings:sound")),
+            )
+            .child(
+                button("lyrics", "歌詞")
+                    .h(px(32.))
+                    .px_2()
+                    .text_color(rgb(c.accent))
+                    .when(self.show_lyrics, |s| s.bg(rgb(c.control)))
+                    .child("歌詞")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.show_lyrics = true;
+                        this.rebuild();
+                        cx.notify()
+                    })),
+            )
+            .child(
+                button("queue", "再生キュー")
+                    .h(px(32.))
+                    .px_2()
+                    .text_color(rgb(c.accent))
+                    .when(!self.show_lyrics, |s| s.bg(rgb(c.control)))
+                    .child("キュー")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.show_lyrics = false;
+                        this.rebuild();
+                        cx.notify()
+                    })),
+            );
+        group = group
+            .child(self.seek(cx))
+            .child(self.transport(true, cx))
+            .child(options);
+        if let Playback::Failed(reason) = &self.playback {
+            group = group
+                .child(div().text_color(rgb(c.secondary)).child(reason.clone()))
+                .child(
+                    div()
+                        .flex()
+                        .gap_4()
+                        .child(
+                            button("retry", "再試行")
+                                .text_color(rgb(c.accent))
+                                .child("再試行")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.play_at(this.queue.current);
+                                    cx.notify()
+                                })),
+                        )
+                        .child(
+                            button("open-saved", "保存済みの曲を選ぶ")
+                                .text_color(rgb(c.accent))
+                                .child("保存済みの曲を選ぶ")
+                                .on_click(
+                                    cx.listener(|this, _, w, cx| this.navigate(Page::Saved, w, cx)),
+                                ),
+                        ),
+                );
+        } else if matches!(self.playback, Playback::Preparing) {
+            group = group.child(
+                button("cancel-play", "再生準備を中止")
+                    .justify_start()
+                    .text_color(rgb(c.accent))
+                    .child("音源を取得中…　中止")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.stop();
+                        cx.notify()
+                    })),
+            );
+        }
+        group.into_any_element()
+    }
+    pub(super) fn mini(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let queue = self.queue.tracks.clone();
+        let t = &queue[self.queue.current];
+        let info = match self.playback {
+            Playback::Failed(_) => "再生できません · 詳細".to_owned(),
+            Playback::Preparing => "再生準備中…".to_owned(),
+            _ => t.artist.clone(),
+        };
+        let c = self.palette;
+        let wide = self.width >= 640. && !self.compact;
+        let width = (self.width - 40.).min(if self.compact { 456. } else { 704. });
         div()
             .id("player")
             .absolute()
             .bottom(px(20.))
             .left(px((self.width - width) / 2.))
             .occlude()
-            .h(px(72.))
+            .h(px(if self.compact { 56. } else { 72. }))
             .w(px(width))
             .flex()
             .items_center()
@@ -209,35 +400,42 @@ impl Reader {
             .rounded_full()
             .shadow_md()
             .child(
-                button("now", format!("{} — {}", t.title, t.artist))
-                    .gap_2()
-                    .justify_start()
-                    .min_w_0()
-                    .when(wide, |s| s.w(px(232.)))
-                    .when(!wide, |s| s.flex_1())
-                    .child(self.art(t.cover.as_deref(), 40.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(t.title.clone()),
-                            )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(12.))
-                                    .text_color(rgb(c.secondary))
-                                    .child(t.artist.clone()),
-                            ),
-                    )
-                    .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::Now, w, cx))),
+                button(
+                    "now",
+                    format!("{} — {} · {}", t.title, t.artist, self.playback.label()),
+                )
+                .gap_2()
+                .justify_start()
+                .min_w_0()
+                .when(wide, |s| s.w(px(232.)))
+                .when(!wide, |s| s.flex_1())
+                .child(self.art(t.cover.as_deref(), 40.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .truncate()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(t.title.clone()),
+                        )
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(12.))
+                                .text_color(rgb(if matches!(self.playback, Playback::Failed(_)) {
+                                    c.accent
+                                } else {
+                                    c.secondary
+                                }))
+                                .child(info),
+                        ),
+                )
+                .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::Now, w, cx))),
             )
             .child(self.transport(false, cx))
             .when(wide, |s| {

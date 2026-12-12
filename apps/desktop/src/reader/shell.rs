@@ -29,7 +29,19 @@ impl Reader {
                         .font_weight(FontWeight::SEMIBOLD)
                 })
                 .when(!active, |r| r.hover(|s| s.bg(rgb(c.control))))
-                .child(icon(symbol, 20., if active { c.accent } else { c.text }))
+                .when(symbol == "favorite", |s| {
+                    s.child(
+                        div()
+                            .w(px(20.))
+                            .text_center()
+                            .font_family("Segoe Fluent Icons")
+                            .text_size(px(18.))
+                            .child("\u{e734}"),
+                    )
+                })
+                .when(symbol != "favorite", |s| {
+                    s.child(icon(symbol, 20., if active { c.accent } else { c.text }))
+                })
                 .child(div().flex_1().min_w_0().truncate().child(label))
         };
         let active = if self.page == Page::Settings {
@@ -43,9 +55,12 @@ impl Reader {
             .min_h_0()
             .overflow_y_scroll()
             .px_2()
-            .child(section("ライブラリ"));
+            .pt_4();
         for (page, name, symbol) in [
-            (Page::Recent, "最近追加した項目", "clock"),
+            (Page::Home, "ライブラリ", "folder"),
+            (Page::Favorites, "お気に入り", "favorite"),
+            (Page::Saved, "この端末に保存済み", "cloud-download"),
+            (Page::History, "最近再生した項目", "clock"),
             (Page::Albums, "アルバム", "layers"),
             (Page::Artists, "アーティスト", "users"),
             (Page::Songs, "曲", "music"),
@@ -172,7 +187,7 @@ impl Reader {
             );
         }
         bar = bar.child(div().flex_1());
-        if matches!(self.page, Page::Albums | Page::Hidden) {
+        if matches!(self.page, Page::Albums | Page::Hidden | Page::Saved) {
             bar = bar.child(
                 button("sort", "並べ替え")
                     .size(px(36.))
@@ -185,7 +200,17 @@ impl Reader {
                     })),
             );
         }
-        if self.page != Page::Settings {
+        if self.page == Page::Home {
+            bar = bar.child(
+                button("history", "最近再生した項目")
+                    .size(px(36.))
+                    .rounded_full()
+                    .hover(|s| s.bg(rgb(c.control)))
+                    .child(icon("clock", 20., c.accent))
+                    .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::History, w, cx))),
+            );
+        }
+        if self.page != Page::Settings && !self.show_lyrics {
             bar = bar.child(
                 div()
                     .relative()
@@ -386,7 +411,7 @@ impl Reader {
         } else if ix == end {
             self.list.scroll_to_end();
         } else {
-            let inset = if self.queue.is_empty() || self.page == Page::Now {
+            let inset = if self.queue.tracks.is_empty() || self.page == Page::Now {
                 0.
             } else {
                 100.
@@ -414,12 +439,19 @@ impl Render for Reader {
         if width != self.width {
             let prev = self.list.logical_scroll_top();
             self.width = width;
-            self.columns = (((width - 44.) / 200.) as usize).max(1);
+            self.columns = if self.text_scale >= 1.5 {
+                1
+            } else {
+                (((width - 44.) / 200.) as usize).max(2)
+            };
             self.rebuild();
-            self.list.scroll_to(prev);
+            if prev.item_ix < self.rows.len() {
+                self.list.scroll_to(prev);
+            }
         }
         let mut root = div()
             .id("desktop")
+            .relative()
             .key_context("Desktop")
             .size_full()
             .flex()
@@ -440,7 +472,9 @@ impl Render for Reader {
                     this.connect(cx)
                 }
                 if event.keystroke.key == "escape" {
-                    if this.sort_menu {
+                    if this.popup.take().is_some() {
+                        cx.notify();
+                    } else if this.sort_menu {
                         this.sort_menu = false;
                         cx.notify()
                     } else if !this.history.is_empty() {
@@ -459,49 +493,52 @@ impl Render for Reader {
             root = root.child(self.sidebar(cx));
             content = content.child(self.toolbar(cx));
         }
-        if self.busy || !self.message.is_empty() {
-            content =
-                content.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .px_4()
-                        .py_1()
-                        .bg(rgb(c.control))
-                        .child(div().flex_1().min_w_0().truncate().child(
-                            if self.message.is_empty() {
-                                "読み込み中…".into()
-                            } else {
-                                self.message.clone()
-                            },
-                        ))
-                        .child(
-                            button(
-                                "cancel",
-                                if self.busy {
-                                    "キャンセル"
-                                } else {
-                                    "閉じる"
-                                },
-                            )
+        if (self.busy && !matches!(self.playback, Playback::Preparing)) || !self.message.is_empty()
+        {
+            let label = if let Some(job) = &self.saving {
+                actions::cancel_label(job.scope)
+            } else if self.busy {
+                "キャンセル"
+            } else {
+                "閉じる"
+            };
+            content = content.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .px_4()
+                    .py_1()
+                    .bg(rgb(c.control))
+                    .child(div().flex_1().min_w_0().truncate().child(
+                        if let Some(job) = &self.saving {
+                            let count = job
+                                .pins
+                                .iter()
+                                .filter(|p| self.saves.saved.contains(*p))
+                                .count();
+                            format!("{}を保存中  ·  {} / {}曲", job.scope, count, job.pins.len())
+                        } else if self.message.is_empty() {
+                            "読み込み中…".into()
+                        } else {
+                            self.message.clone()
+                        },
+                    ))
+                    .child(
+                        button("cancel", label)
                             .px_2()
                             .text_color(rgb(c.accent))
-                            .child(if self.busy {
-                                "キャンセル"
-                            } else {
-                                "閉じる"
-                            })
+                            .child(label)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if this.busy {
-                                    this.service.cancel()
+                                    this.cancel_transfer()
                                 } else {
                                     this.message.clear()
                                 }
                                 cx.notify();
                             })),
-                        ),
-                );
+                    ),
+            );
         }
         if !connected || self.page == Page::Settings {
             content = content.child(self.settings(cx));
@@ -514,6 +551,8 @@ impl Render for Reader {
             }
             let mut list_area = div()
                 .id("tracks")
+                .text_size(px(14. * self.text_scale))
+                .line_height(px(20. * self.text_scale))
                 .key_context("Tracks")
                 .track_focus(&self.focus)
                 .tab_stop(true)
@@ -533,7 +572,7 @@ impl Render for Reader {
                 .on_action(cx.listener(|this, _: &First, w, cx| this.step(isize::MIN, w, cx)))
                 .on_action(cx.listener(|this, _: &Last, w, cx| this.step(isize::MAX, w, cx)))
                 .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, w, cx| {
-                    if !this.focus.is_focused(w) {
+                    if this.popup.is_some() || !this.focus.is_focused(w) {
                         return;
                     }
                     match e.keystroke.key.as_str() {
@@ -541,17 +580,20 @@ impl Render for Reader {
                             if let Some(Row::Track(i)) = this.rows.get(this.selected.unwrap_or(0))
                                 && this.tracks[*i].available
                             {
-                                this.start(this.tracks.clone(), *i, false);
+                                this.activate(this.tracks.clone(), *i);
                                 cx.notify()
                             }
                         }
-                        "space" => {
+                        "space" if !e.keystroke.modifiers.alt => {
                             this.toggle();
                             cx.notify()
                         }
                         _ => {}
                     }
                 }));
+            if self.page == Page::Artists && !self.rows.is_empty() {
+                list_area = list_area.child(self.artist_header(cx));
+            }
             if self.page == Page::Songs {
                 list_area = list_area.child(self.headings())
             }
@@ -565,10 +607,32 @@ impl Render for Reader {
                         .text_color(rgb(c.secondary))
                         .child(if self.page == Page::Artists && !self.artists.is_empty() {
                             "アーティストを選択"
-                        } else if self.query.is_empty() {
-                            "項目がありません"
+                        } else if !self.query.is_empty() {
+                            "検索結果がありません。検索語を変更してください。"
+                        } else if self.library.albums.is_empty() {
+                            "ホストに音楽を追加して、ライブラリを更新してください。"
                         } else {
-                            "検索結果がありません"
+                            match self.page {
+                                Page::Home | Page::Albums => "表示できるアルバムがありません",
+                                Page::Favorites => "曲のメニューからお気に入りに追加できます",
+                                Page::Saved => "アルバムや曲を保存すると、ここに表示されます",
+                                Page::History => "再生した曲がここに表示されます",
+                                _ => "項目がありません",
+                            }
+                        })
+                        .when(self.library.albums.is_empty() && !self.busy, |s| {
+                            s.flex_col().gap_4().child(
+                                button("empty-refresh", "ライブラリを更新")
+                                    .px_4()
+                                    .h(px(36.))
+                                    .bg(rgb(BLUE))
+                                    .text_color(rgb(0xffffff))
+                                    .child("ライブラリを更新")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.command(Command::Refresh);
+                                        cx.notify();
+                                    })),
+                            )
                         }),
                 );
             } else {
@@ -582,7 +646,7 @@ impl Render for Reader {
                 );
             }
             content = content.child(body.child(list_area));
-            if !self.queue.is_empty() && self.page != Page::Now {
+            if !self.queue.tracks.is_empty() && self.page != Page::Now {
                 content = content.child(self.mini(cx));
             }
             if self.sort_menu {
@@ -590,5 +654,8 @@ impl Render for Reader {
             }
         }
         root.child(content)
+            .when_some(self.popup.as_ref(), |root, popup| {
+                root.child(self.popup(popup, cx))
+            })
     }
 }

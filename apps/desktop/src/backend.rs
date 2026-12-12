@@ -7,25 +7,78 @@ pub use host::Info;
 mod tests;
 mod worker;
 
-pub enum Action {
-    Play,
-    Save,
-    Remove,
+pub fn year(value: &str) -> Option<u16> {
+    value
+        .trim()
+        .get(..4)?
+        .parse()
+        .ok()
+        .filter(|year| *year >= 1000)
+}
+
+pub fn tags(path: &std::path::Path) -> (Option<u16>, Option<String>) {
+    use lofty::file::TaggedFileExt as _;
+    use lofty::tag::ItemKey;
+    let Ok(file) = lofty::probe::Probe::open(path).and_then(|probe| {
+        probe
+            .options(
+                lofty::config::ParseOptions::new()
+                    .read_properties(false)
+                    .read_cover_art(false)
+                    .parsing_mode(lofty::config::ParsingMode::BestAttempt),
+            )
+            .read()
+    }) else {
+        return (None, None);
+    };
+    let tag = |key| file.tags().iter().find_map(|t| t.get_string(key));
+    let date = [ItemKey::ReleaseDate, ItemKey::RecordingDate, ItemKey::Year]
+        .iter()
+        .find_map(|key| year(tag(*key)?));
+    let lyrics = tag(ItemKey::Lyrics)
+        .or_else(|| tag(ItemKey::UnsyncLyrics))
+        .map(str::to_owned);
+    (date, lyrics)
+}
+
+#[derive(Clone)]
+pub struct SaveJob {
+    pub scope: &'static str,
+    pub pins: Arc<[crate::profile::Pin]>,
+}
+
+impl SaveJob {
+    pub fn new(scope: &'static str, tracks: &[Track]) -> Self {
+        let mut seen = std::collections::HashSet::new();
+        Self {
+            scope,
+            pins: tracks
+                .iter()
+                .filter(|t| t.available)
+                .map(Track::pin)
+                .filter(|p| seen.insert(p.clone()))
+                .collect(),
+        }
+    }
 }
 
 pub enum Command {
     Check(String),
     Artwork(String),
-    SaveAll(Arc<[Track]>),
+    Save(SaveJob),
+    Discard(SaveJob),
+    Remove(SaveJob),
+    Listening(String, crate::profile::Listening),
     Connect(String, String),
     Refresh,
-    Track(Action, crate::model::Track),
+    Play(Track),
     Shutdown,
 }
 
 use crate::model::Track;
 use std::sync::Arc;
 pub struct Album {
+    pub year: Option<u16>,
     pub id: String,
     pub title: String,
     pub artist: String,
@@ -44,6 +97,7 @@ pub struct PlaylistView {
 }
 #[derive(Default)]
 pub struct Library {
+    pub lyrics: std::collections::HashMap<String, String>,
     pub id: String,
     pub tracks: Arc<[Track]>,
     pub albums: Vec<Album>,
@@ -55,13 +109,19 @@ pub enum Event {
     Library(Library, String, String),
     Saves(crate::profile::Saves),
     Artwork(String, Option<std::path::PathBuf>),
-    Ended(String),
+    Listening(crate::profile::Listening),
+    Saving(SaveJob, crate::profile::Pin),
+    Cellular(bool),
+    Online(bool),
+    Lyrics(u64, Option<String>),
+    Failed(u64, String),
+    Ended(u64),
     Confirm(String, Info),
     Unavailable(String),
-    Busy(bool),
+    Busy(u64, bool),
     Message(String),
     Playback {
-        key: String,
+        key: u64,
         playing: bool,
         seconds: f64,
         duration: f64,
@@ -127,10 +187,17 @@ impl Service {
     pub fn cancel(&self) {
         self.generation.send_modify(|value| *value += 1);
     }
-    pub fn play(&self, track: crate::model::Track) {
+    pub fn ticket(&self) -> u64 {
+        *self.generation.borrow()
+    }
+    pub fn play(&self, track: Track) -> u64 {
         self.cancel();
         self.stop();
-        self.send(Command::Track(Action::Play, track));
+        self.send(Command::Play(track));
+        self.ticket()
+    }
+    pub fn volume(&self, volume: f64) {
+        let _ = self.audio.send(audio::Command::Volume(volume));
     }
     pub fn pause(&self) {
         let _ = self.audio.send(audio::Command::Pause);

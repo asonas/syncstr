@@ -19,11 +19,13 @@ and simulated playback with 5,000 fictional tracks.
 ## Browse and play
 
 The Windows reader follows the [macOS library layout](../../DESIGN.md#macos-ui-guidance)
-inside a standard Windows window. It uses the system appearance and opens
-the album grid. Use the sidebar to browse recently added albums by month,
-artists, songs, hidden albums, and playlist folders. The upper-right search
-field filters the current view. The adjacent menu sorts albums by title or
-artist in either direction.
+inside a standard Windows window. The library opens with recently added
+albums. Choose **すべて見る** for the complete list by month. Search here for
+artists, albums and tracks together, or use search within a section. The
+sidebar also lists favorites, saved albums, listening history and host
+playlists. Favorites and recent tracks are local to this library and profile.
+History updates when playback starts. The album grid keeps its columns when
+scrolling and switches to one column at Windows text scales of 150% or more.
 
 Open an album to see tracks in disc and track order. Click a track to start
 playback or choose **再生** to start with the first available track. Playlist
@@ -33,9 +35,20 @@ visible and are skipped during playback.
 
 Playback starts after the entire audio file passes size and SHA-256 checks.
 Use `--muted` for a silent playback check. The floating player shows the
-current track, previous, play/pause and next. Click its artwork or title for
-the playback queue and seeking in narrow windows. Browsing, searching and
-sorting leave the queue intact.
+current track, previous, play/pause and next. Pause and resume keep the
+position. During preparation, Stop cancels the request. Open the player to
+retry a failed track or choose saved music. Click the title there to open
+the album or the artist to browse releases, change year order and play or
+shuffle the artist's music. Unknown years sort last. The app uses catalog
+tags and reads embedded dates and lyrics from verified audio when available.
+**出力先** opens Windows sound settings. Volume changes apply to this player.
+
+Use **…** on a track to change its favorite or save state, play it next or
+append it to the queue. Adding to an empty queue starts playback. In the
+full player, drag the right handle to reorder tracks or choose **削除** on
+another entry to remove it from the queue. Editing the queue preserves the
+current occurrence and position, including when a song appears twice.
+Browsing, searching and sorting leave the queue intact.
 
 ## Offline use
 
@@ -45,13 +58,18 @@ separate profile. Earlier v5 catalogs, credentials and saved files remain
 separate. This client does not migrate those files.
 
 The last catalog opens immediately on restart and refreshes in the background.
-Click the download icon beside a track to save it offline or beside **再生**
-to save the available tracks in an album or playlist. **ライブラリを更新**
-checks the catalog and retries pending saves. **キャンセル** interrupts the
-current transfer. Click a pending track's alert icon to clear its request, or
-a saved track's checkmark to release its local copy without changing the host.
-Tracks that share
-one audio file have independent saves. The playback cache has a 10 GiB
+**この端末に保存済み** shows fully and partially saved albums. After a failed
+connection, album playback skips unsaved tracks. A temporary playback cache
+entry does not count as a save.
+
+Use **…** to save a track or the download button beside **再生** to save the
+remaining tracks in an album or playlist. Cancelling a group save keeps
+completed tracks. Start the save again to finish the rest. **ライブラリを更新**
+retries pending saves after a successful refresh. Automatic retries wait on
+cellular connections. Use the track menu to inspect a failure, retry manually
+or withdraw the request. Confirming removal of a saved copy stops the affected
+track and leaves the host unchanged. Tracks that share one audio file have
+independent saves. The playback cache has a 10 GiB
 budget per library, excluding explicit saves and the file in use.
 
 ## Disposable playback checks

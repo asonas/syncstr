@@ -1,8 +1,10 @@
+mod actions;
 mod browse;
 mod player;
+mod queue;
 mod shell;
 use crate::{
-    backend::{Action, Command, Event, Library, Service},
+    backend::{Command, Event, Library, SaveJob, Service},
     model::Track,
     profile::Saves,
     text_input::SearchInput,
@@ -21,8 +23,12 @@ use std::{
 
 #[derive(Clone, PartialEq, Default)]
 enum Page {
-    Recent,
     #[default]
+    Home,
+    Recent,
+    Saved,
+    Favorites,
+    History,
     Albums,
     Artists,
     Songs,
@@ -35,8 +41,9 @@ enum Page {
 impl Page {
     fn search(&self) -> &'static str {
         match self {
+            Self::Home => "ライブラリを検索",
             Self::Artists => "アーティストを検索",
-            Self::Recent | Self::Albums | Self::Hidden => "アルバムを検索",
+            Self::Recent | Self::Saved | Self::Albums | Self::Hidden => "アルバムを検索",
             Self::Now => "キューを検索",
             _ => "曲を検索",
         }
@@ -47,6 +54,9 @@ enum Row {
     Caption(String),
     Grid(Vec<usize>),
     ArtistAlbum(usize),
+    ArtistLink(usize),
+    RecentHeader,
+    Lyrics,
     Detail,
     Track(usize),
     Footer,
@@ -122,6 +132,27 @@ fn time(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
+#[derive(Default)]
+enum Playback {
+    #[default]
+    Stopped,
+    Preparing,
+    Playing,
+    Paused,
+    Failed(String),
+}
+impl Playback {
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Stopped => "停止中",
+            Self::Preparing => "再生準備中",
+            Self::Playing => "再生中",
+            Self::Paused => "一時停止中",
+            Self::Failed(_) => "再生できません",
+        }
+    }
+}
+
 pub struct Reader {
     service: Service,
     address: Entity<SearchInput>,
@@ -136,8 +167,21 @@ pub struct Reader {
     busy: bool,
     fatal: bool,
     saves: Saves,
+    listening: crate::profile::Listening,
+    offline: bool,
+    cellular: bool,
+    saving: Option<SaveJob>,
+    transfer: Option<crate::profile::Pin>,
+    popup: Option<actions::Popup>,
+    text_scale: f32,
+    compact: bool,
+    oldest: bool,
+    show_lyrics: bool,
+    lyrics: Option<String>,
+    volume: u8,
+    ticket: Option<u64>,
     page: Page,
-    history: Vec<(Page, String)>,
+    history: Vec<(Page, String, Option<String>)>,
     expanded: HashSet<String>,
     artist: Option<String>,
     artists: Vec<usize>,
@@ -154,9 +198,8 @@ pub struct Reader {
     palette: Palette,
     covers: HashMap<String, Option<PathBuf>>,
     pending: HashSet<String>,
-    queue: Arc<[Track]>,
-    current: usize,
-    playing: bool,
+    queue: queue::Queue,
+    playback: Playback,
     seconds: u64,
     duration: u64,
     repeat: u8,
@@ -180,17 +223,28 @@ impl Reader {
         let address = cx.new(SearchInput::address);
         let search = cx.new(SearchInput::new);
         search.update(cx, |field, cx| {
-            field.set(Page::Albums.search(), "", window, cx)
+            field.set(Page::Home.search(), "", window, cx)
         });
         let observe = cx.observe(&search, |this, field, cx| {
             let query = field.read(cx).content.to_string();
             if query != this.query {
                 this.query = query;
+                this.compact = false;
                 this.rebuild();
                 cx.notify();
             }
         });
         window.focus(&address.read(cx).focus.clone(), cx);
+        let list = ListState::new(0, ListAlignment::Top, px(80.));
+        list.set_scroll_handler(cx.listener(|this, e: &gpui::ListScrollEvent, _, cx| {
+            if this.compact != e.is_scrolled {
+                this.compact = e.is_scrolled;
+                cx.notify();
+            }
+        }));
+        let text_scale = windows::UI::ViewManagement::UISettings::new()
+            .and_then(|s| s.TextScaleFactor())
+            .unwrap_or(1.) as f32;
         Self {
             service,
             address,
@@ -205,7 +259,20 @@ impl Reader {
             busy: false,
             fatal: false,
             saves: Default::default(),
-            page: Page::Albums,
+            listening: Default::default(),
+            offline: false,
+            cellular: false,
+            saving: None,
+            transfer: None,
+            popup: None,
+            text_scale,
+            compact: false,
+            oldest: false,
+            show_lyrics: false,
+            lyrics: None,
+            volume: 100,
+            ticket: None,
+            page: Page::Home,
             history: vec![],
             expanded: Default::default(),
             artist: None,
@@ -216,16 +283,15 @@ impl Reader {
             query: String::new(),
             rows: vec![],
             tracks: Arc::default(),
-            list: ListState::new(0, ListAlignment::Top, px(80.)),
+            list,
             selected: None,
             width: 0.,
             columns: 1,
             palette: Palette::for_window(window),
             covers: Default::default(),
             pending: Default::default(),
-            queue: Arc::default(),
-            current: 0,
-            playing: false,
+            queue: Default::default(),
+            playback: Playback::Stopped,
             seconds: 0,
             duration: 0,
             repeat: 0,
@@ -235,6 +301,10 @@ impl Reader {
     fn command(&mut self, c: Command) {
         if !self.busy {
             self.message.clear();
+            if let Command::Save(job) = &c {
+                self.saving = Some(job.clone());
+                self.cellular = false;
+            }
             self.busy = true;
             self.service.send(c);
         }
@@ -250,11 +320,21 @@ impl Reader {
                 };
                 if changed {
                     self.expanded.clear();
-                    self.queue = Arc::default();
+                    self.queue = Default::default();
+                    self.saves = Default::default();
+                    self.listening = Default::default();
+                    self.popup = None;
+                    self.show_lyrics = false;
+                    self.lyrics = None;
+                    self.ticket = None;
+                    self.playback = Playback::Stopped;
+                    self.offline = false;
+                    self.cellular = false;
                     self.artist = None;
                 }
                 if changed || invalid || self.page == Page::Settings {
-                    self.page = Page::Albums;
+                    self.page = Page::Home;
+                    self.compact = false;
                     self.history.clear();
                     self.query.clear();
                 }
@@ -273,21 +353,69 @@ impl Reader {
                 self.pending.remove(&hash);
                 self.covers.insert(hash, path);
             }
-            Event::Saves(s) => self.saves = s,
+            Event::Saves(s) => {
+                let redraw = (self.page == Page::Saved && self.saves.saved != s.saved)
+                    || (self.page == Page::Artists && self.saves.years != s.years);
+                self.saves = s;
+                if redraw {
+                    self.rebuild_in_place();
+                }
+            }
+            Event::Listening(listening) => {
+                self.listening = listening;
+                if matches!(self.page, Page::Favorites | Page::History) {
+                    self.rebuild();
+                }
+            }
+            Event::Saving(job, pin) => {
+                self.saving = Some(job);
+                self.transfer = Some(pin);
+            }
+            Event::Cellular(wait) => self.cellular = wait,
+            Event::Online(online) => self.offline = !online,
+            Event::Lyrics(ticket, text) => {
+                if Some(ticket) == self.ticket {
+                    self.lyrics = text;
+                }
+            }
+            Event::Failed(ticket, reason) => {
+                if Some(ticket) == self.ticket {
+                    self.playback = Playback::Failed(reason);
+                }
+            }
             Event::Unavailable(s) => {
                 self.message = s;
                 self.fatal = true;
             }
-            Event::Busy(b) => self.busy = b,
+            Event::Busy(ticket, b) => {
+                if ticket != self.service.ticket() {
+                    return;
+                }
+                self.busy = b;
+                if !b {
+                    self.saving = None;
+                    self.transfer = None;
+                }
+            }
             Event::Message(s) => self.message = s,
             Event::Ended(key) => {
-                if self.queue.get(self.current).is_some_and(|t| t.id == key) {
+                if self.ticket == Some(key) {
                     if self.repeat == 2 {
-                        self.play_at(self.current)
-                    } else if self.current + 1 < self.queue.len() || self.repeat == 1 {
-                        self.advance(true)
+                        self.play_at(self.queue.current)
+                    } else if let Some(i) = (self.queue.current + 1..self.queue.tracks.len())
+                        .chain(
+                            0..if self.repeat == 1 {
+                                self.queue.current + 1
+                            } else {
+                                0
+                            },
+                        )
+                        .find(|&i| !self.offline || self.saved(&self.queue.tracks[i]))
+                    {
+                        self.play_at(i)
                     } else {
-                        self.playing = false;
+                        self.playback = Playback::Stopped;
+                        self.ticket = None;
                         self.seconds = self.duration;
                     }
                 }
@@ -298,25 +426,89 @@ impl Reader {
                 seconds,
                 duration,
             } => {
-                if self.queue.get(self.current).is_none_or(|t| t.id != key) {
+                if self.ticket != Some(key) || matches!(self.playback, Playback::Failed(_)) {
                     return;
+                }
+                if matches!(self.playback, Playback::Preparing) {
+                    if !playing {
+                        return;
+                    }
+                    let t = &self.queue.tracks[self.queue.current];
+                    self.listening.played(&t.logical_id);
+                    self.persist_listening();
+                    if self.page == Page::History {
+                        self.rebuild_in_place();
+                    }
                 }
                 let next = (playing, seconds as u64, duration as u64);
-                if (self.playing, self.seconds, self.duration) == next {
+                if (
+                    matches!(self.playback, Playback::Playing),
+                    self.seconds,
+                    self.duration,
+                ) == next
+                {
                     return;
                 }
-                (self.playing, self.seconds, self.duration) = next;
+                self.playback = if playing {
+                    Playback::Playing
+                } else {
+                    Playback::Paused
+                };
+                self.seconds = next.1;
+                self.duration = next.2;
             }
         }
         cx.notify();
     }
 
+    fn persist_listening(&self) {
+        self.service.send(Command::Listening(
+            self.library.id.clone(),
+            self.listening.clone(),
+        ));
+    }
+    fn rebuild_in_place(&mut self) {
+        let prev = self.list.logical_scroll_top();
+        self.rebuild();
+        if prev.item_ix < self.rows.len() {
+            self.list.scroll_to(prev);
+        }
+    }
+    fn album_for(&self, t: &Track) -> Option<String> {
+        self.library
+            .albums
+            .iter()
+            .find(|a| {
+                a.tracks
+                    .iter()
+                    .any(|v| v.logical_id == t.logical_id && v.hash == t.hash)
+            })
+            .map(|a| a.id.clone())
+    }
+    fn show_artist(
+        &mut self,
+        name: String,
+        origin: Option<String>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.history
+            .push((self.page.clone(), self.query.clone(), self.artist.clone()));
+        self.artist = Some(name);
+        self.open(Page::Artists, String::new(), w, cx);
+        if let Some(id) = origin {
+            self.center_album(&id, w);
+        }
+    }
     fn navigate(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(page, Page::Album(_) | Page::Now | Page::Settings) {
+        if matches!(page, Page::Album(_) | Page::Now | Page::Settings)
+            || (self.page == Page::Home && page == Page::Recent)
+        {
             if self.page == page {
                 return;
             }
-            self.history.push((self.page.clone(), self.query.clone()));
+            self.history
+                .push((self.page.clone(), self.query.clone(), self.artist.clone()));
         } else {
             self.history.clear();
             self.artist = None;
@@ -324,16 +516,39 @@ impl Reader {
         self.open(page, String::new(), window, cx);
     }
     fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (page, query) = self.history.pop().unwrap_or_default();
+        let (page, query, artist) = self.history.pop().unwrap_or_default();
+        self.artist = artist;
         let previous = self.page.clone();
         self.open(page, query, window, cx);
-        if let Page::Album(id) = previous
-            && let Some(item_ix) = self.rows.iter().position(
-                |r| matches!(r,Row::Grid(g) if g.iter().any(|&i|self.library.albums[i].id==id)),
-            )
-        {
-            let height = window.viewport_size().height.to_f64() as f32 - 52.;
-            let inset = (height - self.card_size() - 92.).max(0.) / 2.;
+        if let Page::Album(id) = previous {
+            self.center_album(&id, window);
+        }
+    }
+    fn center_album(&mut self, id: &str, window: &Window) {
+        if let Some(item_ix) = self.rows.iter().position(|r| match r {
+            Row::Grid(g) => g.iter().any(|&i| self.library.albums[i].id == id),
+            Row::ArtistAlbum(i) => self.library.albums[*i].id == id,
+            _ => false,
+        }) {
+            let height = window.viewport_size().height.to_f64() as f32
+                - 52.
+                - if self.page == Page::Artists { 104. } else { 0. }
+                - if self.queue.tracks.is_empty() {
+                    0.
+                } else {
+                    92.
+                };
+            let item_height = match self.rows[item_ix] {
+                Row::ArtistAlbum(i) => {
+                    (self.library.albums[i].tracks.len() as f32 * 48. + 84.).max(240.)
+                }
+                _ => self.card_size() + 92.,
+            };
+            if item_ix == 0 {
+                self.list.scroll_to(ListOffset::default());
+                return;
+            }
+            let inset = (height - item_height).max(0.) / 2.;
             self.list.scroll_to(ListOffset {
                 item_ix,
                 offset_in_item: px(-inset),
@@ -342,6 +557,9 @@ impl Reader {
     }
     fn open(&mut self, page: Page, query: String, window: &mut Window, cx: &mut Context<Self>) {
         self.page = page;
+        self.compact = false;
+        self.popup = None;
+        self.show_lyrics = false;
         self.query = query;
         self.sort_menu = false;
         self.confirm = None;
@@ -363,6 +581,14 @@ impl Reader {
     fn card_size(&self) -> f32 {
         ((self.width - 64. + 20.) / self.columns as f32 - 20.).floor()
     }
+    fn year(&self, album: &crate::backend::Album) -> Option<u16> {
+        album.year.or_else(|| {
+            album
+                .tracks
+                .iter()
+                .find_map(|t| self.saves.years.get(t.hash.as_ref()?).copied())
+        })
+    }
     fn rebuild(&mut self) {
         let lib = &self.library;
         self.selected = None;
@@ -371,18 +597,41 @@ impl Reader {
         let matches = |s: &str| q.is_empty() || s.to_lowercase().contains(&q);
         self.tracks = Arc::default();
         match &self.page {
-            Page::Albums | Page::Hidden | Page::Recent => {
+            Page::Home | Page::Saved | Page::Albums | Page::Hidden | Page::Recent => {
                 let mut albums: Vec<_> = lib
                     .albums
                     .iter()
                     .enumerate()
                     .filter(|(_, a)| {
                         a.hidden == (self.page == Page::Hidden)
+                            && (self.page != Page::Saved || a.tracks.iter().any(|t| self.saved(t)))
                             && (matches(&a.title) || matches(&a.artist))
                     })
                     .collect();
-                if self.page == Page::Recent {
+                if matches!(self.page, Page::Home | Page::Recent) {
                     albums.sort_by_key(|(_, a)| std::cmp::Reverse(a.added));
+                    if self.page == Page::Home {
+                        if q.is_empty() {
+                            if !albums.is_empty() {
+                                self.rows.push(Row::RecentHeader);
+                            }
+                            albums.truncate(self.columns * 3);
+                        } else {
+                            for (i, _) in lib
+                                .artists
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, a)| matches(a))
+                                .take(4)
+                            {
+                                self.rows.push(Row::ArtistLink(i));
+                            }
+                            if !albums.is_empty() {
+                                self.rows.push(Row::Caption("アルバム".into()));
+                            }
+                            self.tracks = lib.tracks.clone();
+                        }
+                    }
                 } else {
                     if self.by_artist {
                         albums.sort_by(|(_, a), (_, b)| {
@@ -430,16 +679,51 @@ impl Reader {
                 if let Some(name) = &self.artist
                     && matches(name)
                 {
-                    self.rows.push(Row::Caption(name.clone()));
+                    let mut indices = Vec::new();
                     for (i, a) in lib.albums.iter().enumerate() {
                         if !a.hidden
                             && ((a.detail_artist != "V.A." && &a.detail_artist == name)
                                 || a.tracks.iter().any(|t| &t.artist == name))
                         {
-                            self.rows.push(Row::ArtistAlbum(i));
+                            indices.push(i);
                         }
                     }
+                    indices.sort_by_key(|&i| {
+                        let year = self.year(&lib.albums[i]);
+                        (
+                            year.is_none(),
+                            year.map(|y| if self.oldest { y } else { u16::MAX - y }),
+                        )
+                    });
+                    self.tracks = indices
+                        .iter()
+                        .flat_map(|&i| {
+                            let a = &lib.albums[i];
+                            a.tracks
+                                .iter()
+                                .filter(move |t| &a.detail_artist == name || &t.artist == name)
+                                .cloned()
+                        })
+                        .collect();
+                    self.rows.extend(indices.into_iter().map(Row::ArtistAlbum));
                 }
+            }
+            Page::Favorites => {
+                self.tracks = lib
+                    .tracks
+                    .iter()
+                    .filter(|t| self.listening.favorites.contains(&t.logical_id))
+                    .cloned()
+                    .collect()
+            }
+            Page::History => {
+                let tracks: HashMap<_, _> = lib.tracks.iter().map(|t| (&t.logical_id, t)).collect();
+                self.tracks = self
+                    .listening
+                    .recent
+                    .iter()
+                    .filter_map(|id| tracks.get(id).copied().cloned())
+                    .collect();
             }
             Page::Songs => self.tracks = lib.tracks.clone(),
             Page::Album(id) => {
@@ -455,18 +739,28 @@ impl Reader {
                 }
             }
             Page::Now => {
-                self.tracks = self.queue.clone();
+                self.tracks = self.queue.tracks.clone();
                 self.rows.push(Row::Detail);
+                if self.show_lyrics {
+                    self.rows.push(Row::Lyrics);
+                }
             }
             Page::Settings => {}
         }
-        for (i, t) in self.tracks.iter().enumerate() {
-            if q.is_empty()
-                || t.search_title.contains(&q)
-                || matches(&t.artist)
-                || matches(&t.album)
-            {
-                self.rows.push(Row::Track(i));
+        if self.page != Page::Artists && !self.show_lyrics {
+            let mut first = true;
+            for (i, t) in self.tracks.iter().enumerate() {
+                if q.is_empty()
+                    || t.search_title.contains(&q)
+                    || matches(&t.artist)
+                    || matches(&t.album)
+                {
+                    if first && self.page == Page::Home {
+                        self.rows.push(Row::Caption("曲".into()));
+                        first = false;
+                    }
+                    self.rows.push(Row::Track(i));
+                }
             }
         }
         if !self.rows.is_empty() {

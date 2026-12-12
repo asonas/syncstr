@@ -1,10 +1,9 @@
 pub enum Command {
     Play {
-        key: String,
-
         asset: std::path::PathBuf,
         generation: u64,
     },
+    Volume(f64),
     Pause,
     Resume,
     Seek(f64),
@@ -37,7 +36,8 @@ fn run(
     muted: bool,
 ) -> anyhow::Result<()> {
     let mut player = crate::windows_player::Player::new(muted)?;
-    let mut current: Option<String> = None;
+    player.volume(1.)?;
+    let mut current: Option<u64> = None;
     loop {
         let next = if current.is_some() {
             receive.recv_timeout(std::time::Duration::from_millis(200))
@@ -48,8 +48,6 @@ fn run(
         };
         match next {
             Ok(Command::Play {
-                key,
-
                 asset,
                 generation: request,
             }) => {
@@ -57,13 +55,16 @@ fn run(
                     continue;
                 }
                 match player.play(asset) {
-                    Ok(()) => current = Some(key),
+                    Ok(()) => current = Some(request),
                     Err(error) => {
-                        let _ = events
-                            .try_send(super::Event::Message(format!("Playback failed: {error}")));
+                        let _ = events.try_send(super::Event::Failed(
+                            request,
+                            format!("音源を開けませんでした。{error}"),
+                        ));
                     }
                 }
             }
+            Ok(Command::Volume(v)) => player.volume(v)?,
             Ok(Command::Pause) => player.pause()?,
             Ok(Command::Seek(seconds)) => {
                 if current.is_some()
@@ -80,28 +81,25 @@ fn run(
             Ok(Command::Shutdown) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
-        if let Some(key) = &current {
+        if let Some(key) = current {
             if let Some(error) = player.failure() {
-                let _ = events.try_send(super::Event::Playback {
-                    key: key.clone(),
-                    playing: false,
-                    seconds: 0.,
-                    duration: 0.,
-                });
                 player.stop()?;
                 current = None;
-                let _ = events.try_send(super::Event::Message(format!("Playback failed: {error}")));
+                let _ = events.try_send(super::Event::Failed(
+                    key,
+                    format!("音源を再生できませんでした。{error}"),
+                ));
                 continue;
             }
             let (playing, seconds, duration) = player.state()?;
             let _ = events.try_send(super::Event::Playback {
-                key: key.clone(),
+                key,
                 playing,
                 seconds,
                 duration,
             });
             if player.ended() {
-                let _ = events.try_send(super::Event::Ended(key.clone()));
+                let _ = events.try_send(super::Event::Ended(key));
                 player.stop()?;
                 current = None;
             }

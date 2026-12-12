@@ -53,7 +53,7 @@ impl Reader {
             .border_r_1()
             .border_color(rgb(c.border))
             .px_2()
-            .when(!self.queue.is_empty(), |s| s.pb(px(100.)))
+            .when(!self.queue.tracks.is_empty(), |s| s.pb(px(100.)))
             .child(
                 uniform_list(
                     "artists",
@@ -98,6 +98,57 @@ impl Reader {
             )
             .into_any_element()
     }
+    pub(super) fn artist_header(&self, cx: &mut Context<Self>) -> AnyElement {
+        let c = self.palette;
+
+        let oldest = self.oldest;
+        let mut group = div()
+            .flex_none()
+            .px_4()
+            .pb_5()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(24.))
+                    .line_height(px(32.))
+                    .child(self.artist.clone().unwrap_or_default()),
+            );
+        let mut actions = div().flex().flex_wrap().gap_2();
+        for (shuffle, label) in [(false, "全曲再生"), (true, "シャッフル")] {
+            actions = actions.child(
+                button(label, label)
+                    .px_4()
+                    .h(px(36.))
+                    .when(shuffle, |s| s.bg(rgb(c.control)).text_color(rgb(c.accent)))
+                    .when(!shuffle, |s| s.bg(rgb(BLUE)).text_color(rgb(0xffffff)))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.start(this.tracks.clone(), 0, shuffle);
+                        cx.notify()
+                    })),
+            );
+        }
+        group = group.child(
+            actions.child(
+                button("year", "発売年の並び順を変更")
+                    .h(px(36.))
+                    .px_2()
+                    .gap_2()
+                    .text_color(rgb(c.accent))
+                    .child(icon("album-sort", 16., c.accent))
+                    .child(if oldest { "古い順" } else { "新しい順" })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.oldest = !this.oldest;
+                        this.rebuild();
+                        cx.notify()
+                    })),
+            ),
+        );
+        group.into_any_element()
+    }
     pub(super) fn row(&mut self, i: usize, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
         let lib = self.library.clone();
@@ -105,6 +156,64 @@ impl Reader {
             return div().into_any_element();
         };
         match row {
+            Row::RecentHeader => div()
+                .w_full()
+                .gap_4()
+                .px_8()
+                .pt_5()
+                .pb_4()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(24.))
+                        .line_height(px(32.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("最近追加した項目"),
+                )
+                .child(
+                    button("see-all", "最近追加した項目をすべて見る")
+                        .h(px(32.))
+                        .gap_1()
+                        .text_color(rgb(c.accent))
+                        .child("すべて見る")
+                        .child(icon("chevron-right", 16., c.accent))
+                        .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::Recent, w, cx))),
+                )
+                .into_any_element(),
+            Row::ArtistLink(ix) => {
+                let name = lib.artists[*ix].clone();
+                button(("artist-link", *ix), name.clone())
+                    .w_full()
+                    .justify_start()
+                    .gap_2()
+                    .px_8()
+                    .h(px(44.))
+                    .hover(|s| s.bg(rgb(c.control)))
+                    .child(icon("users", 20., c.accent))
+                    .child(name.clone())
+                    .on_click(cx.listener(move |this, _, w, cx| {
+                        this.show_artist(name.clone(), None, w, cx)
+                    }))
+                    .into_any_element()
+            }
+            Row::Lyrics => {
+                let t = self.queue.tracks.get(self.queue.current);
+                let text = self
+                    .lyrics
+                    .clone()
+                    .or_else(|| t.and_then(|t| lib.lyrics.get(&t.logical_id).cloned()))
+                    .unwrap_or_else(|| "この曲に歌詞はありません".into());
+                div()
+                    .px_8()
+                    .py_4()
+                    .text_size(px(18.))
+                    .line_height(px(30.))
+                    .child(text)
+                    .into_any_element()
+            }
             Row::Caption(s) => div()
                 .w_full()
                 .px_8()
@@ -139,17 +248,27 @@ impl Reader {
                                     .w_full()
                                     .mt_2()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .truncate()
                                     .child(album.title.clone()),
                             )
                             .child(
                                 div()
                                     .w_full()
-                                    .text_size(px(12.))
+                                    .mt_1()
+                                    .text_size(px(12. * self.text_scale))
                                     .text_color(rgb(c.secondary))
-                                    .truncate()
                                     .child(album.artist.clone()),
                             )
+                            .when(self.page == Page::Saved, |s| {
+                                let count = album.tracks.iter().filter(|t| self.saved(t)).count();
+                                let total = album.tracks.len();
+                                s.child(div().text_xs().text_color(rgb(c.accent)).child(
+                                    if count == total {
+                                        format!("全{total}曲を保存済み")
+                                    } else {
+                                        format!("{total}曲中{count}曲を保存済み")
+                                    },
+                                ))
+                            })
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 this.navigate(Page::Album(key.clone()), w, cx)
                             })),
@@ -187,10 +306,21 @@ impl Reader {
                                     .flex_1()
                                     .min_w_0()
                                     .max_w_full()
-                                    .truncate()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_lg()
-                                    .child(album.title.clone()),
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_lg()
+                                            .child(album.title.clone()),
+                                    )
+                                    .child(
+                                        div().text_xs().text_color(rgb(c.secondary)).child(
+                                            self.year(album)
+                                                .map(|y| format!("{y}年"))
+                                                .unwrap_or_else(|| "発売年不明".into()),
+                                        ),
+                                    ),
                             )
                             .child(
                                 button(("artist-play", index), "再生")
@@ -244,15 +374,20 @@ impl Reader {
                     .pb(px(112.))
                     .text_color(rgb(c.secondary))
                     .text_size(px(12.))
-                    .when(!self.tracks.is_empty(), |s| {
-                        s.child(if count == 0 {
-                            "検索結果がありません".to_string()
-                        } else if self.query.is_empty() && duration > 0 {
-                            format!("{count}曲 / {}分", duration.div_ceil(60))
-                        } else {
-                            format!("{count}曲")
-                        })
-                    })
+                    .when(
+                        !self.tracks.is_empty()
+                            && !self.show_lyrics
+                            && !matches!(self.page, Page::Artists | Page::Home),
+                        |s| {
+                            s.child(if count == 0 {
+                                "検索結果がありません".to_string()
+                            } else if self.query.is_empty() && duration > 0 {
+                                format!("{count}曲 / {}分", duration.div_ceil(60))
+                            } else {
+                                format!("{count}曲")
+                            })
+                        },
+                    )
                     .into_any_element()
             }
         }
@@ -314,7 +449,7 @@ impl Reader {
                 )
             }
             Page::Now => {
-                let Some(t) = tracks.get(self.current) else {
+                let Some(t) = tracks.get(self.queue.current) else {
                     return div().into_any_element();
                 };
                 (
@@ -325,112 +460,85 @@ impl Reader {
             }
             _ => return div().into_any_element(),
         };
+        let origin = match &self.page {
+            Page::Album(id) => Some(id.clone()),
+            Page::Now => self.album_for(&tracks[self.queue.current]),
+            _ => None,
+        };
         let mut metadata = div()
             .min_w_0()
             .flex()
             .flex_col()
             .gap_2()
-            .when(wide, |s| s.flex_1().h(px(size)).pt(px(48.)))
-            .when(!wide, |s| s.items_center().w_full())
-            .child(
-                div()
-                    .w_full()
-                    .when(!wide, |s| s.text_center())
-                    .truncate()
-                    .text_size(px(if wide { 28. } else { 22. }))
-                    .line_height(px(36.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(title),
-            )
-            .when(!artist.is_empty(), |s| {
-                s.child(
-                    div()
-                        .max_w_full()
-                        .truncate()
-                        .text_color(rgb(c.accent))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(20.))
-                        .line_height(px(26.))
-                        .child(artist),
-                )
+            .when(wide, |s| {
+                s.flex_1()
+                    .min_h(px(size))
+                    .pt(px(if now { 0. } else { 48. }))
             })
-            .when(!now, |s| {
-                s.child(
+            .when(!wide, |s| s.items_center().w_full());
+        let heading = div()
+            .w_full()
+            .when(!wide, |s| s.text_center())
+            .text_size(px((if wide { 28. } else { 22. }) * self.text_scale))
+            .line_height(px(36. * self.text_scale))
+            .font_weight(FontWeight::BOLD)
+            .child(title.clone());
+        if now && let Some(id) = origin.clone() {
+            metadata = metadata.child(
+                button("now-album", format!("{title}のアルバムを開く"))
+                    .w_full()
+                    .hover(|s| s.text_color(rgb(c.accent)))
+                    .child(heading)
+                    .on_click(cx.listener(move |this, _, w, cx| {
+                        this.navigate(Page::Album(id.clone()), w, cx)
+                    })),
+            );
+        } else {
+            metadata = metadata.child(heading);
+        }
+        if !artist.is_empty() {
+            let name = div()
+                .max_w_full()
+                .when(!wide, |s| s.text_center())
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(20. * self.text_scale))
+                .line_height(px(26. * self.text_scale))
+                .child(artist.clone());
+            if origin.is_some() && artist != "V.A." && lib.artists.contains(&artist) {
+                metadata = metadata.child(
+                    button("show-artist", artist.clone())
+                        .max_w_full()
+                        .when(wide, |s| s.justify_start())
+                        .text_color(rgb(c.accent))
+                        .child(name)
+                        .on_click(cx.listener(move |this, _, w, cx| {
+                            this.show_artist(artist.clone(), origin.clone(), w, cx)
+                        })),
+                );
+            } else {
+                metadata = metadata.child(name.text_color(rgb(c.secondary)));
+            }
+        }
+        if now {
+            metadata = metadata.child(self.full_controls(cx));
+        } else {
+            let mut info = format!("{}曲", tracks.len());
+            if let Some(total) = tracks.iter().map(|t| t.seconds).sum::<Option<u64>>()
+                && total > 0
+            {
+                info.push_str(&format!("  ·  {}分{}秒", total / 60, total % 60));
+            }
+            metadata = metadata
+                .child(
                     div()
                         .text_color(rgb(c.secondary))
                         .text_size(px(12.))
-                        .child(format!("{}曲", tracks.len())),
+                        .child(info),
                 )
-            })
-            .when(wide, |s| s.child(div().flex_1()));
-        if now {
-            metadata = metadata
-                .child(self.seek(cx))
-                .child(self.transport(true, cx));
-        } else if let Some(first) = tracks.iter().position(|t| t.available) {
-            let play = tracks.clone();
-            let shuffle = tracks.clone();
-            let all_saved = tracks.iter().filter(|t| t.available).all(|t| self.saved(t));
-            metadata = metadata.child(
-                div()
-                    .flex()
-                    .gap_4()
-                    .items_center()
-                    .child(
-                        button("shuffle", "シャッフル再生")
-                            .size(px(36.))
-                            .rounded_full()
-                            .hover(|s| s.bg(rgb(c.control)))
-                            .child(
-                                div()
-                                    .font_family("Segoe Fluent Icons")
-                                    .text_size(px(20.))
-                                    .child("\u{e8b1}"),
-                            )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.start(shuffle.clone(), first, true);
-                                cx.notify()
-                            })),
-                    )
-                    .child(
-                        button("play-all", "再生")
-                            .gap_2()
-                            .w(px(128.))
-                            .h(px(36.))
-                            .bg(rgb(BLUE))
-                            .text_color(rgb(0xffffff))
-                            .child(icon("filled-play", 16., 0xffffff))
-                            .child("再生")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.start(play.clone(), first, false);
-                                cx.notify()
-                            })),
-                    )
-                    .when(!all_saved, |s| {
-                        s.child(
-                            button("save-all", "すべての曲を保存")
-                                .size(px(36.))
-                                .rounded_full()
-                                .hover(|s| s.bg(rgb(c.control)))
-                                .child(icon("cloud-download", 20., c.text))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.command(Command::SaveAll(tracks.clone()));
-                                    cx.notify()
-                                })),
-                        )
-                    })
-                    .when(all_saved, |s| {
-                        s.child(
-                            div()
-                                .size(px(36.))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .text_color(rgb(c.accent))
-                                .child(icon("circle-check", 20., c.accent)),
-                        )
-                    }),
-            );
+                .when(wide, |s| s.child(div().flex_1()));
+            if tracks.iter().any(|t| t.available) {
+                metadata = metadata.child(self.album_controls(tracks, cx));
+            }
         }
         div()
             .w_full()
@@ -442,13 +550,6 @@ impl Reader {
             .child(art)
             .child(metadata)
             .into_any_element()
-    }
-    fn saved(&self, t: &Track) -> bool {
-        t.hash.as_ref().is_some_and(|h| {
-            self.saves
-                .saved
-                .contains(&(t.logical_id.clone(), h.clone()))
-        })
     }
     pub(super) fn headings(&self) -> AnyElement {
         div()
@@ -466,7 +567,7 @@ impl Reader {
                 s.child(div().w(relative(0.27)).child("アルバム"))
             })
             .child(div().w(px(56.)).text_right().child("時間"))
-            .child(div().w(px(32.)))
+            .child(div().w(px(60.)))
             .into_any_element()
     }
     fn track_row(
@@ -480,19 +581,33 @@ impl Reader {
         let c = self.palette;
         let songs = self.page == Page::Songs;
         let artist = self.page == Page::Artists;
-        let current = self
-            .queue
-            .get(self.current)
-            .is_some_and(|now| now.id == t.id);
+        let current = self.is_current(t, index);
         let selected = row.is_some() && row == self.selected;
-        let active = current || (selected && self.queue.is_empty());
+        let active = current;
+        let stacked = !songs && (artist || self.width < 640. || self.text_scale >= 1.5);
         let compact_artist = artist && self.width - self.artist_width() < 400.;
         let saved = self.saved(t);
-        let pending = t.hash.as_ref().is_some_and(|h| {
-            self.saves
-                .pending
-                .contains(&(t.logical_id.clone(), h.clone()))
-        });
+        let pending = self.pending(t);
+        let transferring = self.transfer.as_ref() == Some(&t.pin());
+        let failed = pending && self.saves.failures.contains_key(&t.logical_id);
+        let needs_host = self.offline && !saved;
+        let status = if !t.available {
+            "利用不可"
+        } else if saved {
+            "保存済み"
+        } else if transferring {
+            "保存中"
+        } else if pending && self.cellular {
+            "Wi-Fi接続待ち"
+        } else if failed {
+            "保存失敗"
+        } else if pending {
+            "保存待ち"
+        } else if needs_host {
+            "接続が必要"
+        } else {
+            ""
+        };
         let mut line = div()
             .id(("track", index))
             .group("track")
@@ -501,24 +616,19 @@ impl Reader {
             .when_some(row, |s, i| s.aria_position_in_set(i))
             .when(selected, |s| s.aria_active_descendant())
             .aria_label(format!(
-                "{} — {} · {} {}",
+                "{} — {} · {} {} {}",
                 t.title,
                 t.artist,
                 t.album,
-                if !t.available {
-                    "利用不可"
-                } else if saved {
-                    "保存済み"
-                } else {
-                    ""
-                }
+                status,
+                if current { self.playback.label() } else { "" }
             ))
-            .accessibility_id(format!("track-{}", t.id))
+            .accessibility_id(format!("track-{}-{index}", t.id))
             .flex()
             .w_full()
             .gap_2()
             .items_center()
-            .h(px(if songs { 32. } else { 48. }))
+            .min_h(px((if songs { 32. } else { 48. }) * self.text_scale))
             .overflow_hidden()
             .when(songs, |s| {
                 s.px_8()
@@ -526,6 +636,7 @@ impl Reader {
             })
             .when(!songs, |s| {
                 s.px_2()
+                    .when(compact_artist, |s| s.gap_1())
                     .rounded_md()
                     .border_b_1()
                     .border_color(rgb(c.border))
@@ -534,9 +645,15 @@ impl Reader {
             .when(selected && !active, |s| s.bg(rgb(c.control)))
             .when(!active, |s| s.hover(|s| s.bg(rgb(c.control))))
             .when(t.available, |s| s.cursor_pointer())
-            .when(!t.available && !active, |s| s.text_color(rgb(c.secondary)));
+            .when((!t.available || needs_host) && !active, |s| {
+                s.text_color(rgb(c.secondary))
+            });
         if !songs {
-            let number = t.number.unwrap_or(index as i64 + 1);
+            let number = if matches!(self.page, Page::Album(_) | Page::Artists) {
+                t.number.unwrap_or(index as i64 + 1)
+            } else {
+                index as i64 + 1
+            };
             line = line.child(
                 div()
                     .relative()
@@ -560,8 +677,14 @@ impl Reader {
                                 s.opacity(0.).group_hover("track", |s| s.opacity(1.))
                             })
                             .child(icon(
-                                if current && self.playing {
-                                    "filled-pause"
+                                if current {
+                                    match self.playback {
+                                        Playback::Playing => "activity",
+                                        Playback::Preparing => "refresh",
+                                        Playback::Paused => "filled-pause",
+                                        Playback::Failed(_) => "circle-alert",
+                                        Playback::Stopped => "filled-play",
+                                    }
                                 } else {
                                     "filled-play"
                                 },
@@ -572,14 +695,38 @@ impl Reader {
             );
         }
         let secondary = if active { 0xffffff } else { c.secondary };
-        line = line.child(div().min_w_0().flex_1().truncate().child(t.title.clone()));
-        if !artist {
+        let mut title = div()
+            .min_w_0()
+            .flex_1()
+            .when(songs, |s| s.truncate())
+            .child(t.title.clone());
+        if stacked {
+            title = title.py_1().flex().flex_col();
+            if !artist || self.artist.as_deref() != Some(t.artist.as_str()) {
+                title = title.child(
+                    div()
+                        .text_size(px(12. * self.text_scale))
+                        .text_color(rgb(secondary))
+                        .child(t.artist.clone()),
+                );
+            }
+            if needs_host {
+                title = title.child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(secondary))
+                        .child("接続が必要"),
+                );
+            }
+        }
+        line = line.child(title);
+        if !stacked {
             line = line.child(
                 div()
                     .w(relative(0.24))
                     .text_size(px(13.))
                     .text_color(rgb(secondary))
-                    .truncate()
+                    .when(songs, |s| s.truncate())
                     .child(t.artist.clone()),
             );
         }
@@ -592,85 +739,128 @@ impl Reader {
                     .child(t.album.clone()),
             );
         }
-        let label = if saved {
-            "保存を解除"
-        } else if pending {
-            "保存をキャンセル"
-        } else {
-            "曲を保存"
-        };
+        line = line.child(
+            div()
+                .w(px(if compact_artist { 36. } else { 52. }))
+                .flex_none()
+                .text_size(px(12.))
+                .text_color(rgb(secondary))
+                .text_right()
+                .child(t.seconds.map(time).unwrap_or_default()),
+        );
         if !t.available {
-            line = line.child(
-                div()
-                    .w(px(96.))
-                    .text_right()
-                    .text_size(px(12.))
-                    .child("利用不可"),
-            );
+            line = line.child(div().text_xs().child("利用不可"));
         } else {
             let track = t.clone();
+            let state = if saved {
+                Some("circle-check")
+            } else if transferring {
+                Some("activity")
+            } else if failed {
+                Some("circle-alert")
+            } else if pending {
+                Some("clock")
+            } else {
+                None
+            };
+            let wide_status = self.offline && !songs && !stacked;
             line = line
-                .when(!compact_artist, |s| {
-                    s.child(
-                        div()
-                            .w(px(56.))
-                            .text_color(rgb(secondary))
-                            .text_size(px(12.))
-                            .text_right()
-                            .child(t.seconds.map(time).unwrap_or_default()),
-                    )
-                })
                 .child(
-                    button(("save", index), label)
-                        .size(px(32.))
-                        .rounded_full()
-                        .child(icon(
-                            if saved {
-                                "circle-check"
-                            } else if pending {
-                                "circle-alert"
-                            } else {
-                                "cloud-download"
-                            },
-                            18.,
-                            if active {
-                                0xffffff
-                            } else if saved {
-                                c.accent
-                            } else {
-                                c.secondary
-                            },
-                        ))
+                    div()
+                        .w(px(if wide_status { 72. } else { 20. }))
+                        .flex_none()
+                        .flex()
+                        .justify_end()
+                        .when_some(state, |s, symbol| {
+                            s.child(icon(
+                                symbol,
+                                18.,
+                                if active {
+                                    0xffffff
+                                } else if saved || transferring {
+                                    c.accent
+                                } else {
+                                    c.secondary
+                                },
+                            ))
+                        })
+                        .when(needs_host && wide_status && state.is_none(), |s| {
+                            s.child(div().text_xs().child("接続が必要"))
+                        }),
+                )
+                .child(
+                    button(
+                        ("options", index),
+                        format!("{}のメニュー {status}", t.title),
+                    )
+                    .size(px(32.))
+                    .rounded_full()
+                    .child(icon("dots", 20., if active { 0xffffff } else { c.text }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.popup = Some(actions::Popup::Track(track.clone()));
+                        cx.notify();
+                    })),
+                );
+        }
+        if self.page == Page::Now {
+            if current {
+                line = line.child(div().w(px(36.)).flex_none());
+            } else {
+                line = line.child(
+                    button(("delete", index), "キューから削除")
+                        .h(px(32.))
+                        .w(px(36.))
+                        .text_xs()
+                        .text_color(rgb(c.accent))
+                        .child("削除")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.command(Command::Track(
-                                if saved || pending {
-                                    Action::Remove
-                                } else {
-                                    Action::Save
-                                },
-                                track.clone(),
-                            ));
+                            this.queue.edit(index, None);
+                            this.rebuild_in_place();
                             cx.notify();
                         })),
                 );
+            }
+            line = line
+                .child(
+                    div()
+                        .id(("handle", index))
+                        .size(px(32.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_move()
+                        .child(icon("list", 18., secondary))
+                        .on_click(|_, _, cx| cx.stop_propagation())
+                        .on_drag(
+                            queue::DragTrack(index, t.title.clone()),
+                            |drag, _, _, cx| cx.new(|_| drag.clone()),
+                        ),
+                )
+                .drag_over::<queue::DragTrack>(|s, _, _, _| s.border_t_2().border_color(rgb(BLUE)))
+                .on_drop(cx.listener(move |this, drag: &queue::DragTrack, _, cx| {
+                    this.queue.edit(drag.0, Some(index));
+                    this.rebuild_in_place();
+                    cx.notify();
+                }));
         }
         line = line.on_click(cx.listener(move |this, _, w, cx| {
             w.focus(&this.focus, cx);
             this.selected = row;
-            if !tracks[index].available {
-                this.message = "このバージョンの音源は利用できません".into()
-            } else if current {
-                this.toggle()
-            } else {
-                this.start(tracks.clone(), index, false)
-            }
+            this.activate(tracks.clone(), index);
             cx.notify();
         }));
         if songs || artist {
             line.into_any_element()
         } else {
-            div().w_full().px_8().child(line).into_any_element()
+            div()
+                .w_full()
+                .when(stacked, |s| s.px_4())
+                .when(!stacked, |s| s.px_8())
+                .child(line)
+                .into_any_element()
         }
     }
 }

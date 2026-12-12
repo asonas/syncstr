@@ -71,6 +71,10 @@ impl Player {
         Ok(())
     }
 
+    pub fn volume(&self, volume: f64) -> anyhow::Result<()> {
+        self.engine.SetVolume(volume.clamp(0., 1.))?;
+        Ok(())
+    }
     pub fn pause(&self) -> anyhow::Result<()> {
         self.engine.Pause()?;
         Ok(())

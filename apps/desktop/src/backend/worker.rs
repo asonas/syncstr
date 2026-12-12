@@ -1,4 +1,4 @@
-use crate::backend::{Action, Command, Event, audio, host};
+use crate::backend::{Command, Event, SaveJob, audio, host};
 use crate::profile::{Profile, Snapshot};
 
 struct Worker {
@@ -39,6 +39,7 @@ pub fn run(
             snapshot.catalog.name.clone(),
         ));
         let _ = events.try_send(Event::Saves(saved.saves.clone()));
+        let _ = events.try_send(Event::Listening(saved.listening()?));
         let _ = events.try_send(Event::Message("前回のライブラリを表示しています".into()));
     }
     let mut worker = Worker {
@@ -65,124 +66,198 @@ pub fn run(
             }
             continue;
         }
-        let _ = worker.events.try_send(Event::Busy(true));
-        let saves = matches!(
-            command,
-            Command::Track(Action::Save | Action::Remove, _)
-                | Command::SaveAll(_)
-                | Command::Refresh
-        );
+        if let Command::Listening(id, state) = command {
+            if let Some(profile) = &worker.profile
+                && profile.snapshot.catalog.id == id
+                && let Err(e) = profile.store_listening(&state)
+            {
+                let _ = worker.events.try_send(Event::Message(format!(
+                    "お気に入りと履歴を保存できません。{e}"
+                )));
+            }
+            continue;
+        }
+        let checking = matches!(command, Command::Check(_) | Command::Connect(..));
+        let playing = matches!(command, Command::Play(_));
+        let connecting = matches!(command, Command::Connect(..) | Command::Refresh);
+        let local = matches!(command, Command::Discard(_) | Command::Remove(_));
+        let _ = worker.events.try_send(Event::Busy(ticket, true));
         let result = runtime.block_on(async {
             tokio::select! {
                 biased;
-                _ = changes.wait_for(|value| *value != ticket) => Err(anyhow::anyhow!("キャンセルしました")),
-                result = worker.handle(command, ticket) => result,
+                _ = changes.wait_for(|value| *value != ticket), if !local => None,
+                result = worker.handle(command, ticket) => Some(result),
             }
         });
-        if saves && let Some(profile) = &worker.profile {
+        if let Some(profile) = &worker.profile {
             let _ = worker.events.try_send(Event::Saves(profile.saves.clone()));
         }
-        let message = match result {
-            Ok(message) => message,
-            Err(error) if error.is::<reqwest::Error>() => {
-                "ホストに接続できません。アドレスとTailscaleの接続を確認してください。".into()
+        if let Some(result) = result {
+            if connecting && result.is_ok() && worker.profile.is_some() {
+                let _ = worker.events.try_send(Event::Online(true));
             }
-            Err(error) => error.to_string(),
-        };
-        let _ = worker.events.try_send(Event::Message(message));
-        let _ = worker.events.try_send(Event::Busy(false));
+            if let Err(error) = result {
+                if error.is::<reqwest::Error>() && !checking {
+                    let _ = worker.events.try_send(Event::Online(false));
+                }
+                let reason = reason(&error);
+                let event = if playing {
+                    Event::Failed(ticket, reason)
+                } else {
+                    Event::Message(reason)
+                };
+                let _ = worker.events.try_send(event);
+            }
+        }
+        let _ = worker.events.try_send(Event::Busy(ticket, false));
     }
     Ok(())
 }
 
+fn reason(error: &anyhow::Error) -> String {
+    if let Some(e) = error.downcast_ref::<reqwest::Error>() {
+        if e.is_timeout() {
+            "ホストからの応答がタイムアウトしました。".into()
+        } else {
+            "ホストに接続できません。ネットワークとTailscaleを確認してください。".into()
+        }
+    } else {
+        error.to_string()
+    }
+}
+
 impl Worker {
-    async fn handle(&mut self, command: Command, ticket: u64) -> anyhow::Result<String> {
+    async fn save(&mut self, job: SaveJob, automatic: bool) -> anyhow::Result<()> {
+        let Some(profile) = &mut self.profile else {
+            return Ok(());
+        };
+        let mut saves = profile.saves.clone();
+        saves.pending.extend(
+            job.pins
+                .iter()
+                .filter(|p| !saves.saved.contains(*p))
+                .cloned(),
+        );
+        profile.update_saves(saves)?;
+        let cellular =
+            windows::Networking::Connectivity::NetworkInformation::GetInternetConnectionProfile()
+                .and_then(|p| p.IsWwanConnectionProfile())
+                .unwrap_or(false);
+        let waiting = automatic && cellular;
+        let _ = self.events.try_send(Event::Cellular(waiting));
+        if waiting {
+            return Ok(());
+        }
+        let mut failed = 0;
+        for pin in job.pins.iter() {
+            if profile.saves.saved.contains(pin) {
+                continue;
+            }
+            let _ = self
+                .events
+                .try_send(Event::Saving(job.clone(), pin.clone()));
+            if let Err(error) = profile.save(&self.client, pin.clone()).await {
+                let mut saves = profile.saves.clone();
+                saves.failures.insert(pin.0.clone(), reason(&error));
+                profile.update_saves(saves)?;
+                failed += 1;
+                if error.is::<reqwest::Error>() {
+                    let _ = self.events.try_send(Event::Online(false));
+                    break;
+                }
+            }
+            let _ = self.events.try_send(Event::Saves(profile.saves.clone()));
+        }
+        anyhow::ensure!(
+            failed == 0,
+            "{failed}曲の保存に失敗しました。曲のメニューで理由を確認できます。"
+        );
+        Ok(())
+    }
+
+    async fn handle(&mut self, command: Command, ticket: u64) -> anyhow::Result<()> {
         match command {
             Command::Check(input) => {
                 let origin = host::origin(&input)?;
                 let info = host::inspect(&self.client, &origin).await?;
                 let _ = self.events.try_send(Event::Confirm(origin, info));
-                Ok(String::new())
+                Ok(())
             }
             Command::Connect(origin, id) => {
                 self.update(&origin, &id, false).await?;
-                Ok(String::new())
+                Ok(())
             }
             Command::Refresh => {
                 let Some(profile) = &self.profile else {
-                    return Ok(String::new());
+                    return Ok(());
                 };
                 let origin = profile.snapshot.origin.clone();
                 let id = profile.snapshot.catalog.id.clone();
                 self.update(&origin, &id, true).await?;
-                let profile = self.profile.as_mut().unwrap();
-                let mut failed = 0;
-                for pin in profile.saves.pending.clone() {
-                    if profile.save(&self.client, pin).await.is_err() {
-                        failed += 1;
-                    }
+                let pins = &self.profile.as_ref().unwrap().saves.pending;
+                if !pins.is_empty() {
+                    self.save(
+                        SaveJob {
+                            scope: "未完了の曲",
+                            pins: pins.iter().cloned().collect(),
+                        },
+                        true,
+                    )
+                    .await?;
                 }
-                anyhow::ensure!(
-                    failed == 0,
-                    "{failed} saves still pending. Refresh to retry."
-                );
-                Ok(String::new())
+                Ok(())
             }
-            Command::Track(action, track) => {
+            Command::Play(track) => {
                 let profile = self
                     .profile
                     .as_mut()
-                    .ok_or_else(|| anyhow::anyhow!("Connect to a host first."))?;
-                anyhow::ensure!(track.available, "This version is unavailable.");
-                let pin = (
-                    track.logical_id.clone(),
-                    track.hash.clone().unwrap_or_default(),
-                );
-                match action {
-                    Action::Play => {
-                        let entry = profile.entry(&pin.0, &pin.1)?;
-                        let asset = profile.acquire(&self.client, entry).await?;
-                        self.audio.send(audio::Command::Play {
-                            key: track.id,
-                            asset: asset.clone(),
-                            generation: ticket,
-                        })?;
-                        profile.trim_cache(Some(&asset))?;
-                        Ok(String::new())
-                    }
-                    Action::Save => {
-                        profile.save(&self.client, pin).await?;
-                        Ok(String::new())
-                    }
-                    Action::Remove => {
-                        profile.remove(pin)?;
-                        Ok(String::new())
+                    .ok_or_else(|| anyhow::anyhow!("ホストに接続してください"))?;
+                anyhow::ensure!(track.available, "この音源は利用できません");
+                let pin = track.pin();
+                let asset = profile.prepare_playback(&self.client, &pin).await?;
+                self.audio.send(audio::Command::Play {
+                    asset: asset.clone(),
+                    generation: ticket,
+                })?;
+                let (year, lyrics) = super::tags(&asset);
+                let _ = self.events.try_send(Event::Lyrics(ticket, lyrics));
+                if let Some(year) = year
+                    && profile.saves.years.get(&pin.1) != Some(&year)
+                {
+                    let mut saves = profile.saves.clone();
+                    saves.years.insert(pin.1, year);
+                    if let Err(error) = profile.update_saves(saves) {
+                        let _ = self.events.try_send(Event::Message(error.to_string()));
                     }
                 }
+                if let Err(error) = profile.trim_cache(Some(&asset)) {
+                    let _ = self.events.try_send(Event::Message(error.to_string()));
+                }
+                Ok(())
             }
-            Command::SaveAll(tracks) => {
-                let profile = self
-                    .profile
-                    .as_mut()
-                    .ok_or_else(|| anyhow::anyhow!("ライブラリに接続してください"))?;
-                let mut pins = std::collections::BTreeSet::new();
-                for t in tracks.iter().filter(|t| t.available) {
-                    let pin = (t.logical_id.clone(), t.hash.clone().unwrap_or_default());
-                    if !profile.saves.saved.contains(&pin) {
-                        pins.insert(pin);
+            Command::Save(job) => self.save(job, false).await,
+            Command::Discard(job) => {
+                if let Some(profile) = &mut self.profile {
+                    let mut saves = profile.saves.clone();
+                    for pin in job.pins.iter() {
+                        saves.pending.remove(pin);
+                        saves.failures.remove(&pin.0);
+                    }
+                    profile.update_saves(saves)?;
+                }
+                Ok(())
+            }
+            Command::Remove(job) => {
+                if let Some(profile) = &mut self.profile {
+                    for pin in job.pins.iter() {
+                        if profile.saves.saved.contains(pin) {
+                            profile.remove(pin.clone())?;
+                        }
                     }
                 }
-                let total = pins.len();
-                for (i, pin) in pins.into_iter().enumerate() {
-                    let _ = self
-                        .events
-                        .try_send(Event::Message(format!("保存中  {} / {total}", i + 1)));
-                    profile.save(&self.client, pin).await?;
-                    let _ = self.events.try_send(Event::Saves(profile.saves.clone()));
-                }
-                Ok(String::new())
+                Ok(())
             }
-            Command::Shutdown | Command::Artwork(_) => unreachable!(),
+            Command::Shutdown | Command::Artwork(_) | Command::Listening(..) => unreachable!(),
         }
     }
 
@@ -203,12 +278,13 @@ impl Worker {
                 catalog,
             },
         )?;
-        profile.commit(&self.root)?;
-        if self
+        let changed = self
             .profile
             .as_ref()
-            .is_some_and(|p| p.snapshot.catalog.id != id)
-        {
+            .is_none_or(|p| p.snapshot.catalog.id != id);
+        let listening = changed.then(|| profile.listening()).transpose()?;
+        profile.commit(&self.root)?;
+        if changed {
             let _ = self.audio.send(audio::Command::Stop);
         }
         let _ = self.events.try_send(Event::Library(
@@ -217,6 +293,9 @@ impl Worker {
             profile.snapshot.catalog.name.clone(),
         ));
         let _ = self.events.try_send(Event::Saves(profile.saves.clone()));
+        if let Some(listening) = listening {
+            let _ = self.events.try_send(Event::Listening(listening));
+        }
         self.profile = Some(profile);
         Ok(())
     }

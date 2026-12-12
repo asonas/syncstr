@@ -77,6 +77,8 @@ struct Candidate {
 struct Imported {
     #[serde(rename = "albumArtist")]
     artist: Option<String>,
+    #[serde(rename = "tagValues")]
+    tags: Option<HashMap<String, Vec<String>>>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -280,6 +282,7 @@ impl Catalog {
         let covers = org.covers(&membership)?;
         let mut index = HashMap::new();
         let mut rows = Vec::new();
+        let mut lyrics = HashMap::new();
         let mut albums = Vec::new();
         let mut artists = HashSet::new();
         for (id, mut entries) in groups {
@@ -310,6 +313,7 @@ impl Catalog {
                 .filter(|h| valid_hash(h));
             let added = entries.iter().filter_map(|(_, e)| e.track.added_at).max();
             let mut credits = Vec::new();
+            let mut year = None;
             let explicit = entries
                 .iter()
                 .map(|(canonical, _)| {
@@ -327,6 +331,21 @@ impl Catalog {
             let mut tracks = Vec::new();
             for (canonical, entry) in entries {
                 let t = &entry.track;
+                if let Some(tags) = records
+                    .get(canonical)
+                    .and_then(|r| r.imported.as_ref())
+                    .and_then(|i| i.tags.as_ref())
+                {
+                    let tag = |key: &str| tags.get(key).and_then(|v| v.first());
+                    year = year.or_else(|| {
+                        ["RELEASEDATE", "DATE", "YEAR"]
+                            .iter()
+                            .find_map(|k| super::year(tag(k)?))
+                    });
+                    if let Some(text) = tag("LYRICS").or_else(|| tag("UNSYNCEDLYRICS")) {
+                        lyrics.insert(t.id.clone(), text.clone());
+                    }
+                }
                 let name = clean(&t.title);
                 let artist = clean(
                     t.artist
@@ -365,7 +384,11 @@ impl Catalog {
             } else {
                 artist.clone()
             };
+            if !hidden && detail_artist != "V.A." {
+                artists.insert(detail_artist.clone());
+            }
             albums.push(Album {
+                year,
                 id: id.to_owned(),
                 title,
                 artist,
@@ -432,6 +455,7 @@ impl Catalog {
                 .then(a.id.cmp(&b.id))
         });
         Ok(super::Library {
+            lyrics,
             id: self.id.clone(),
             tracks: rows.into(),
             albums,
