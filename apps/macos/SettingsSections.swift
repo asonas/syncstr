@@ -77,6 +77,15 @@ struct PlaybackCacheSettingsSection: View {
     }
 }
 
+struct SupportLinks: View {
+    var body: some View {
+        Section {
+            Link("サポート・お問い合わせ", destination: URL(string: "https://ason.as/syncstr/support/")!)
+            Link("プライバシーポリシー", destination: URL(string: "https://ason.as/syncstr/toc/")!)
+        }
+    }
+}
+
 struct AppVersionRow: View {
     var body: some View { LabeledContent("バージョン", value: Self.version) }
 

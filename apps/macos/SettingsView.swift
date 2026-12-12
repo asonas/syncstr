@@ -12,6 +12,7 @@ struct SettingsView: View {
             Tab("一般", systemImage: "gearshape", value: 0) {
                 settingsForm {
                     Section { AppearanceSettings() }
+                    SupportLinks()
                     Section { AppVersionRow() }
                 }
             }

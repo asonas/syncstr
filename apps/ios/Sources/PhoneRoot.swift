@@ -525,6 +525,7 @@ struct PhoneRoot: View {
             SavedMusicSettingsSection(library: library)
             PlaybackCacheSettingsSection(library: library)
             Section { AppearanceSettings() }
+            SupportLinks()
             Section {
                 NavigationLink("再生診断") { PlaybackDiagnosticList(recorder: library.diagnostics) }
                 AppVersionRow()

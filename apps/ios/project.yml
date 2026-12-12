@@ -40,6 +40,9 @@ targets:
       - path: ../macos/AlbumMembership.swift
       - path: ../macos/AlbumArtwork.swift
       - path: ../macos/ArtworkPicker.swift
+      - path: ../macos/ArtworkSearch
+      - path: ../macos/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: ../macos/Track.swift
       - path: ../macos/Playlists.swift
       - path: ../macos/LegacyKeychainCleanup.swift
@@ -209,6 +212,7 @@ targets:
       - path: ../macos/AlbumMembership.swift
       - path: ../macos/AlbumArtwork.swift
       - path: ../macos/ArtworkPicker.swift
+      - path: ../macos/ArtworkSearch
       - path: ../macos/Track.swift
       - path: ../macos/Playlists.swift
       - path: ../macos/LegacyKeychainCleanup.swift

@@ -1,10 +1,19 @@
 import XCTest
 
 final class ArtworkPickerTests: XCTestCase {
+    func testArtworkPluginAvailability() {
+#if DEBUG
+        XCTAssertTrue(ArtworkSearchPlugins.available() is MusicBrainzArtworkSearch)
+#else
+        XCTAssertNil(ArtworkSearchPlugins.available())
+#endif
+    }
+
+#if DEBUG
     func testSearchTextIsNotReadAsLuceneOperators() {
-        XCTAssertEqual(CoverArtArchive.query("Splatoon ORIGINAL SOUNDTRACK -Splatune-"),
+        XCTAssertEqual(MusicBrainzArtworkSearch.query("Splatoon ORIGINAL SOUNDTRACK -Splatune-"),
                        #"Splatoon ORIGINAL SOUNDTRACK \-Splatune\-"#)
-        XCTAssertEqual(CoverArtArchive.query(#"A/B: "C" (D)"#), #"A\/B\: \"C\" \(D\)"#)
+        XCTAssertEqual(MusicBrainzArtworkSearch.query(#"A/B: "C" (D)"#), #"A\/B\: \"C\" \(D\)"#)
     }
 
     func testReleasesShowWhatTellsAnOfficialCDFromLookalikes() throws {
@@ -17,7 +26,7 @@ final class ArtworkPickerTests: XCTestCase {
            "disambiguation":"translation","track-count":61}
         ]}
         """#
-        let releases = try CoverArtArchive.releases(Data(json.utf8))
+        let releases = try MusicBrainzArtworkSearch.releases(Data(json.utf8))
         XCTAssertEqual(releases.map(\.title), ["Splatune", "Splatune（translation）"])
         XCTAssertEqual(releases[0].artist, "A & B")
         XCTAssertEqual(releases[0].details, "Official · 2015-10-21 · JP · Label ABCD-0001、ABCD-0002 · 61曲")
@@ -25,4 +34,5 @@ final class ArtworkPickerTests: XCTestCase {
         XCTAssertEqual(releases[0].thumbnail.absoluteString,
                        "https://coverartarchive.org/release/28a319e4-4edb-4d5d-9e80-db796d96f2d7/front-250")
     }
+#endif
 }
