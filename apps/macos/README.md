@@ -1,12 +1,14 @@
 # syncstr for macOS
 
-The Mac app reads a host library over HTTPS.
+The Mac app plays music from a folder on this Mac or from a host over HTTPS.
 
 ## Library entry and offline saves
 
-On first launch, choose **Connect to host**, enter the host address, and confirm the library. The Mac reads the catalog, playlists, artwork, and audio from the host's `/api/v1`. Earlier versions could also play a local Music folder or imported files. The first launch after updating removes that catalog and any imported audio that no host entry or saved track shares. Installs that still kept only the older `catalog.json` keep their imported audio files. **Delete all saved music** in Settings removes them along with saved music; it is available once at least one track is saved.
+On first launch, choose **フォルダを選ぶ…** to open a music folder. Syncstr reads playable files in that directory and its subdirectories, leaving the originals in place. Cancel a scan to return to the previous screen. If no playable tracks are found, choose another folder or go back. Syncstr scans the last successfully opened folder on launch. Use **ライブラリを更新** to scan again after adding tracks.
 
-Track and album actions save audio on this device without host selection. Pending requests and successful tracks survive restart. Unreachable sources show connection waiting; automatic resumption obeys the cellular setting. Retry fetches unfinished items, and cancellation keeps successful saves. Album requests snapshot their tracks; later additions need another Save. Removing a save deletes its managed audio and cache copy, keeps the host library entry, and confirms interruption of an affected player.
+Choose **別の端末のライブラリに接続…** to enter a host address. Check the library name and address before connecting. The Mac reads the catalog, playlists, artwork, and audio from the host's `/api/v1`. Use **Settings > Library** to switch sources or learn how to set up a host. Choosing a folder does not share files with other devices. The [onboarding guide](../../docs/onboarding-and-connection-states.md#first-launch-on-the-mac) covers migration from earlier local libraries.
+
+Host track and album actions save audio on this device. Pending requests and successful tracks survive restart. Unreachable sources show connection waiting; automatic resumption obeys the cellular setting. Retry fetches unfinished items, and cancellation keeps successful saves. Album requests snapshot their tracks; later additions need another Save. Removing a save deletes its managed audio and cache copy, keeps the host library entry, and confirms interruption of an affected player.
 
 The Settings window has General, Library, Storage, and Advanced tabs. Storage shows saved music and the playback cache, with actions to delete all saved music and clear the cache. Advanced lists recent playback attempts with a copy action for each. See [Settings](../../DESIGN.md#settings).
 
@@ -54,7 +56,7 @@ The three-line menu beside search sorts albums by title or artist in ascending o
 
 Previous/next, pause/resume, and seeking operate on the list from which playback started. Albums are ordered by disc and track number. Navigation and search do not change the active queue. Tracks advance automatically; playback stops after the last track. Pressing play after the final track ends restarts that track.
 
-Album Play always starts a new album queue from its first track. Player controls pause/resume at the current position. Previous restarts the current track after three seconds; before that it moves back. Previous/next while paused select a track without starting audio or acquiring an unsaved file.
+Album Play starts a new album queue from its first track. For folder albums, the active album button and current album row also pause and resume that queue. Player controls pause/resume at the current position. Previous restarts the current track after three seconds; before that it moves back. Previous/next while paused select a track without starting audio or acquiring an unsaved file.
 
 The current track, position, decided queue order, shuffle, and repeat restore paused after relaunch. Opening Now Playing preserves the library search and scroll position. The mini-player appears only after selecting a track, and the queue can be inspected in Now Playing.
 

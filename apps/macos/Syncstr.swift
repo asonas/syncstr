@@ -33,6 +33,7 @@ struct StudioButton: ButtonStyle {
 
 struct LibraryView: View {
     @ObservedObject var library: Library
+    @Environment(\.openSettings) private var openSettings
     @State private var hostSetup: HostSetupRequest?
     @State private var artworkAlbum: Album?
     @State private var artworkFailure: String?
@@ -42,7 +43,9 @@ struct LibraryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if library.connected {
+            if library.folderSetup != nil || (!library.connected && !library.restoringSession) {
+                OnboardingView(library: library) { hostSetup = HostSetupRequest() }
+            } else if library.connected {
                 HStack(spacing: 0) {
                     sidebar
                     Rectangle().fill(Studio.iron).frame(width: 1)
@@ -53,20 +56,12 @@ struct LibraryView: View {
                             if library.current != nil { playbackBar.padding(.horizontal, 20).padding(.bottom, 20) }
                         }
                 }
-            } else if library.restoringSession {
+            } else {
                 VStack(spacing: 16) {
                     ProgressView()
                     Text("ライブラリに接続中…")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                VStack(spacing: 20) {
-                    Text("自分の音楽を、どの端末でも").font(.title)
-                    Text("NASなどのホストにあるライブラリに接続します。")
-                    Button(library.transfer.hostConnection == nil ? "ホストに接続" : "ライブラリと接続") {
-                        hostSetup = HostSetupRequest(showsSettings: library.transfer.hostConnection != nil)
-                    }.buttonStyle(.borderedProminent)
-                }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if let message = library.message {
                 HStack(alignment: .top, spacing: 8) {
@@ -97,7 +92,8 @@ struct LibraryView: View {
         }
         .modifier(OfflineSaveRemoval(library: library))
         .onOpenURL { url in
-            if let hostSetup, !hostSetup.showsSettings { hostSetup.input = .link(url) }
+            library.cancelFolderSetup()
+            if let hostSetup { hostSetup.input = .link(url) }
             else { hostSetup = HostSetupRequest(input: .link(url)) }
         }
         .sheet(item: $artworkAlbum) { album in ArtworkPickerSheet(library: library, album: album) }
@@ -105,15 +101,7 @@ struct LibraryView: View {
             Button("OK") { artworkFailure = nil }
         } message: { Text(artworkFailure ?? "") }
         .sheet(item: $hostSetup) { request in
-            if request.showsSettings {
-                NavigationStack {
-                    Form { LibrarySettingsSection(library: library) { hostSetup = $0 } }
-                        .formStyle(.grouped)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("閉じる") { hostSetup = nil } } }
-                }.frame(minWidth: 440, minHeight: 360)
-            } else {
-                HostConnectionView(transfer: library.transfer, request: request)
-            }
+            HostConnectionView(transfer: library.transfer, request: request)
         }
     }
 
@@ -146,6 +134,11 @@ struct LibraryView: View {
                     .buttonBorderShape(.circle)
                     .help(back.label)
                     .accessibilityLabel(back.label)
+                } else if let host = library.transfer.hostConnection, library.destination == .albums {
+                    HStack(spacing: 8) {
+                        MacIcon("layers").foregroundStyle(Studio.signal)
+                        Text(host.name).lineLimit(1).help(host.name)
+                    }.padding(.leading, 8)
                 }
                 Spacer(minLength: 0)
                 if showingAlbumGrid {
@@ -173,8 +166,23 @@ struct LibraryView: View {
                             library.search = ""
                         }
                     }
-                    sidebarCaption("プレイリスト").padding(.top, 16)
-                    playlistOutline
+                    if let folder = library.musicFolder {
+                        sidebarCaption("このMac").padding(.top, 16)
+                        HStack(spacing: 8) {
+                            MacIcon("folder").foregroundStyle(Studio.signal)
+                            Text(folder.name).lineLimit(1).truncationMode(.middle).help(folder.access.url.path)
+                            Spacer(minLength: 0)
+                            Button {
+                                library.showLibrarySettings = true
+                                openSettings()
+                            } label: { MacIcon("settings", size: 18).frame(width: 32, height: 32) }
+                                .buttonStyle(.plain).foregroundStyle(Studio.fog)
+                                .accessibilityLabel("ライブラリ設定").help("ライブラリ設定")
+                        }.padding(.leading, 8)
+                    } else {
+                        sidebarCaption("プレイリスト").padding(.top, 16)
+                        playlistOutline
+                    }
                 }.padding(.horizontal, 8)
             }
             VStack(spacing: 8) {
@@ -186,7 +194,7 @@ struct LibraryView: View {
         .padding(.top, 20)
         .frame(width: 208)
         .background(Studio.carbon)
-        .task { await library.refreshPlaylists() }
+        .task { if library.musicFolder == nil { await library.refreshPlaylists() } }
         .onChange(of: library.selectedPlaylist, initial: true) { _, id in
             if let id { expandedFolders.formUnion(library.playlists.ancestors(of: id)) }
         }
@@ -486,7 +494,7 @@ struct LibraryView: View {
                    shuffleLabel: "アルバムをシャッフル再生") {
             Artwork(url: artworkURL(album.coverArt)).contextMenu { artworkMenu(album) }
         } details: {
-            if album.detailArtist == "V.A." {
+            if album.detailArtist == "V.A." && library.musicFolder == nil {
                 Text("V.A.").font(.system(size: 20)).foregroundStyle(Studio.fog)
             } else {
                 Button { library.showArtist(album.artist) } label: {
@@ -581,7 +589,7 @@ struct LibraryView: View {
 
     private func artistDetail(_ artist: String) -> some View {
         let albums = library.albums(for: artist)
-        let tracks = albums.flatMap { $0.tracks.filter { ($0.artist ?? "アーティスト不明") == artist } }
+        let tracks = library.tracks(for: artist)
         return GeometryReader { geometry in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 32) {
@@ -591,6 +599,8 @@ struct LibraryView: View {
                             .font(.system(size: 12)).foregroundStyle(Studio.fog)
                     }
                     ForEach(albums) { album in
+                        let songs = library.musicFolder != nil && album.artist == artist
+                            ? album.tracks : album.tracks.filter { ($0.artist ?? "アーティスト不明") == artist }
                         let wide = geometry.size.width >= 800
                         let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
                                           : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
@@ -602,16 +612,16 @@ struct LibraryView: View {
                                     HStack(spacing: 8) {
                                         artistAlbumTitle(album)
                                         Spacer(minLength: 0)
-                                        playButton(album.tracks.filter { ($0.artist ?? "アーティスト不明") == artist })
+                                        playButton(songs)
                                     }
                                     VStack(alignment: .leading, spacing: 8) {
                                         artistAlbumTitle(album)
-                                        playButton(album.tracks.filter { ($0.artist ?? "アーティスト不明") == artist })
+                                        playButton(songs)
                                     }
                                 }
                                 // Virtualize albums, keeping each visible album's height stable.
                                 VStack(spacing: 0) {
-                                    trackRowContents(album.tracks.filter { ($0.artist ?? "アーティスト不明") == artist }, showArtist: false)
+                                    trackRowContents(songs, showArtist: false)
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -668,16 +678,24 @@ struct LibraryView: View {
     private func trackRowContents(_ tracks: [Track], showArtist: Bool) -> some View {
         ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
             MacTrackRow(library: library, track: track, index: index,
-                        play: { library.play(track, in: tracks) }, showArtist: showArtist)
+                        play: {
+                            if library.musicFolder != nil, library.current?.id == track.id { library.togglePlayback() }
+                            else { library.play(track, in: tracks) }
+                        }, showArtist: showArtist)
                 .overlay(alignment: .bottom) { rule }
         }
     }
 
     private func playButton(_ tracks: [Track]) -> some View {
-        return Button { library.startAlbum(tracks) } label: {
+        let controlsCurrent = library.controlsFolderAlbum(tracks)
+        let pause = controlsCurrent && (library.playing || library.loading)
+        return Button {
+            if controlsCurrent { library.togglePlayback() }
+            else { library.startAlbum(tracks) }
+        } label: {
             HStack(spacing: 8) {
-                MacIcon("filled-play", size: 16)
-                Text("再生")
+                MacIcon(pause ? "filled-pause" : "filled-play", size: 16)
+                Text(pause ? "一時停止" : "再生")
             }
                 .frame(width: 128, height: 36)
                 .background(Studio.button, in: RoundedRectangle(cornerRadius: 8))
@@ -1021,7 +1039,7 @@ private final class ClickFocusedSearchField: NSSearchField {
     }
 }
 
-private struct MacIcon: View {
+struct MacIcon: View {
     let name: String
     let size: CGFloat
 

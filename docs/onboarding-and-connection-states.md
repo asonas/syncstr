@@ -23,7 +23,9 @@ The words of the old design leave the interface: 参加, 招待, ペアリング
 
 ## First launch on the Mac
 
-The [library window](../apps/macos/Syncstr.swift) offers **ホストに接続** ("Connect to host").
+The [welcome screen](../apps/macos/Onboarding.swift) follows the [local library flow](https://www.figma.com/design/KtfBubkg9KiK5LuLHIm8Qt?node-id=231-3). Choose **フォルダを選ぶ…** to play music from this Mac or **別の端末のライブラリに接続…** to open a host library.
+
+The [folder reader](../apps/macos/MusicFolder.swift) scans the selected directory and its subdirectories, skips symlinks, and plays the original files. It uses the file and parent directory names when title and album tags are missing. A successful scan saves read-only access for the next launch and opens Albums. Cancelling or choosing an empty or unreadable folder keeps the previous selection. Switching to a folder retains the previous host catalog and offline saves. A successful host connection clears the folder selection. The Library tab in Settings offers both sources and explains how to share music using a separate host.
 
 For a host library, enter its address (for example, `music.example.ts.net`) or open its Syncstr link. The [connection sheet](../apps/macos/HostConnectionView.swift) reads the library information and asks for confirmation. The Mac then reads the catalog, playlists, artwork, and audio from the host's `/api/v1`, just like the iPhone.
 

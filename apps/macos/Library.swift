@@ -142,6 +142,18 @@ final class Library: ObservableObject {
     private(set) var localFiles: [String: URL] = [:]
     private var managedTracks: Set<String> = []
     private(set) var localCatalog: LocalCatalog?
+#if os(macOS)
+    @Published private(set) var musicFolder: MusicFolder?
+    @Published private(set) var folderSetup: FolderSetup?
+    @Published var showLibrarySettings = false
+    private var folderTask: Task<Void, Never>?
+#endif
+    private var playbackLibraryID: String? {
+#if os(macOS)
+        if let musicFolder { return musicFolder.id }
+#endif
+        return localCatalog?.id
+    }
     private var transferChanges: AnyCancellable?
     private var removalChanges: AnyCancellable?
 #if os(iOS)
@@ -231,12 +243,13 @@ final class Library: ObservableObject {
         }
     }
 
-    nonisolated static func preparedAlbums(_ tracks: [Track], organization: AlbumOrganization?) -> [Album] {
+    nonisolated static func preparedAlbums(_ tracks: [Track], organization: AlbumOrganization?,
+                                           albumArtists: [String: String] = [:]) -> [Album] {
         let records = Dictionary(uniqueKeysWithValues: (organization?.tracks ?? []).map { ($0.id, $0) })
         let images = organization.map(AlbumArtworkLookup.init)
         return Dictionary(grouping: tracks, by: \.albumKey).map { key, tracks in
             Album(id: key, title: tracks.first?.albumDisplayTitle ?? "アルバム未設定",
-                  artist: organization?.artistCredit(for: tracks.sorted {
+                  artist: albumArtists[key] ?? organization?.artistCredit(for: tracks.sorted {
                       ($0.discNumber ?? 1, $0.track ?? 0, $0.id) < ($1.discNumber ?? 1, $1.track ?? 0, $1.id)
                   }, records: records) ?? tracks.first?.artist ?? "アーティスト不明",
                   tracks: tracks.sorted {
@@ -246,7 +259,7 @@ final class Library: ObservableObject {
                       if ($0.track ?? 0) != ($1.track ?? 0) { return ($0.track ?? 0) < ($1.track ?? 0) }
                       return $0.title.localizedStandardCompare($1.title) == .orderedAscending
                   }, artwork: organization.flatMap { images?.coverAsset(for: key, in: $0) },
-                  detailArtist: organization?.artistCredit(for: tracks, records: records, abbreviatingMultipleArtists: true)
+                  detailArtist: albumArtists[key] ?? organization?.artistCredit(for: tracks, records: records, abbreviatingMultipleArtists: true)
                     ?? (Set(tracks.compactMap(\.artist).filter { !$0.isEmpty }).count > 1 ? "V.A." : tracks.first?.artist))
         }.sorted {
             let titleOrder = $0.title.localizedStandardCompare($1.title)
@@ -294,10 +307,21 @@ final class Library: ObservableObject {
         }
         catalogTracks = tracks.filter { !hiddenIDs.contains($0.albumKey) }
         tracksByArtist = Dictionary(grouping: catalogTracks) { $0.artist ?? "アーティスト不明" }
+#if os(macOS)
+        if musicFolder != nil {
+            for album in albums {
+                let guests = album.tracks.filter { $0.artist != album.artist }
+                if !guests.isEmpty { tracksByArtist[album.artist, default: []].append(contentsOf: guests) }
+            }
+        }
+#endif
         artistNames = tracksByArtist.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         albumsByArtist = [:]
         for album in albums {
             var credits = Set(album.tracks.map { $0.artist ?? "アーティスト不明" })
+#if os(macOS)
+            if musicFolder != nil { credits.insert(album.artist) }
+#endif
             if let artist = album.detailArtist, artist != "V.A." { credits.insert(artist) }
             for artist in credits {
                 albumsByArtist[artist, default: []].append(album)
@@ -424,9 +448,29 @@ final class Library: ObservableObject {
 
     private func runRestore() async {
         defer { restoreTask = nil }
+#if os(macOS)
+        defer { restoringSession = false }
+        let files = localStore
+        let generation = catalogGeneration
+        if let data = try? await CatalogStorage.shared.perform({ try files.database().musicFolderBookmark() }) {
+            guard generation == catalogGeneration else { return }
+            restoredLibrary = true
+            do {
+                let url = try await CatalogStorage.shared.perform { try MusicFolderAccess.resolve(data) }
+                guard generation == catalogGeneration else { return }
+                await openMusicFolder(url)?.value
+            } catch {
+                guard generation == catalogGeneration else { return }
+                folderSetup = .failure("前回の音楽フォルダを開けません")
+            }
+            return
+        }
+#endif
         repeat {
             restoreRequested = false
+#if os(iOS)
             restoringSession = false
+#endif
             let restored = await transfer.restoreHost()
             if transfer.usesHostCatalog {
                 if localCatalog?.source != .host { await openSavedLocalLibrary() }
@@ -439,10 +483,93 @@ final class Library: ObservableObject {
     }
 
     func reload() {
+#if os(macOS)
+        if let musicFolder {
+            openMusicFolder(musicFolder.access.url)
+            return
+        }
+#endif
         guard !transfer.retainsHostCatalog else { return }
         transfer.connectionEvent("library_reload_called")
         transfer.refreshRequested()
     }
+
+#if os(macOS)
+    @discardableResult
+    func openMusicFolder(_ url: URL) -> Task<Void, Never>? {
+        guard folderTask == nil else { return nil }
+        let access = MusicFolderAccess(url)
+        let name = url.lastPathComponent
+        folderSetup = .scanning(name: name, done: 0, total: 0)
+        let task = Task {
+            defer { folderTask = nil }
+            do {
+                let folder = try await MusicFolder.scan(access) { done, total in
+                    self.folderSetup = .scanning(name: name, done: done, total: total)
+                }
+                try Task.checkCancellation()
+                guard !folder.tracks.isEmpty else { folderSetup = .empty(name); return }
+                let bookmark = try await CatalogStorage.shared.perform { try access.bookmark() }
+                try await transfer.selectMusicFolder(bookmark) { self.applyFolder(folder) }
+            } catch {
+                folderSetup = isHostCancellation(error) ? nil : .failure("「\(name)」を開けません")
+            }
+        }
+        folderTask = task
+        return task
+    }
+
+    func cancelFolderSetup() {
+        if let folderTask { folderTask.cancel() }
+        else { folderSetup = nil }
+    }
+
+    private func applyFolder(_ folder: MusicFolder) {
+        let sameFolder = musicFolder?.id == folder.id
+        inventoryTask?.cancel()
+        catalogGeneration = UUID()
+        pendingLocalPlaybackTrack = nil
+        transfer.cancelSavePreparations()
+        if !sameFolder || current.map({ folder.files[$0.id] == nil }) == true {
+            stop()
+            current = nil
+            queue = []
+            orderedQueue = []
+            restoredPlaybackLibrary = nil
+        }
+        if !sameFolder {
+            search = ""
+            playbackFailure = nil
+            failedDiagnosticID = nil
+            localCopiesToRemove = []
+            navigate(.albums)
+        }
+        localCatalog = nil
+        playlistTracksByIdentity = [:]
+        localFiles = [:]
+        managedTracks = []
+        musicFolder = folder
+        transfer.diagnosticLibraryID = folder.id
+        applyingPreparedCatalog = true
+        tracks = folder.tracks
+        applyingPreparedCatalog = false
+        applyAlbums(folder.albums)
+        if let selectedAlbum, album(id: selectedAlbum) == nil { self.selectedAlbum = nil }
+        if let selectedArtist, albums(for: selectedArtist).isEmpty { self.selectedArtist = nil }
+        artworkURLs = folder.artwork
+        connected = true
+        restoredLibrary = true
+        refreshing = false
+        folderSetup = nil
+        message = nil
+        restorePlayback()
+    }
+
+    func controlsFolderAlbum(_ tracks: [Track]) -> Bool {
+        guard musicFolder != nil, let current, tracks.first?.albumKey == current.albumKey else { return false }
+        return orderedQueue.elementsEqual(tracks) { $0.id == $1.id }
+    }
+#endif
 
     private func applyLocal(_ prepared: PreparedLocalCatalog) throws {
         inventoryTask?.cancel()
@@ -458,6 +585,16 @@ final class Library: ObservableObject {
             queue = []
             orderedQueue = []
         }
+#if os(macOS)
+        if musicFolder != nil {
+            search = ""
+            restoredPlaybackLibrary = nil
+            playbackFailure = nil
+            failedDiagnosticID = nil
+            musicFolder = nil
+        }
+        if !sameLibrary { cancelFolderSetup() }
+#endif
         localCatalog = catalog
         transfer.diagnosticLibraryID = catalog.id
         transfer.connectionEvent("library_selected")
@@ -626,7 +763,7 @@ final class Library: ObservableObject {
         if diagnostic == nil || diagnosticFailed {
             let entry = localCatalog?.entries.first { $0.track.id == current.id }
             diagnostic = diagnostics.begin(title: current.title, track: current.id,
-                sha256: entry?.sha256, library: localCatalog?.id, retryOf: retryOf)
+                sha256: entry?.sha256, library: playbackLibraryID, retryOf: retryOf)
             diagnostic?.record("environment", "runtime", fields: ["bundle_id": Bundle.main.bundleIdentifier ?? "unknown",
                 "app_path": Bundle.main.bundleURL.path, "settings_root": localStore.root.path,
                 "catalog_path": localStore.root.appendingPathComponent("catalog.sqlite").path])
@@ -679,6 +816,14 @@ final class Library: ObservableObject {
             do {
                 await preceding?.value
                 try Task.checkCancellation()
+#if os(macOS)
+                if let musicFolder {
+                    guard let url = musicFolder.files[current.id] else { throw CocoaError(.fileNoSuchFile) }
+                    guard playbackRequest == request, wantsPlayback else { return }
+                    preparePlayer(url, at: duration > 0 && position >= duration ? 0 : position)
+                    return
+                }
+#endif
                 let url = try await transfer.playbackFile(current, diagnostic: trace, allowAcquisition: !backgrounded) { [weak self] phase in
                     guard let self, self.playbackRequest == request, self.wantsPlayback else { return }
                     self.playbackPreparation = phase
@@ -935,7 +1080,7 @@ final class Library: ObservableObject {
     }
 
     func persistPlayback() {
-        guard !restoringPlayback, let id = localCatalog?.id, let current else { return }
+        guard !restoringPlayback, let id = playbackLibraryID, let current else { return }
         do {
             let snapshot = PlaybackSnapshot(queueSelection: currentIndex, library: id, current: current, position: position, duration: duration,
                 queue: queue, orderedQueue: orderedQueue, shuffled: shuffled, repeatMode: repeatMode)
@@ -945,7 +1090,7 @@ final class Library: ObservableObject {
     }
 
     private func restorePlayback() {
-        guard let id = localCatalog?.id, restoredPlaybackLibrary != id else { return }
+        guard let id = playbackLibraryID, restoredPlaybackLibrary != id else { return }
         restoredPlaybackLibrary = id
         let url = localStore.root.appendingPathComponent("playback.json")
         guard FileManager.default.fileExists(atPath: url.path) else { return }
@@ -956,6 +1101,9 @@ final class Library: ObservableObject {
             restoringPlayback = true
             defer { restoringPlayback = false }
             let latest = Dictionary(uniqueKeysWithValues: tracks.map { ($0.id, $0) })
+#if os(macOS)
+            if musicFolder != nil && latest[saved.current.id] == nil { return }
+#endif
             queue = saved.queue.map { latest[$0.id] ?? $0 }
             orderedQueue = saved.orderedQueue.map { latest[$0.id] ?? $0 }
             shuffled = saved.shuffled
@@ -988,6 +1136,10 @@ final class Library: ObservableObject {
         managedTracks = []
         localCatalog = nil
         stop()
+#if os(macOS)
+        cancelFolderSetup()
+        musicFolder = nil
+#endif
         current = nil
         restoredPlaybackLibrary = nil
         try? FileManager.default.removeItem(at: localStore.root.appendingPathComponent("playback.json"))

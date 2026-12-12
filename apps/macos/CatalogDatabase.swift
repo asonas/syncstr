@@ -118,6 +118,9 @@ final class CatalogDatabase {
         do {
             let version = try rows("PRAGMA user_version").first?.first ?? nil
             guard let version, let number = Int(version), (0...10).contains(number) else { throw LocalMusicError.invalidData }
+#if os(macOS)
+            try execute("CREATE TABLE IF NOT EXISTS music_folder (singleton INTEGER PRIMARY KEY CHECK(singleton = 1), bookmark TEXT NOT NULL)")
+#endif
             if number == 10 {
                 let required: Set<String> = ["device_transfer_settings", "verified_audio_files", "retained_host_catalog",
                     "host_connection", "host_entries", "host_playlists", "shared_audio_saves", "received_files"]
@@ -336,10 +339,30 @@ final class CatalogDatabase {
         }
     }
 
+#if os(macOS)
+    func musicFolderBookmark() throws -> Data? {
+        guard let value = try rows("SELECT bookmark FROM music_folder").first?.first ?? nil else { return nil }
+        guard let data = Data(base64Encoded: value) else { throw LocalMusicError.invalidData }
+        return data
+    }
+
+    // Retain the host snapshot and saved audio. Only the selected source changes.
+    func selectMusicFolder(_ bookmark: Data) throws {
+        try transaction {
+            try retainHost()
+            try execute("INSERT OR REPLACE INTO music_folder VALUES(1, ?)", [bookmark.base64EncodedString()])
+        }
+    }
+#endif
+
+    private func retainHost() throws {
+        try execute("INSERT OR REPLACE INTO retained_host_catalog(library,header,address) SELECT library,header,address FROM host_connection WHERE header IS NOT NULL")
+        try execute("DELETE FROM host_connection")
+    }
+
     func forgetHost() throws -> String? {
         try transaction {
-            try execute("INSERT OR REPLACE INTO retained_host_catalog(library,header,address) SELECT library,header,address FROM host_connection WHERE header IS NOT NULL")
-            try execute("DELETE FROM host_connection")
+            try retainHost()
             return try retainedHostLibrary()
         }
     }
@@ -351,6 +374,9 @@ final class CatalogDatabase {
             var header = update.catalog
             header.entries = []
             try execute("DELETE FROM retained_host_catalog")
+#if os(macOS)
+            try execute("DELETE FROM music_folder")
+#endif
             try execute("INSERT OR REPLACE INTO host_connection(singleton,address,library,name,hosts,etag,marker,header,host_switch,refreshed_at) VALUES(1,?,?,?,?,?,?,?,?,?)",
                         [connection.address.origin.absoluteString, connection.library, header.name, hosts, update.etag, update.marker,
                          String(decoding: try JSONEncoder().encode(header), as: UTF8.self), update.hostSwitch, String(refreshedAt.timeIntervalSince1970)])

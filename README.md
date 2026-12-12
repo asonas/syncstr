@@ -6,11 +6,11 @@ Native players for a music library you manage yourself.
 
 The macOS, iPhone, Windows GPUI and Android apps read a host's `/api/v1` over HTTPS. Enter the host address on each device and confirm the library. The tailnet policy controls access. See [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md) for the decision and the [private network design](docs/private-network-architecture.md) for planned mirror support.
 
-- **macOS:** Browse albums, artists, tracks, and host playlists. Search, play, seek, or save music for offline listening.
+- **macOS:** Choose a music folder to play files in place, or connect to a host. Browse albums, artists, tracks, and host playlists. Save host tracks for offline listening.
 - **iPhone and iPad:** Browse and play the host library. Playback supports background audio and lock-screen controls.
 - **Android:** [Open a host library](apps/android/README.md), browse, search, queue songs and save tracks or albums. Device checks for the Host API client are pending.
 - **Offline listening on Apple platforms:** The last host catalog and saved audio remain available after disconnect. Pending saves survive restarts. Settings groups the library connection, saved music, and the playback cache; see [Settings](DESIGN.md#settings).
-- **Earlier local libraries on Apple platforms:** The apps no longer play a local folder or imported files. On the first launch after updating, they remove that catalog and any imported audio that no host entry or saved track shares. Installs that still kept only the older `catalog.json` keep their imported audio files. **Delete all saved music** in Settings removes them along with saved music; it is available once at least one track is saved.
+- **Earlier local libraries on Apple platforms:** When upgrading from an earlier folder or import library, both apps remove that catalog and any imported audio that no host entry or saved track shares. Installs that still kept only the older `catalog.json` keep their imported audio files. **Delete all saved music** in Settings removes them along with saved music; it is available once at least one track is saved. On Mac, select a folder again to listen to its originals.
 
 Start with the [macOS guide](apps/macos/README.md) or [iPhone guide](apps/ios/README.md) for build and verification steps. [Issue #11](https://github.com/asonas/syncstr/issues/11) records implementation milestones; the [Syncstr project in Linear](docs/agents/issue-tracker.md) tracks follow-up work. Record local builds, distribution, and device verification separately.
 

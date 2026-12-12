@@ -262,7 +262,19 @@ final class LocalTransfer: ObservableObject {
         }
     }
 
-    private func finishHostDisconnect(retained: String?) async {
+#if os(macOS)
+    func selectMusicFolder(_ bookmark: Data, publish: @escaping @MainActor () -> Void) async throws {
+        _ = try await runHostOperation {
+            let files = self.store
+            try await CatalogStorage.shared.commit { try files.database().selectMusicFolder(bookmark) }
+            self.resetHost(retained: nil)
+            publish()
+            return .updated
+        }
+    }
+#endif
+
+    private func resetHost(retained: String?) {
         cancelActiveConnection(reason: "disconnect_host")
         stopSaveWorker()
         stopHostPlayback()
@@ -279,6 +291,10 @@ final class LocalTransfer: ObservableObject {
         retainedHostLibrary = retained
         status = nil
         onHostPlaylists?([], [])
+    }
+
+    private func finishHostDisconnect(retained: String?) async {
+        resetHost(retained: retained)
         await onHostDisconnected?()
         resumeSaves()
     }

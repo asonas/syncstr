@@ -210,5 +210,34 @@ struct LibraryCheck {
         try require(mediaPlayers.allSatisfy { $0.rate == 0 })
         try require(localFiles.load()?.entries.count == 3)
         print("PASS: real AVPlayer advances, stops, restarts, and releases playback on library closure")
+
+        let collection = folder.appendingPathComponent("Collection")
+        try FileManager.default.createDirectory(at: collection, withIntermediateDirectories: true)
+        let original = collection.appendingPathComponent("First.wav")
+        try silence(at: original, frames: 32000)
+        let digest = try LocalMusicStore.digest(file: original)
+        await library.openMusicFolder(collection)?.value
+        try require(library.musicFolder != nil && library.tracks.count == 1)
+        let localAlbum = library.albums[0]
+        library.startAlbum(localAlbum.tracks)
+        try await wait("Folder track did not play") { library.playing && library.position > 0 }
+        try require(library.controlsFolderAlbum(localAlbum.tracks))
+        let localPlayer = mediaPlayers.last!
+        let asset = localPlayer.currentItem?.asset as? AVURLAsset
+        try require(asset?.url.resolvingSymlinksInPath() == original.resolvingSymlinksInPath())
+        library.togglePlayback()
+        try await wait("Folder pause failed") { !library.playing }
+        let paused = library.position
+        library.togglePlayback()
+        try await wait("Folder resume failed") { library.playing && library.position > paused }
+        try require(mediaPlayers.last === localPlayer)
+        library.pause()
+        let restored = Library(localStore: localFiles)
+        await restored.restoreLibrary()
+        try require(!restored.playing && restored.current?.id == library.current?.id && restored.position == library.position)
+        try require(try LocalMusicStore.digest(file: original) == digest)
+        print("PASS: folder playback uses the original file and restores the paused queue after relaunch")
+        restored.closeLibrary()
+        library.closeLibrary()
     }
 }

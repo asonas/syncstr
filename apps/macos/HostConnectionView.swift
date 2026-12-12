@@ -6,11 +6,8 @@ import VisionKit
 
 final class HostSetupRequest: ObservableObject, Identifiable {
     @Published var input: HostInput?
-    let showsSettings: Bool
-
-    init(input: HostInput? = nil, showsSettings: Bool = false) {
+    init(input: HostInput? = nil) {
         self.input = input
-        self.showsSettings = showsSettings
     }
 }
 
@@ -28,9 +25,29 @@ struct HostConnectionView: View {
 #if os(iOS)
     @State private var scanning = false
     @State private var cameraDenied = false
+#else
+    @State private var showingHelp = false
+    @FocusState private var editingAddress: Bool
 #endif
 
     var body: some View {
+        connection
+            .interactiveDismissDisabled(submitting)
+            .onReceive(request.$input) { input in
+                guard let input else { return }
+#if os(iOS)
+                scanning = false
+#else
+                guard !submitting else { return }
+                showingHelp = false
+#endif
+                read(input)
+            }
+            .onDisappear { reading?.cancel() }
+    }
+
+#if os(iOS)
+    private var connection: some View {
         NavigationStack {
             Form {
                 switch flow.phase {
@@ -58,10 +75,6 @@ struct HostConnectionView: View {
                 }
             }
         }
-        .interactiveDismissDisabled(submitting)
-#if os(macOS)
-        .frame(minWidth: 440, minHeight: 300)
-#else
         .sheet(isPresented: $scanning) {
             NavigationStack {
                 PairingScanner(onFailure: { scanning = false; flow.scannerFailed() }) { value in
@@ -72,30 +85,99 @@ struct HostConnectionView: View {
                 .toolbar { Button("キャンセル") { scanning = false } }
             }
         }
-#endif
-        .onReceive(request.$input) { input in
-            guard let input else { return }
-#if os(iOS)
-            scanning = false
-#endif
-            read(input)
+    }
+#else
+    @ViewBuilder private var connection: some View {
+        if showingHelp {
+            SetupGuide(sharing: false) { showingHelp = false }
+        } else {
+            VStack(alignment: .leading, spacing: 32) {
+                switch flow.phase {
+                case .entry: addressForm()
+                case .failure(let message): addressForm(error: message)
+                case .reading:
+                    ProgressView("ライブラリの情報を読み込み中…").frame(maxWidth: .infinity)
+                    HStack { Spacer(); cancelButton }
+                case .confirmation(let address, let info): confirmation(address, info: info, replacing: false)
+                case .replacement(let address, let info): confirmation(address, info: info, replacing: true)
+                case .connecting, .connected:
+                    ProgressView("ライブラリに接続中…").frame(maxWidth: .infinity)
+                }
+            }
+            .font(.system(size: 14)).padding(32)
+            .frame(width: 496).frame(minHeight: 340)
         }
-        .onDisappear { reading?.cancel() }
     }
 
+    private var cancelButton: some View {
+        Button("キャンセル") { reading?.cancel(); dismiss() }
+            .buttonStyle(OnboardingButton(width: 112, primary: false)).keyboardShortcut(.cancelAction)
+    }
+
+    @ViewBuilder private func addressForm(error: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("ライブラリに接続").font(.system(size: 20, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text("音楽を管理している端末のアドレスを入力してください。").foregroundStyle(Studio.fog)
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            Text("ホストのアドレス").font(.system(size: 12)).foregroundStyle(Studio.fog)
+            TextField("ホストのアドレス", text: $address, prompt: Text("music.example.ts.net"))
+                .labelsHidden().textFieldStyle(.roundedBorder).controlSize(.extraLarge)
+                .focused($editingAddress).task { editingAddress = true }
+            if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            Button("別の端末のライブラリを開く方法") { showingHelp = true }
+                .buttonStyle(.link).foregroundStyle(Studio.signal)
+        }
+        HStack(spacing: 8) {
+            Spacer()
+            cancelButton
+            Button("ライブラリを確認") { read(.text(address)) }
+                .buttonStyle(OnboardingButton(width: 152)).keyboardShortcut(.defaultAction)
+                .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    @ViewBuilder private func confirmation(_ host: HostAddress, info: HostLibraryInfo, replacing: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(replacing ? "ライブラリを置き換えますか？" : "「\(info.name)」に接続しますか？")
+                .font(.system(size: 20, weight: .semibold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+            Text(replacing ? "このMacに表示するライブラリを「\(info.name)」に置き換えます。"
+                 : "接続すると、このMacで「\(info.name)」の曲を聴けます。")
+                .foregroundStyle(Studio.fog).lineLimit(3)
+        }
+        HStack(spacing: 16) {
+            MacIcon("layers", size: 24).foregroundStyle(Studio.signal)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(info.name).fontWeight(.medium)
+                Text(host.displayName).foregroundStyle(Studio.fog)
+            }.lineLimit(2).textSelection(.enabled).help("\(info.name)\n\(host.displayName)")
+        }
+        .padding(16).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+        .background(Studio.carbon, in: RoundedRectangle(cornerRadius: 8))
+        HStack(spacing: 8) {
+            Button("アドレスを編集") { flow.editAddress() }.buttonStyle(.link).foregroundStyle(Studio.signal)
+            Spacer()
+            cancelButton
+            if replacing {
+                Button("置き換える", role: .destructive) { confirm(replacing: true) }.controlSize(.large)
+            } else {
+                Button("接続") { confirm() }.buttonStyle(OnboardingButton(width: 92)).keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+#endif
+
+#if os(iOS)
     @ViewBuilder private var entry: some View {
         Section("ホストのアドレス") {
             TextField("ホストのアドレス", text: $address, prompt: Text("music.example.ts.net"))
                 .labelsHidden()
-#if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-#endif
                 .onSubmit { read(.text(address)) }
             Button("ライブラリを確認") { read(.text(address)) }.disabled(address.isEmpty)
         }
-#if os(iOS)
         if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
             Button("QRコードを読み取る") {
                 Task {
@@ -107,8 +189,8 @@ struct HostConnectionView: View {
         if cameraDenied || AVCaptureDevice.authorizationStatus(for: .video) == .denied {
             Text("アドレスを入力するか、設定でカメラへのアクセスを許可してください。")
         }
-#endif
     }
+#endif
 
     private func read(_ input: HostInput) {
         switch input {

@@ -202,6 +202,93 @@ final class HostAPITests: XCTestCase {
         return try HostReply(data: JSONSerialization.data(withJSONObject: object))
     }
 
+#if os(macOS)
+    func testMissingFolderOffersRecoveryAndDoesNotDiscardTheSelectedSource() async throws {
+        let files = store()
+        let library = makeLibrary(localStore: files)
+        await library.restoreLibrary()
+        XCTAssertFalse(library.connected)
+        XCTAssertNil(library.folderSetup)
+        let folder = files.root.appendingPathComponent("Collection")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "untagged", withExtension: "m4a"))
+        try FileManager.default.copyItem(at: fixture, to: folder.appendingPathComponent("First.m4a"))
+        await library.openMusicFolder(folder)?.value
+        let bookmark = try XCTUnwrap(files.database().musicFolderBookmark())
+        try FileManager.default.removeItem(at: folder)
+        let relaunched = makeLibrary(localStore: files)
+        await relaunched.restoreLibrary()
+        XCTAssertFalse(relaunched.connected)
+        XCTAssertFalse(relaunched.restoringSession)
+        guard case .failure = relaunched.folderSetup else { return XCTFail("Expected a folder access error") }
+        relaunched.cancelFolderSetup()
+        await relaunched.restoreLibrary()
+        XCTAssertNil(relaunched.folderSetup)
+        XCTAssertEqual(try files.database().musicFolderBookmark(), bookmark)
+    }
+
+    func testFolderAndHostSwitchOnlyAfterSuccessfulSetup() async throws {
+        let (catalog, _, _) = try fixture()
+        let files = store()
+        let address = try HostAddress("https://music.example.test")
+        let config = configuration { _ in catalog }
+        let library = makeLibrary(localStore: files, hostConfiguration: config)
+        let transfer = library.transfer
+        _ = try await transfer.confirmHost(address, information: hostInformation(address))
+        let original = library.tracks
+        let folder = files.root.appendingPathComponent("Collection")
+        let album = folder.appendingPathComponent("Album")
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+        let broken = album.appendingPathComponent("broken.mp3")
+        try Data([1, 2, 3]).write(to: broken)
+        await library.openMusicFolder(folder)?.value
+        guard case .empty("Collection") = library.folderSetup else { return XCTFail("Expected recovery actions") }
+        XCTAssertEqual(library.tracks, original)
+        XCTAssertEqual(try files.database().hostConnection()?.address, address)
+        XCTAssertNil(try files.database().musicFolderBookmark())
+
+        for suffix in ["mp3", "m4a", "flac"] {
+            let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "untagged", withExtension: suffix))
+            try FileManager.default.copyItem(at: fixture, to: album.appendingPathComponent("Track \(suffix).\(suffix)"))
+        }
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("link.mp3"),
+                                                  withDestinationURL: album.appendingPathComponent("Track mp3.mp3"))
+        let pending = library.openMusicFolder(folder)
+        library.cancelFolderSetup()
+        await pending?.value
+        XCTAssertNil(library.folderSetup)
+        XCTAssertEqual(library.tracks, original)
+        XCTAssertNil(try files.database().musicFolderBookmark())
+
+        await library.openMusicFolder(folder)?.value
+        XCTAssertNil(library.folderSetup)
+        XCTAssertNil(transfer.hostConnection)
+        XCTAssertTrue(library.playlists.isEmpty)
+        XCTAssertFalse(library.showsOfflineSaveControls)
+        XCTAssertEqual(library.albums.map(\.title), ["Album"])
+        XCTAssertEqual(library.tracks.map(\.title), ["Track flac", "Track m4a", "Track mp3"])
+        XCTAssertTrue(library.tracks.allSatisfy { !library.canRemoveLocalCopy($0) })
+        XCTAssertEqual(try files.database().retainedHostLibrary(), libraryID)
+        _ = try XCTUnwrap(files.database().musicFolderBookmark())
+        let relaunched = makeLibrary(localStore: files, hostConfiguration: config)
+        await relaunched.restoreLibrary()
+        let selected = try XCTUnwrap(files.database().musicFolderBookmark())
+        XCTAssertEqual(relaunched.musicFolder?.name, "Collection")
+        XCTAssertEqual(relaunched.tracks, library.tracks)
+        let empty = files.root.appendingPathComponent("Empty")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        await relaunched.openMusicFolder(empty)?.value
+        XCTAssertEqual(relaunched.musicFolder?.name, "Collection")
+        XCTAssertEqual(try files.database().musicFolderBookmark(), selected)
+        relaunched.cancelFolderSetup()
+        _ = try await relaunched.transfer.confirmHost(address, information: hostInformation(address))
+        XCTAssertNil(relaunched.musicFolder)
+        XCTAssertNil(try files.database().musicFolderBookmark())
+        XCTAssertEqual(relaunched.tracks, original)
+        XCTAssertTrue(relaunched.showsOfflineSaveControls)
+    }
+#endif
+
     func testAddressScanAndLinkOnlyReadInformationUntilConfirmed() async throws {
         let link = try XCTUnwrap(URL(string: "syncstr://open?host=https%3A%2F%2Fmusic.example.test%3A8441&extra=1"))
         let reply = try informationReply(library: libraryID)
