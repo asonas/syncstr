@@ -118,7 +118,7 @@ impl Reader {
                             cx.notify();
                         },
                     )));
-                } else {
+                } else if !self.local() {
                     let saved = self.saved(&t);
                     let pending = self.pending(&t);
                     let job = SaveJob::new("曲", std::slice::from_ref(&t));
@@ -276,6 +276,35 @@ impl Reader {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let c = self.palette;
+        if self.local() {
+            let current = tracks
+                .iter()
+                .enumerate()
+                .any(|(i, t)| self.is_current(t, i))
+                && matches!(self.playback, Playback::Playing | Playback::Paused);
+            let (label, symbol) = if current && matches!(self.playback, Playback::Playing) {
+                ("一時停止", "filled-pause")
+            } else {
+                ("再生", "filled-play")
+            };
+            return button("play-all", label)
+                .gap_2()
+                .w(px(128.))
+                .h(px(36.))
+                .bg(rgb(BLUE))
+                .text_color(rgb(0xffffff))
+                .child(icon(symbol, 16., 0xffffff))
+                .child(label)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if current {
+                        this.toggle();
+                    } else {
+                        this.start(tracks.clone(), 0, false);
+                    }
+                    cx.notify();
+                }))
+                .into_any_element();
+        }
         let scope = if matches!(self.page, Page::Playlist(_)) {
             "プレイリスト"
         } else {

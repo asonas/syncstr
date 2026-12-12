@@ -232,7 +232,7 @@ impl Reader {
                     .gap_5()
                     .px_8()
                     .pb_8()
-                    .when(i == 0, |s| s.pt_8());
+                    .when(i == 0, |s| s.pt(px(if self.local() { 8. } else { 32. })));
                 for id in ids.clone() {
                     let album = &lib.albums[id];
                     let key = album.id.clone();
@@ -376,6 +376,9 @@ impl Reader {
                     .text_size(px(12.))
                     .when(
                         !self.tracks.is_empty()
+                            && !(self.local()
+                                && matches!(self.page, Page::Album(_))
+                                && self.query.is_empty())
                             && !self.show_lyrics
                             && !matches!(self.page, Page::Artists | Page::Home),
                         |s| {
@@ -465,6 +468,10 @@ impl Reader {
             Page::Now => self.album_for(&tracks[self.queue.current]),
             _ => None,
         };
+        let year = origin
+            .as_ref()
+            .and_then(|id| lib.albums.iter().find(|a| a.id == *id))
+            .and_then(|a| self.year(a));
         let mut metadata = div()
             .min_w_0()
             .flex()
@@ -509,7 +516,11 @@ impl Reader {
                     button("show-artist", artist.clone())
                         .max_w_full()
                         .when(wide, |s| s.justify_start())
-                        .text_color(rgb(c.accent))
+                        .text_color(rgb(if self.local() && !now {
+                            c.secondary
+                        } else {
+                            c.accent
+                        }))
                         .child(name)
                         .on_click(cx.listener(move |this, _, w, cx| {
                             this.show_artist(artist.clone(), origin.clone(), w, cx)
@@ -523,10 +534,19 @@ impl Reader {
             metadata = metadata.child(self.full_controls(cx));
         } else {
             let mut info = format!("{}曲", tracks.len());
+            if self.local()
+                && let Some(year) = year
+            {
+                info = format!("{year}年  ·  {info}");
+            }
             if let Some(total) = tracks.iter().map(|t| t.seconds).sum::<Option<u64>>()
                 && total > 0
             {
-                info.push_str(&format!("  ·  {}分{}秒", total / 60, total % 60));
+                if self.local() && total >= 60 {
+                    info.push_str(&format!("  ·  {}分", total / 60));
+                } else {
+                    info.push_str(&format!("  ·  {}分{}秒", total / 60, total % 60));
+                }
             }
             metadata = metadata
                 .child(
@@ -544,7 +564,7 @@ impl Reader {
             .w_full()
             .flex()
             .px_8()
-            .pb_5()
+            .pb(px(if self.local() && !now { 32. } else { 20. }))
             .when(wide, |s| s.gap_8())
             .when(!wide, |s| s.flex_col().items_center().gap_4())
             .child(art)
@@ -679,6 +699,7 @@ impl Reader {
                             .child(icon(
                                 if current {
                                     match self.playback {
+                                        Playback::Playing if self.local() => "filled-play",
                                         Playback::Playing => "activity",
                                         Playback::Preparing => "refresh",
                                         Playback::Paused => "filled-pause",
@@ -723,7 +744,13 @@ impl Reader {
         if !stacked {
             line = line.child(
                 div()
-                    .w(relative(0.24))
+                    .w(relative(
+                        if self.local() && matches!(self.page, Page::Album(_)) {
+                            0.4
+                        } else {
+                            0.24
+                        },
+                    ))
                     .text_size(px(13.))
                     .text_color(rgb(secondary))
                     .when(songs, |s| s.truncate())

@@ -55,7 +55,19 @@ impl Reader {
             .min_h_0()
             .overflow_y_scroll()
             .px_2()
-            .pt_4();
+            .pt(px(if self.local() { 48. } else { 16. }));
+        if self.local() {
+            menu = menu.child(section("ライブラリ")).child(
+                row(
+                    "recent".into(),
+                    "最近追加した項目".into(),
+                    "clock",
+                    *active == Page::Recent,
+                    0,
+                )
+                .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::Recent, w, cx))),
+            );
+        }
         for (page, name, symbol) in [
             (Page::Home, "ライブラリ", "folder"),
             (Page::Favorites, "お気に入り", "favorite"),
@@ -66,11 +78,57 @@ impl Reader {
             (Page::Songs, "曲", "music"),
             (Page::Hidden, "非表示にしたアルバム", "eye-off"),
         ] {
+            if self.local()
+                && matches!(
+                    page,
+                    Page::Saved | Page::Home | Page::Favorites | Page::History
+                )
+            {
+                continue;
+            }
             menu = menu.child(
                 row(symbol.into(), name.to_string(), symbol, *active == page, 0).on_click(
                     cx.listener(move |this, _, w, cx| this.navigate(page.clone(), w, cx)),
                 ),
             );
+        }
+        if self.local() {
+            menu = menu
+                .child(section("このPC"))
+                .child(
+                    button("settings", "ライブラリ設定")
+                        .w_full()
+                        .h(px(32.))
+                        .px_2()
+                        .gap_2()
+                        .hover(|s| s.bg(rgb(c.control)))
+                        .child(icon("folder", 20., c.accent))
+                        .child(div().flex_1().min_w_0().truncate().child(self.name.clone()))
+                        .child(icon("settings", 20., c.secondary))
+                        .on_click(
+                            cx.listener(|this, _, w, cx| this.navigate(Page::Settings, w, cx)),
+                        ),
+                )
+                .child(
+                    row(
+                        "favorites".into(),
+                        "お気に入り".into(),
+                        "favorite",
+                        *active == Page::Favorites,
+                        0,
+                    )
+                    .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::Favorites, w, cx))),
+                )
+                .child(
+                    row(
+                        "listening-history".into(),
+                        "最近再生した項目".into(),
+                        "clock",
+                        *active == Page::History,
+                        0,
+                    )
+                    .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::History, w, cx))),
+                );
         }
         if !self.library.playlists.is_empty() {
             menu = menu.child(section("プレイリスト"));
@@ -152,18 +210,20 @@ impl Reader {
                             cx.notify()
                         })),
                     )
-                    .child(
-                        row(
-                            "settings".into(),
-                            "設定".into(),
-                            "settings",
-                            self.page == Page::Settings,
-                            0,
+                    .when(!self.local(), |s| {
+                        s.child(
+                            row(
+                                "settings".into(),
+                                "設定".into(),
+                                "settings",
+                                self.page == Page::Settings,
+                                0,
+                            )
+                            .on_click(
+                                cx.listener(|this, _, w, cx| this.navigate(Page::Settings, w, cx)),
+                            ),
                         )
-                        .on_click(
-                            cx.listener(|this, _, w, cx| this.navigate(Page::Settings, w, cx)),
-                        ),
-                    ),
+                    }),
             )
             .into_any_element()
     }
@@ -294,106 +354,6 @@ impl Reader {
         menu.into_any_element()
     }
 
-    fn settings(&self, cx: &mut Context<Self>) -> AnyElement {
-        let c = self.palette;
-        let mut panel = div()
-            .w_full()
-            .max_w(px(460.))
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(c.accent))
-                    .child("Syncstr"),
-            )
-            .child(
-                div()
-                    .text_2xl()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(if self.fatal {
-                        "ライブラリを開けません"
-                    } else if self.confirm.is_some() {
-                        "このライブラリを開きますか？"
-                    } else if self.host.is_empty() {
-                        "ホストに接続"
-                    } else {
-                        "ライブラリ設定"
-                    }),
-            );
-        if !self.fatal {
-            let confirm = self.confirm.is_some();
-            if let Some((address, info)) = &self.confirm {
-                panel = panel
-                    .child(info.name.clone())
-                    .child(div().text_color(rgb(c.secondary)).child(address.clone()));
-            } else {
-                if !self.host.is_empty() {
-                    panel =
-                        panel.child(format!("{}  ·  {}曲", self.name, self.library.tracks.len()));
-                }
-                panel = panel
-                    .child(
-                        div()
-                            .text_color(rgb(c.secondary))
-                            .child("Tailscaleで接続するホストのHTTPSアドレス"),
-                    )
-                    .child(self.address.clone());
-            }
-            if !self.busy {
-                let label = if confirm {
-                    "ライブラリを開く"
-                } else {
-                    "ホストを確認"
-                };
-                let mut actions = div().flex().gap_2();
-                if confirm {
-                    actions = actions.child(
-                        button("change", "アドレスを変更")
-                            .h(px(36.))
-                            .px_4()
-                            .bg(rgb(c.control))
-                            .child("アドレスを変更")
-                            .on_click(cx.listener(|this, _, w, cx| {
-                                this.confirm = None;
-                                this.message.clear();
-                                w.focus(&this.address.read(cx).focus.clone(), cx);
-                                cx.notify();
-                            })),
-                    );
-                }
-                panel = panel.child(
-                    actions.child(
-                        button("connect", label)
-                            .bg(rgb(BLUE))
-                            .text_color(rgb(0xffffff))
-                            .px_4()
-                            .h(px(36.))
-                            .child(label)
-                            .on_click(cx.listener(|this, _, _, cx| this.connect(cx))),
-                    ),
-                );
-            }
-        }
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .px_8()
-            .child(panel)
-            .into_any_element()
-    }
-    fn connect(&mut self, cx: &mut Context<Self>) {
-        if let Some((url, info)) = &self.confirm {
-            self.command(Command::Connect(url.clone(), info.library.clone()))
-        } else {
-            self.command(Command::Check(self.address.read(cx).content.to_string()))
-        }
-        cx.notify();
-    }
-
     fn step(&mut self, amount: isize, window: &Window, cx: &mut Context<Self>) {
         let end = self.rows.len().saturating_sub(2);
         if self.rows.is_empty() {
@@ -431,7 +391,9 @@ impl Reader {
 
 impl Render for Reader {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let connected = !self.host.is_empty();
+        let setup = self.library.id.is_empty()
+            || self.page == Page::Settings
+            || !matches!(self.setup, Setup::Start);
         let width = window.viewport_size().width.to_f64() as f32 - SIDE;
         let height = window.viewport_size().height.to_f64() as f32;
         self.palette = Palette::for_window(window);
@@ -466,13 +428,14 @@ impl Render for Reader {
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, w, cx| {
                 if event.keystroke.key == "enter"
                     && this.address.read(cx).focus.is_focused(w)
-                    && (this.page == Page::Settings || this.host.is_empty())
-                    && this.confirm.is_none()
+                    && matches!(this.setup, Setup::Address)
                 {
                     this.connect(cx)
                 }
                 if event.keystroke.key == "escape" {
-                    if this.popup.take().is_some() {
+                    if !matches!(this.setup, Setup::Start) || this.page == Page::Settings {
+                        this.close_setup(w, cx);
+                    } else if this.popup.take().is_some() {
                         cx.notify();
                     } else if this.sort_menu {
                         this.sort_menu = false;
@@ -482,6 +445,11 @@ impl Render for Reader {
                     }
                 }
             }));
+        if setup {
+            return root
+                .track_focus(&self.focus)
+                .child(self.onboarding(height, cx));
+        }
         let mut content = div()
             .relative()
             .flex_1()
@@ -489,10 +457,8 @@ impl Render for Reader {
             .h_full()
             .flex()
             .flex_col();
-        if connected {
-            root = root.child(self.sidebar(cx));
-            content = content.child(self.toolbar(cx));
-        }
+        root = root.child(self.sidebar(cx));
+        content = content.child(self.toolbar(cx));
         if (self.busy && !matches!(self.playback, Playback::Preparing)) || !self.message.is_empty()
         {
             let label = if let Some(job) = &self.saving {
@@ -540,9 +506,7 @@ impl Render for Reader {
                     ),
             );
         }
-        if !connected || self.page == Page::Settings {
-            content = content.child(self.settings(cx));
-        } else {
+        {
             let page_step =
                 ((height - 100.) / if self.page == Page::Songs { 32. } else { 48. }) as isize;
             let mut body = div().flex_1().min_h_0().flex().overflow_hidden();

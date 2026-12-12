@@ -44,7 +44,7 @@ fn main() -> anyhow::Result<()> {
     let muted = !std::env::args().any(|arg| arg == "--audible");
     let mut player = windows_player::Player::new(muted)?;
     player.volume(0.5)?;
-    player.play(path.clone())?;
+    player.play(path.clone(), false)?;
     // Simulate removing the last save while MediaPlayer still holds its source.
     std::fs::remove_file(path)?;
     let start = std::time::Instant::now();

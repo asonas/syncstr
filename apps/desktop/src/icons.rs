@@ -22,6 +22,8 @@ impl AssetSource for Icons {
             };
         }
         let data: &[u8] = match path {
+            "logo.svg" => include_bytes!("../assets/logo.svg"),
+            "sleeves.svg" => include_bytes!("../assets/sleeves.svg"),
             "activity" => mac!("regen-activity"),
             "dots" => mac!("regen-dots"),
             "volume" => mac!("regen-volume"),

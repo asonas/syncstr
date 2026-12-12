@@ -2,6 +2,7 @@ mod audio;
 pub(crate) mod catalog;
 pub mod configuration;
 pub(crate) mod host;
+mod local;
 pub use host::Info;
 #[cfg(test)]
 mod tests;
@@ -63,6 +64,7 @@ impl SaveJob {
 }
 
 pub enum Command {
+    Scan(std::path::PathBuf),
     Check(String),
     Artwork(String),
     Save(SaveJob),
@@ -116,7 +118,9 @@ pub enum Event {
     Lyrics(u64, Option<String>),
     Failed(u64, String),
     Ended(u64),
-    Confirm(String, Info),
+    ScanProgress(u64, String, usize, usize),
+    ScanEmpty(u64, String),
+    Confirm(u64, String, Info),
     Unavailable(String),
     Busy(u64, bool),
     Message(String),

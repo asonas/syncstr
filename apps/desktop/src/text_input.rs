@@ -83,7 +83,7 @@ impl SearchInput {
     #[cfg(windows)]
     pub fn address(cx: &mut Context<Self>) -> Self {
         Self {
-            label: "https://music.example.ts.net",
+            label: "studio.example.test",
             field_id: "host-address",
             ..Self::new(cx)
         }
@@ -380,7 +380,11 @@ impl Render for SearchInput {
             .tab_stop(true)
             .role(Role::TextInput)
             .accessibility_id(self.field_id)
-            .aria_label(self.label)
+            .aria_label(if self.field_id == "host-address" {
+                "ホストのアドレス"
+            } else {
+                self.label
+            })
             .aria_value(self.content.clone())
             .border_1()
             .border_color(rgb(0x969aa3))
@@ -389,6 +393,13 @@ impl Render for SearchInput {
             .px_3()
             .when(self.search_icon, |s| s.pl(px(36.)))
             .py(px(5.))
+            .when(self.field_id == "host-address", |s| {
+                s.rounded(px(8.))
+                    .px_4()
+                    .py(px(6.))
+                    .border_2()
+                    .focus(|s| s.border_color(rgb(0x1253ff)))
+            })
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(|this, _: &Left, w, cx| this.arrow(false, false, w, cx)))
             .on_action(cx.listener(|this, _: &Right, w, cx| this.arrow(true, false, w, cx)))

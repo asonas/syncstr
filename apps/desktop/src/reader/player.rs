@@ -348,14 +348,16 @@ impl Reader {
                                     cx.notify()
                                 })),
                         )
-                        .child(
-                            button("open-saved", "保存済みの曲を選ぶ")
-                                .text_color(rgb(c.accent))
-                                .child("保存済みの曲を選ぶ")
-                                .on_click(
-                                    cx.listener(|this, _, w, cx| this.navigate(Page::Saved, w, cx)),
-                                ),
-                        ),
+                        .when(!self.local(), |s| {
+                            s.child(
+                                button("open-saved", "保存済みの曲を選ぶ")
+                                    .text_color(rgb(c.accent))
+                                    .child("保存済みの曲を選ぶ")
+                                    .on_click(cx.listener(|this, _, w, cx| {
+                                        this.navigate(Page::Saved, w, cx)
+                                    })),
+                            )
+                        }),
                 );
         } else if matches!(self.playback, Playback::Preparing) {
             group = group.child(

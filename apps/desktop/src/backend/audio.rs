@@ -2,6 +2,7 @@ pub enum Command {
     Play {
         asset: std::path::PathBuf,
         generation: u64,
+        local: bool,
     },
     Volume(f64),
     Pause,
@@ -50,11 +51,12 @@ fn run(
             Ok(Command::Play {
                 asset,
                 generation: request,
+                local,
             }) => {
                 if request != *generation.borrow() {
                     continue;
                 }
-                match player.play(asset) {
+                match player.play(asset, local) {
                     Ok(()) => current = Some(request),
                     Err(error) => {
                         let _ = events.try_send(super::Event::Failed(

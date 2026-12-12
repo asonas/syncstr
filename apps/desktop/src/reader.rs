@@ -1,8 +1,10 @@
 mod actions;
 mod browse;
+mod onboarding;
 mod player;
 mod queue;
 mod shell;
+
 use crate::{
     backend::{Command, Event, Library, SaveJob, Service},
     model::Track,
@@ -15,6 +17,7 @@ use gpui::{
     Role, SharedString, Subscription, Window, WindowAppearance, div, prelude::*, px, relative, rgb,
     svg, uniform_list,
 };
+use onboarding::Setup;
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
@@ -159,7 +162,7 @@ pub struct Reader {
     search: Entity<SearchInput>,
     _observe: Subscription,
     focus: FocusHandle,
-    confirm: Option<(String, crate::backend::Info)>,
+    setup: Setup,
     library: Arc<Library>,
     host: String,
     name: String,
@@ -212,9 +215,12 @@ impl Reader {
             crate::backend::configuration::Config::arguments().expect("invalid desktop arguments"),
         );
         let events = service.events.clone();
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             while let Ok(event) = events.recv().await {
-                if this.update(cx, |this, cx| this.receive(event, cx)).is_err() {
+                if this
+                    .update_in(cx, |this, w, cx| this.receive(event, w, cx))
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -234,7 +240,8 @@ impl Reader {
                 cx.notify();
             }
         });
-        window.focus(&address.read(cx).focus.clone(), cx);
+        let focus = cx.focus_handle().tab_stop(true);
+        window.focus(&focus, cx);
         let list = ListState::new(0, ListAlignment::Top, px(80.));
         list.set_scroll_handler(cx.listener(|this, e: &gpui::ListScrollEvent, _, cx| {
             if this.compact != e.is_scrolled {
@@ -250,8 +257,8 @@ impl Reader {
             address,
             search,
             _observe: observe,
-            focus: cx.focus_handle().tab_stop(true),
-            confirm: None,
+            focus,
+            setup: Setup::Start,
             library: Arc::default(),
             host: String::new(),
             name: String::new(),
@@ -309,10 +316,14 @@ impl Reader {
             self.service.send(c);
         }
     }
-    fn receive(&mut self, event: Event, cx: &mut Context<Self>) {
+    fn local(&self) -> bool {
+        self.host.is_empty() && !self.library.id.is_empty()
+    }
+    fn receive(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             Event::Library(library, address, name) => {
-                let changed = self.library.id != library.id;
+                let changed =
+                    self.library.id != library.id || address.is_empty() != self.host.is_empty();
                 let invalid = match &self.page {
                     Page::Album(id) => !library.albums.iter().any(|a| a.id == *id),
                     Page::Playlist(id) => !library.playlists.iter().any(|p| p.id == *id),
@@ -332,8 +343,20 @@ impl Reader {
                     self.cellular = false;
                     self.artist = None;
                 }
-                if changed || invalid || self.page == Page::Settings {
-                    self.page = Page::Home;
+                if changed
+                    || invalid
+                    || matches!(self.setup, Setup::Confirm(..))
+                    || (self.page == Page::Settings && address.is_empty())
+                {
+                    self.page = if address.is_empty() || matches!(self.setup, Setup::Confirm(..)) {
+                        Page::Albums
+                    } else {
+                        Page::Home
+                    };
+                    self.search.update(cx, |field, cx| {
+                        field.set(self.page.search(), "", window, cx)
+                    });
+                    window.focus(&self.focus, cx);
                     self.compact = false;
                     self.history.clear();
                     self.query.clear();
@@ -341,13 +364,34 @@ impl Reader {
                 self.library = Arc::new(library);
                 self.host = address;
                 self.name = name;
-                self.confirm = None;
+                self.setup = Setup::Start;
                 self.covers.retain(|_, v| v.is_some());
                 self.rebuild();
             }
-            Event::Confirm(address, info) => {
-                self.confirm = Some((address, info));
-                self.page = Page::Settings;
+            Event::ScanProgress(ticket, label, done, total) => {
+                if ticket == self.service.ticket() {
+                    self.setup = Setup::Scanning(label, done, total);
+                }
+            }
+            Event::ScanEmpty(ticket, label) => {
+                if ticket == self.service.ticket() {
+                    self.setup = if label.is_empty() {
+                        Setup::Start
+                    } else {
+                        Setup::Empty(label)
+                    };
+                }
+            }
+            Event::Confirm(ticket, address, info) => {
+                if ticket == self.service.ticket() {
+                    if !matches!(self.setup, Setup::Address) {
+                        self.address.update(cx, |field, cx| {
+                            field.set("studio.example.test", &address, window, cx)
+                        });
+                    }
+                    self.setup = Setup::Confirm(address, info);
+                    window.focus(&self.focus, cx);
+                }
             }
             Event::Artwork(hash, path) => {
                 self.pending.remove(&hash);
@@ -400,7 +444,17 @@ impl Reader {
             Event::Message(s) => self.message = s,
             Event::Ended(key) => {
                 if self.ticket == Some(key) {
-                    if self.repeat == 2 {
+                    // Starting another track would cancel the scan or host connection.
+                    if self.busy
+                        && matches!(
+                            self.setup,
+                            Setup::Scanning(..) | Setup::Address | Setup::Confirm(..)
+                        )
+                    {
+                        self.playback = Playback::Stopped;
+                        self.ticket = None;
+                        self.seconds = self.duration;
+                    } else if self.repeat == 2 {
                         self.play_at(self.queue.current)
                     } else if let Some(i) = (self.queue.current + 1..self.queue.tracks.len())
                         .chain(
@@ -562,19 +616,17 @@ impl Reader {
         self.show_lyrics = false;
         self.query = query;
         self.sort_menu = false;
-        self.confirm = None;
+        self.setup = Setup::Start;
         self.message.clear();
         self.search.update(cx, |field, cx| {
             field.set(self.page.search(), &self.query, window, cx)
         });
         if self.page == Page::Settings {
             self.address.update(cx, |field, cx| {
-                field.set("https://music.example.ts.net", &self.host, window, cx)
+                field.set("studio.example.test", &self.host, window, cx)
             });
-            window.focus(&self.address.read(cx).focus.clone(), cx);
-        } else {
-            window.focus(&self.focus, cx);
         }
+        window.focus(&self.focus, cx);
         self.rebuild();
         cx.notify();
     }

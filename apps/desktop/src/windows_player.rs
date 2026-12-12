@@ -44,19 +44,25 @@ impl Player {
         })
     }
 
-    pub fn play(&mut self, asset: std::path::PathBuf) -> anyhow::Result<()> {
+    pub fn play(&mut self, asset: std::path::PathBuf, local: bool) -> anyhow::Result<()> {
         self.stop()?;
         self.ended
             .store(false, std::sync::atomic::Ordering::Release);
         self.failure.lock().expect("audio failure").take();
-        // A playing source outlives removal of its save or eviction of the cache entry.
-        let lease = tempfile::tempdir_in(asset.parent().unwrap())?;
-        // Keep the WinRT path short even with a hash for both the library and the file.
-        let link = lease
-            .path()
-            .join("play")
-            .with_extension(asset.extension().unwrap());
-        std::fs::hard_link(&asset, &link)?;
+        // Local files are read directly, including on read-only drives.
+        let (link, lease) = if local {
+            (asset, None)
+        } else {
+            // A playing source outlives removal of its save or eviction of the cache entry.
+            let lease = tempfile::tempdir_in(asset.parent().unwrap())?;
+            // Keep the WinRT path short even with a hash for both the library and the file.
+            let link = lease
+                .path()
+                .join("play")
+                .with_extension(asset.extension().unwrap());
+            std::fs::hard_link(&asset, &link)?;
+            (link, Some(lease))
+        };
         // WinRT rejects mixed slash directions from a relative --profile argument.
         let link = std::path::absolute(&link)?;
         let file = windows::Storage::StorageFile::GetFileFromPathAsync(
@@ -66,7 +72,7 @@ impl Player {
         let source = windows::Media::Core::MediaSource::CreateFromStorageFile(&file)?;
         self.engine.SetSource(&source)?;
         self.source = Some(source);
-        self.asset = Some(lease);
+        self.asset = lease;
         self.engine.Play()?;
         Ok(())
     }

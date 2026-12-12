@@ -207,3 +207,63 @@ async fn cancelling_an_album_keeps_completed_saves_and_discards_only_its_pending
     assert_eq!(std::fs::read(audio)?, b"abc");
     Ok(())
 }
+
+#[test]
+fn only_a_nonempty_music_folder_replaces_the_library_and_plays_in_place() -> anyhow::Result<()> {
+    use super::{Command, Event, audio};
+    let temp = tempfile::tempdir()?;
+    let music = temp.path().join("Music");
+    let album = music.join("夜の輪郭");
+    let empty = temp.path().join("Empty");
+    std::fs::create_dir_all(&album)?;
+    std::fs::create_dir(&empty)?;
+    std::fs::write(empty.join("broken.mp3"), b"not audio")?;
+    // One second of mono 8 kHz, 16-bit PCM without tags.
+    let mut wav = b"RIFF\xa4\x3e\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x80\x3e\0\0".to_vec();
+    wav.resize(16_044, 0);
+    let first = album.join("2 Moon.wav");
+    std::fs::write(&first, &wav)?;
+    std::fs::write(album.join("10 Night.WAV"), &wav)?;
+    let root = temp.path().join("profile");
+    let (send, commands) = std::sync::mpsc::channel();
+    let (events, receive) = async_channel::unbounded();
+    let (output, audio) = std::sync::mpsc::channel();
+    let (generation, changes) = tokio::sync::watch::channel(0);
+    let worker_root = root.clone();
+    let worker = std::thread::spawn(move || {
+        super::worker::run(worker_root, commands, events, output, changes)
+    });
+    send.send((Command::Scan(music.clone()), 0))?;
+    let library = loop {
+        match receive.recv_blocking()? {
+            Event::Library(library, _, _) => break library,
+            Event::Busy(_, false) => panic!("scan finished without a library"),
+            _ => {}
+        }
+    };
+    assert_eq!(library.albums.len(), 1);
+    assert_eq!(library.albums[0].title, "夜の輪郭");
+    assert_eq!(library.tracks.len(), 2);
+    assert_eq!(library.tracks[0].title, "2 Moon");
+    assert_eq!(library.tracks[0].seconds, Some(1));
+    // A cancelled folder choice must not replace the active source either.
+    generation.send_replace(1);
+    send.send((Command::Scan(album), 0))?;
+    send.send((Command::Scan(empty), 1))?;
+    send.send((Command::Play(library.tracks[0].clone()), 1))?;
+    send.send((Command::Shutdown, 0))?;
+    worker.join().unwrap()?;
+    assert!(
+        std::iter::from_fn(|| receive.try_recv().ok())
+            .any(|e| matches!(e, Event::ScanEmpty(_, name) if name == "Empty"))
+    );
+    assert!(audio.try_iter().any(
+        |cmd| matches!(cmd, audio::Command::Play { asset, local: true, .. } if asset == first)
+    ));
+    assert_eq!(
+        crate::profile::read_json(&root.join("host-v1/folder.json"))?,
+        Some(music)
+    );
+    assert_eq!(std::fs::read(first)?, wav);
+    Ok(())
+}
