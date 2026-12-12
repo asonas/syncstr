@@ -1,74 +1,71 @@
 # Syncstr for Android
 
-The Android client joins a cluster on the LAN, discovers headless library hosts
-with Android NSD, downloads selected originals, and plays saved audio offline.
-Its Kotlin interface calls Rust membership, SQLite and verified transfer through
-JNI. Device secrets are encrypted with an Android Keystore AES key; backup is
-disabled.
+The Kotlin app reads a single Syncstr Headless library over the
+[HTTPS Host API](../../docs/host-api-design.md). It targets Android 9 and later.
+There is no enrollment, LAN discovery, local music import or write access to
+the host. The Android HTTP and media stacks handle transfers and playback.
+Older JNI experiment sources and native build scripts are outside this build.
+Existing cluster data is left untouched. Reconnect the library and save tracks
+again in the new profile.
+
+## Open a library
+
+1. Connect the phone to the host's private network. For Tailscale, follow the
+   [network guide](../../docs/tailscale-setup.md).
+2. In Settings, enter an HTTPS origin such as `https://music.example.ts.net`.
+   Check the returned name, origin and library ID before opening it. A new
+   library at the same address requires confirmation.
+3. Browse recent additions, albums, artists, songs and playlists. Search
+   matches track, artist and album text. Hidden albums are listed separately.
+   Playlists preserve repeated entries. Unlinked or outdated items and
+   conflicted playlists are unavailable for playback.
+4. Tap a track to play its list or use the album play button. The mini-player
+   opens the queue, seek bar, shuffle and repeat controls. Android media
+   controls use a media session and a foreground playback service.
+5. Tap the download icon to save a track or album for offline playback.
+   Completed saves survive cancellation. Tap the checkmark to remove the
+   save. Audio shared by two saved tracks stays until both saves are removed.
+
+The app refreshes the last catalog with an ETag at launch, on foreground
+entry and on request. A failed refresh keeps the retained catalog. Covers
+are fetched on demand. Playback waits for a complete audio file verified by
+size and SHA-256. Incomplete transfers can resume on the next attempt.
+Playback cache eviction protects explicit saves. A restored queue starts
+paused and retains only matching track versions. Codec support depends on
+the device. Screen lock, audio interruptions and audible playback require
+separate device checks.
 
 ## Build
 
-The development build targets Android 9+ on ARM64. The native script supports
-macOS (Apple Silicon and Intel) and x86_64 Linux. Linux builds have been verified
-on a remote host. Native Windows has a separate verified PowerShell build;
-WSL execution remains unverified.
+Use JDK 17 or 21, Android SDK platform 36 and Build Tools 36.0.0. Set
+`JAVA_HOME` and `ANDROID_HOME`. The checked-in wrapper pins Gradle 8.13.
+No NDK or Rust toolchain is required.
 
-Use Java 21, Gradle 8.13, Rust 1.99, Android SDK 36, Build Tools 36.0.0 and NDK
-28.2.13676358. The checked-in Gradle wrapper pins Gradle 8.13 and verifies
-its distribution checksum. Install the SDK packages
-`platform-tools`, `platforms;android-36`, `build-tools;36.0.0` and
-`ndk;28.2.13676358`, then provision the development key below.
-
-```sh
-mise install java@temurin-21.0.13+9.0.LTS gradle@8.13 android-sdk@23.0
-mise exec -- rustup target add aarch64-linux-android
-mise exec android-sdk@23.0 -- sh apps/android/build-development.sh
-```
-
-For an SDK installed outside mise, set `ANDROID_HOME` and run
-`sh apps/android/build-development.sh`. This builds the native library, both APKs,
-and runs Android Lint, using four Cargo jobs and two Gradle workers. Set
-`CARGO_BUILD_JOBS` to change native concurrency. A missing development key fails
-before compilation. APKs are under `apps/android/app/build/outputs/apk/`:
-
-- `debug/app-debug.apk`: `as.ason.syncstr.android.dev`, label **Syncstr Dev**.
-- `androidTest/debug/app-debug-androidTest.apk`: development instrumentation.
-
-The base application ID remains `as.ason.syncstr.android`. Debug builds have
-their own data and enrollment, and can coexist with that everyday app. An
-x86_64 emulator requires a separately built and packaged native library.
-
-### Windows PowerShell
-
-Install JDK 21, Gradle 8.13, Android SDK 36, Build Tools 36.0.0, NDK
-28.2.13676358, and Rust 1.99.0. Accept the Android SDK licenses
-through the official SDK manager, then install the Android Rust target. Keep
-`ANDROID_HOME` pointed at the native Windows SDK rather than a WSL path.
-
-Install these SDK package IDs: `platform-tools`, `platforms;android-36`,
-`build-tools;36.0.0`, and `ndk;28.2.13676358`.
+Run these commands from `apps/android` for a local build without a signing key.
 
 ```powershell
-rustup toolchain install 1.99.0 --profile minimal --target aarch64-linux-android
-$env:ANDROID_HOME = 'C:\Android\Sdk'
-./apps/android/build-native.ps1
-./apps/android/gradlew.bat -p apps/android assembleDebug assembleDebugAndroidTest lintDebug
+.\gradlew.bat --max-workers=2 testDebugUnitTest compileDebugAndroidTestKotlin lintDebug assembleRelease
 ```
 
-`build-native.ps1` resolves the NDK's `windows-x86_64` LLVM toolchain, builds
-the ARM64 Android library with Rust 1.99.0 and the locked Cargo graph, copies it into
-`app/src/main/jniLibs/arm64-v8a/`, and strips debug information. Pass
-`-Configuration Release` only when a release native library is explicitly
-needed. `-RustToolchain` can select another installed toolchain for diagnosis;
-1.99.0 is the configuration verified for this Android client, not a Cargo
-manifest MSRV declaration. Kotlin-only iterations may reuse the prepared native
-library until Rust or the JNI contract changes.
+Use `./gradlew` on Unix. The unsigned artifact is
+`app/build/outputs/apk/release/app-release-unsigned.apk` with application ID
+`as.ason.syncstr.android`. It cannot be installed as produced.
+`testDebugUnitTest` includes Robolectric checks for setup and offline browsing.
+`compileDebugAndroidTestKotlin` checks the instrumentation source without
+executing it or installing an APK.
 
-The checked-in Gradle wrapper pins Gradle 8.13 and verifies the distribution
-checksum. Set `JAVA_HOME` to the JDK 21 installation before invoking it.
+For a signed development build use the existing development key below.
+Run `sh apps/android/build-development.sh` from the repository root with
+mise, or use the wrapper on Windows from `apps/android`.
 
-On Windows, provision the same development keystore described below. Set
-`SYNCSTR_ANDROID_DEV_KEYSTORE` to its absolute Windows path.
+```powershell
+.\gradlew.bat --max-workers=2 testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug
+```
+
+- `app/build/outputs/apk/debug/app-debug.apk` uses `as.ason.syncstr.android.dev`
+  and the label **Syncstr Dev**. It has separate app data.
+- `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` runs
+  development instrumentation.
 
 ## Stable development signing
 
@@ -134,21 +131,26 @@ Capture the screen after it settles and inspect the image, process logs and
 launch result. Keep raw evidence private. The command sequence is not a claim
 that the screen or playback succeeded.
 
-Use a disposable cluster on the same LAN. Open **Connections**, paste a fresh
-playback-device invitation into **Register connection**, verify the host ID, and
-register. Use **Refresh**, then browse albums in **Library**. **Save** stores a
-verified original; saved tracks expose **Play** and appear under **Saved**.
-The mini-player opens the now-playing screen. Ordinary APK updates use
-`install -r` and preserve enrollment and saved audio.
+Use a disposable test library for device checks. After installing the signed
+development app and the matching test APK with `install -r -t`, select a
+playable track longer than two seconds. Replace the example values below.
+Disconnect networking before the second command.
 
-The existing `PlaybackCheck` instrumentation accepts `phase=online`, an object
-SHA-256 and a base64 invitation; the `offline` phase restores and plays saved
-audio without network operations. Install its APK with `adb install -r -t` and
-invoke `as.ason.syncstr.android.dev.test/as.ason.syncstr.PlaybackCheck`.
-Success requires `INSTRUMENTATION_CODE: -1`; ADB's exit status alone is
-insufficient. Keep invitations out of logs. Verify physical audio and a restart
-with device radios disabled separately. See the
-[device flows](../../docs/android-ui-development-handoff.md#verification-during-ui-development).
+```sh
+adb -s "$device_serial" shell am instrument -w \
+  -e phase online -e origin https://music.example.ts.net \
+  -e library example-library -e track example-track \
+  as.ason.syncstr.android.dev.test/as.ason.syncstr.PlaybackCheck
 
-Google Play internal testing and Android relay access remain separate work. A build does not establish playback acceptance; see the
-[M5 record](../../docs/cluster-android-m5.md).
+adb -s "$device_serial" shell am instrument -w \
+  -e phase offline -e track example-track \
+  as.ason.syncstr.android.dev.test/as.ason.syncstr.PlaybackCheck
+```
+
+The check uses its own profile. It verifies the library ID, saves the selected
+track online and checks advancing muted MediaPlayer playback in both phases.
+The offline phase reads only local data. Require `INSTRUMENTATION_CODE: -1`
+for both runs. Verify audible output, queue progression, notification controls,
+screen lock, pause on route loss, cold restart, accessibility and layout
+separately. The earlier [M5 record](../../docs/cluster-android-m5.md) covers
+the retired LAN client.

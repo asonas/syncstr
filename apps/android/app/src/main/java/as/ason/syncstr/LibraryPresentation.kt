@@ -1,7 +1,11 @@
 package `as`.ason.syncstr
 
 data class MusicItem(val objectId: String, val albumId: String?, val album: String,
-    val artist: String, val albumArtist: String?, val title: String, val disc: Int, val number: Int)
+    val artist: String, val albumArtist: String?, val title: String, val disc: Int, val number: Int,
+    val audio: Audio? = null, val cover: String? = null, val duration: Int = 0, val addedAt: Long = 0,
+    val hidden: Boolean = false, val occurrence: String = objectId) {
+    val pin get() = "$objectId:${audio?.hash}"
+}
 
 data class MusicGroup(val id: String, val title: String, val credit: String, val members: List<MusicItem>)
 

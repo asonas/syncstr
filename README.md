@@ -1,31 +1,25 @@
 # syncstr
 
-A native macOS and iPhone player for a music library you manage yourself.
+Native players for a music library you manage yourself.
 
 ## Current implementation
 
-The macOS and iPhone apps read a host's `/api/v1` over HTTPS. Enter the host address on each device and confirm the library. The tailnet policy controls access. See [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md) for the decision and the [private network design](docs/private-network-architecture.md) for planned mirror support.
+The macOS, iPhone, Windows GPUI and Android apps read a host's `/api/v1` over HTTPS. Enter the host address on each device and confirm the library. The tailnet policy controls access. See [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md) for the decision and the [private network design](docs/private-network-architecture.md) for planned mirror support.
 
 - **macOS:** Browse albums, artists, tracks, and host playlists. Search, play, seek, or save music for offline listening.
 - **iPhone and iPad:** Browse and play the host library. Playback supports background audio and lock-screen controls.
-- **Offline listening:** The last host catalog and saved audio remain available after disconnect. Pending saves survive restarts. Settings groups the library connection, saved music, and the playback cache; see [Settings](DESIGN.md#settings).
-- **Earlier local libraries:** The apps no longer play a local folder or imported files. On the first launch after updating, they remove that catalog and any imported audio that no host entry or saved track shares. Installs that still kept only the older `catalog.json` keep their imported audio files. **Delete all saved music** in Settings removes them along with saved music; it is available once at least one track is saved.
+- **Android:** [Open a host library](apps/android/README.md), browse, search, queue songs and save tracks or albums. Device checks for the Host API client are pending.
+- **Offline listening on Apple platforms:** The last host catalog and saved audio remain available after disconnect. Pending saves survive restarts. Settings groups the library connection, saved music, and the playback cache; see [Settings](DESIGN.md#settings).
+- **Earlier local libraries on Apple platforms:** The apps no longer play a local folder or imported files. On the first launch after updating, they remove that catalog and any imported audio that no host entry or saved track shares. Installs that still kept only the older `catalog.json` keep their imported audio files. **Delete all saved music** in Settings removes them along with saved music; it is available once at least one track is saved.
 
 Start with the [macOS guide](apps/macos/README.md) or [iPhone guide](apps/ios/README.md) for build and verification steps. [Issue #11](https://github.com/asonas/syncstr/issues/11) records implementation milestones; the [Syncstr project in Linear](docs/agents/issue-tracker.md) tracks follow-up work. Record local builds, distribution, and device verification separately.
 
 ## Hidden albums
 
-Hide an album from its album group on Android, or with **Hide / Unhide album**
-after selecting a track on Windows. **Hidden albums** lists these albums and lets
-you restore them. Hidden albums are excluded from normal album, artist, and track
-browsing and search; original audio and the current playback queue are retained.
-
-Apple apps list the host's hidden albums read-only and cannot hide or restore them. On Android and Windows,
-visibility is shared by members of the same cluster. Android
-tries immediately, and **Refresh library** retries pending changes on Android
-and Windows. Update the headless hosts and all clients before using this feature:
-older versions do not recognize the new visibility records. Object conflicts
-continue to use the existing conflict-resolution flow.
+The Host API clients list hidden albums separately and read visibility from
+the host. Hidden albums are excluded from normal album, artist and track
+browsing and search. The original audio and current playback queue are retained.
+The earlier Win32 cluster client uses its own visibility controls.
 
 ## Code and documentation map
 
@@ -50,7 +44,7 @@ continue to use the existing conflict-resolution flow.
 | Cluster enrollment and LAN replication | [Implementation plan](docs/cluster-implementation-plan.md), [M2 protocol and CLI](docs/cluster-lan-sync-m2.md), [membership](headless/src/enrollment.rs), [reconciliation](headless/src/cluster_sync.rs) |
 | Signed cluster-record compatibility | [Addition-time contract](docs/validation/signed-addition-time.md), [shared signed fixture](headless/fixtures/cluster-signed.json) |
 | Optional user-operated remote access | [M4 implementation and limits](docs/cluster-remote-m4.md), [relay deployment package](headless/remote-access/README.md), [relay admission and health](headless/src/relay.rs) |
-| Android LAN playback client | [Android build and setup](apps/android/README.md), [M5 verification](docs/cluster-android-m5.md), [UI-development handoff](docs/android-ui-development-handoff.md), [Rust playback boundary](headless/src/cluster_client.rs) |
+| Android Host API client | [Build, library setup and verification](apps/android/README.md), [historical LAN verification](docs/cluster-android-m5.md) |
 | Remote Android development | [Agreed setup plan and acceptance checklist](docs/android-remote-development-plan.md), [syncstr-android-dev skill](.agents/skills/syncstr-android-dev/SKILL.md); Linux build, local device loop and remote skill discovery verified |
 | Windows implementation preparation | [M5 native development handoff](docs/cluster-windows-m5.md); native Windows acceptance is pending |
 | Windows playback clients | [GPUI client for the HTTPS Host API](apps/desktop/README.md), [legacy Win32 cluster client](apps/windows/README.md) |

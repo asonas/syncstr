@@ -1,5 +1,7 @@
 # Android UI development handoff
 
+This handoff covers the earlier LAN client. For the current HTTPS client, use the [Android guide](../apps/android/README.md).
+
 Status: the initial LAN playback client is implemented and physically verified.
 The first user-facing Android interface and reproducible Windows build are
 implemented. The refreshed interface still requires physical-device visual,

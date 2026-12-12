@@ -2,588 +2,725 @@ package `as`.ason.syncstr
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.Color
-import android.graphics.Typeface
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
+import android.content.*
 import android.media.AudioManager
-import android.media.MediaPlayer
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowInsets
+import android.os.*
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.window.OnBackInvokedDispatcher
+import android.view.*
 import android.widget.*
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 class MainActivity : Activity() {
-    companion object {
-        private val worker = Executors.newSingleThreadExecutor()
-        private const val GRAPHITE = 0xff232426.toInt()
-        private const val CARBON = 0xff121214.toInt()
-        private const val IRON = 0xff45464d.toInt()
-        private const val WHITE = 0xffffffff.toInt()
-        private const val FOG = 0xffa6a8ad.toInt()
-        private const val BLUE = 0xff1253ff.toInt()
+    private enum class Page(val title: Int) {
+        HOME(R.string.library), SEARCH(R.string.search), SETTINGS(R.string.settings),
+        PLAYLISTS(R.string.playlists), PLAYLIST(R.string.playlists), ARTISTS(R.string.artists),
+        ARTIST(R.string.artists), ALBUMS(R.string.albums), RECENT(R.string.recent),
+        ALBUM(R.string.albums), SONGS(R.string.songs), HIDDEN(R.string.hidden),
+        SAVED(R.string.saved), PLAYER(R.string.now_playing)
     }
-
-    private enum class Screen { LIBRARY, SAVED, PLAYER, CONNECTIONS }
-    private enum class BrowseMode { ALBUMS, ARTISTS, SONGS, HIDDEN }
-    private enum class SaveState { REMOTE, DOWNLOADING, SAVED, FAILED }
-    private data class LibrarySnapshot(val entries: JSONArray, val conflicts: JSONArray,
-        val saved: Map<String, SaveState>, val hosts: Int?, val hostError: String?)
-
-    private lateinit var key: ByteArray
-    private lateinit var root: LinearLayout
-    private lateinit var body: FrameLayout
+    private data class Route(val page: Page, val id: String? = null, var scroll: Int = 0)
+    private val history = mutableListOf(Route(Page.HOME))
+    private val route get() = history.last()
+    private val store by lazy { HostStore(filesDir.resolve("host-v1")) }
+    private val ui by lazy { MusicViews(this, store) }
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var body: LinearLayout
+    private lateinit var footer: LinearLayout
     private lateinit var status: TextView
-    private lateinit var miniPlayer: LinearLayout
-    private lateinit var discovery: LanDiscovery
-    private val handler = Handler(Looper.getMainLooper())
-    private val controls = mutableListOf<View>()
-    private val addresses = mutableMapOf<String, String>()
-    private val saveStates = mutableMapOf<String, SaveState>()
-    private var catalog = JSONArray()
-    private var conflicts = JSONArray()
-    private var screen = Screen.LIBRARY
-    private var browseMode = BrowseMode.ALBUMS
-    private var player: MediaPlayer? = null
-    private var playingEntry: JSONObject? = null
-    private var prepared = false
-    private var focus: AudioFocusRequest? = null
+    private lateinit var transfer: TextView
+    private var list: ListView? = null
+    private var snapshot: Snapshot? = null
+    private var saved = emptySet<String>()
+    private var restored: PlayQueue? = null
+    private var service: PlaybackService? = null
     private var busy = false
-    private var playerSeek: SeekBar? = null
-    private var playerTime: TextView? = null
-    private var playerButton: Button? = null
-    private var miniButton: Button? = null
-    private var hostCount: Int? = null
-    private var hostFailure: String? = null
-    private var restoreId: String? = null
-    private var restorePosition = 0
-    private var restorePlaying = false
+    private var loaded = false
+    private var saveTask: Future<*>? = null
+    private var saveId = 0
+    private var query = ""
+    private var address = ""
+    private var newest = false
+    private var seek: SeekBar? = null
+    private var time: TextView? = null
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            service = (binder as PlaybackService.Connection).service.apply {
+                observer = ::playerChanged
+                snapshot?.let { attach(it.host, restored) }
+            }
+            playerChanged()
+        }
+        override fun onServiceDisconnected(name: ComponentName) {
+            service = null
+            playerChanged()
+        }
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        screen = state?.getString("screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() } ?: Screen.LIBRARY
-        browseMode = state?.getString("browse")?.let { runCatching { BrowseMode.valueOf(it) }.getOrNull() } ?: BrowseMode.ALBUMS
-        restoreId = state?.getString("playing")
-        restorePosition = state?.getInt("position") ?: 0
-        restorePlaying = state?.getBoolean("wasPlaying") ?: false
-        window.statusBarColor = GRAPHITE
-        window.navigationBarColor = CARBON
-        buildChrome()
-        try { key = DeviceKey(this).load() } catch (error: Exception) {
-            showStatus(error.message ?: getString(R.string.identity_error), true)
+        if (!ui.dark) setTheme(android.R.style.Theme_Material_Light_NoActionBar)
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        state?.let {
+            query = it.getString("query").orEmpty()
+            address = it.getString("address").orEmpty()
+            newest = it.getBoolean("newest")
+            history.clear()
+            repeat(it.getInt("depth")) { i ->
+                history.add(Route(Page.valueOf(it.getString("page$i")!!), it.getString("id$i"), it.getInt("scroll$i")))
+            }
+            if (history.isEmpty()) history.add(Route(Page.HOME))
+        }
+        with(ui) {
+            val root = column().apply { setBackgroundColor(base) }
+            body = column()
+            footer = column()
+            status = label("", 14, muted).apply {
+                maxLines = 3
+                setPadding(dp(20), dp(6), dp(20), dp(6))
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                visibility = View.GONE
+            }
+            transfer = label("", 14, accent).apply {
+                gravity = Gravity.CENTER
+                minimumHeight = dp(44)
+                visibility = View.GONE
+                setOnClickListener { cancelSave() }
+            }
+            root.addView(body, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            root.addView(status, MATCH, WRAP)
+            root.addView(transfer, MATCH, WRAP)
+            root.addView(footer, MATCH, WRAP)
+            setContentView(root)
+            if (Build.VERSION.SDK_INT >= 30) {
+                if (Build.VERSION.SDK_INT < 35) window.setDecorFitsSystemWindows(false)
+                val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                window.insetsController?.setSystemBarsAppearance(if (dark) 0 else bars, bars)
+                root.setOnApplyWindowInsetsListener { view, insets ->
+                    val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or
+                        WindowInsets.Type.displayCutout())
+                    view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+                    insets
+                }
+            } else root.fitsSystemWindows = true
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::back)
+        }
+        bindService(Intent(this, PlaybackService::class.java), connection, BIND_AUTO_CREATE)
+        message(getString(R.string.refreshing))
+        catalogWorker.execute {
+            val local = runCatching { store.restore() }.getOrNull()
+            val pins = local?.let { runCatching { store.saved(it.host) }.getOrNull() }.orEmpty()
+            val queue = local?.let { runCatching { store.resume(it) }.getOrNull() }
+            onMain {
+                loaded = true
+                if (local == null) {
+                    history.clear()
+                    history.add(Route(Page.SETTINGS))
+                    message()
+                    render()
+                } else {
+                    display(local, pins, queue)
+                    refresh()
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (loaded && snapshot != null) refresh()
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putString("query", query)
+        out.putString("address", address)
+        out.putBoolean("newest", newest)
+        route.scroll = list?.firstVisiblePosition ?: route.scroll
+        out.putInt("depth", history.size)
+        history.forEachIndexed { i, r ->
+            out.putString("page$i", r.page.name)
+            out.putString("id$i", r.id)
+            out.putInt("scroll$i", r.scroll)
+        }
+    }
+
+    override fun onDestroy() {
+        saveTask?.cancel(true)
+        service?.observer = null
+        unbindService(connection)
+        main.removeCallbacksAndMessages(null)
+        ui.close()
+        super.onDestroy()
+    }
+
+    private fun onMain(action: () -> Unit) {
+        main.post { if (!isDestroyed && !isFinishing) action() }
+    }
+
+    private fun message(value: String = "") {
+        status.text = value
+        status.visibility = if (value.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun display(data: Snapshot, pins: Set<String>, queue: PlayQueue?) {
+        snapshot = data
+        ui.host = data.host
+        saved = pins
+        restored = queue
+        service?.attach(data.host, queue)
+        if (address.isEmpty()) address = data.host.origin
+        render()
+    }
+
+    private fun failure(error: Throwable, fallback: Int) {
+        message(when (error) {
+            is LibraryChanged -> getString(R.string.library_changed)
+            is HostBusy -> getString(R.string.busy, error.seconds)
+            else -> getString(fallback)
+        })
+    }
+
+    private fun inspect() {
+        if (busy) return
+        val origin = runCatching { hostOrigin(address) }.getOrElse {
+            message(getString(R.string.bad_address))
             return
         }
-        discovery = LanDiscovery(this) { id, socket -> if (socket == null) addresses.remove(id) else addresses[id] = socket }
-        discovery.start()
-        task {
-            val snapshot = loadCatalog()
-            val restored = restoreId?.let { id -> (0 until snapshot.entries.length()).map { snapshot.entries.getJSONObject(it) }.firstOrNull { it.getString("sha256") == id } }
-            val restoredPath = restored?.let { entry ->
-                org.json.JSONTokener(call("local-file", JSONObject().put("object", entry.getString("sha256")))).nextValue() as? String
-            }
-            return@task {
-                applyCatalog(snapshot)
-                if (catalog.length() == 0) showStatus(getString(R.string.empty_library_hint))
-                if (restored != null && restoredPath != null) startPlayback(restoredPath, restored, restorePosition, restorePlaying)
-            }
-        }
-    }
-
-    private fun buildChrome() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(GRAPHITE)
-            setOnApplyWindowInsetsListener { view, insets ->
-                if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                } else {
-                    @Suppress("DEPRECATION")
-                    view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                        insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-                }
-                insets
+        busy = true
+        message(getString(R.string.connecting))
+        catalogWorker.execute {
+            val result = runCatching { store.inspect(origin) }
+            onMain {
+                busy = false
+                message()
+                result.onSuccess { info ->
+                    AlertDialog.Builder(this).setTitle(R.string.confirm)
+                        .setMessage(getString(R.string.confirm_info, info.name, origin, info.library))
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.open) { _, _ -> refresh(Host(origin, info.library)) }.show()
+                }.onFailure { failure(it, R.string.connect_failed) }
             }
         }
-        root.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(8), dp(8), dp(8))
-            addView(label(getString(R.string.app_name), 24f, WHITE, true), LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(action(getString(R.string.refresh)) { refreshLibrary() })
-            addView(action(getString(R.string.connections)) { navigate(Screen.CONNECTIONS) })
-        })
-        status = label("", 14f, WHITE).apply {
-            visibility = View.GONE
-            setBackgroundColor(CARBON)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        root.addView(status)
-        body = FrameLayout(this)
-        root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        miniPlayer = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(8), dp(8), dp(8))
-            setBackgroundColor(CARBON)
-            visibility = View.GONE
-            isClickable = true
-            setOnClickListener { navigate(Screen.PLAYER) }
-        }
-        root.addView(miniPlayer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)))
-        root.addView(LinearLayout(this).apply {
-            setBackgroundColor(CARBON)
-            addView(nav(getString(R.string.library), Screen.LIBRARY), LinearLayout.LayoutParams(0, dp(56), 1f))
-            addView(nav(getString(R.string.saved), Screen.SAVED), LinearLayout.LayoutParams(0, dp(56), 1f))
-            addView(nav(getString(R.string.now_playing), Screen.PLAYER), LinearLayout.LayoutParams(0, dp(56), 1f))
-        })
-        setContentView(root)
     }
 
-    private fun nav(text: String, target: Screen) = Button(this).apply {
-        this.text = text
-        setTextColor(WHITE)
-        setBackgroundColor(Color.TRANSPARENT)
-        contentDescription = text
-        setOnClickListener { navigate(target) }
-        controls.add(this)
-    }
-
-    private fun navigate(target: Screen) { screen = target; render() }
-    private fun call(operation: String, args: JSONObject = JSONObject()) = Native.run(filesDir.resolve("library").path, key, operation, args.toString())
-
-    private fun loadCatalog(): LibrarySnapshot {
-        val library = JSONObject(call("catalog"))
-        val entries = library.getJSONArray("entries")
-        var hosts: Int? = null
-        var hostError: String? = null
-        try {
-            hosts = JSONArray(call("hosts")).length()
-        } catch (error: Exception) {
-            hostError = error.message ?: getString(R.string.operation_failed)
-        }
-        val saved = mutableMapOf<String, SaveState>()
-        for (index in 0 until entries.length()) {
-            val id = entries.getJSONObject(index).getString("sha256")
-            val local = org.json.JSONTokener(call("local-file", JSONObject().put("object", id))).nextValue()
-            saved[id] = if (local is String) SaveState.SAVED else SaveState.REMOTE
-        }
-        return LibrarySnapshot(entries, library.getJSONArray("conflicts"), saved, hosts, hostError)
-    }
-
-    private fun applyCatalog(snapshot: LibrarySnapshot) {
-        catalog = snapshot.entries
-        conflicts = snapshot.conflicts
-        saveStates.clear(); saveStates.putAll(snapshot.saved)
-        hostCount = snapshot.hosts; hostFailure = snapshot.hostError
-    }
-
-    private fun refreshLibrary() = task {
-        val sources = availableHosts()
-        var success = false
-        var failure: Exception? = null
-        for (index in 0 until sources.length()) try {
-            call("refresh", sources.getJSONObject(index)); success = true
-        } catch (error: Exception) { failure = error }
-        if (!success) throw requireNotNull(failure)
-        val snapshot = loadCatalog()
-        return@task { applyCatalog(snapshot); showStatus(getString(R.string.library_updated)) }
-    }
-
-    private fun changeVisibility(album: String, hidden: Boolean) = task {
-        call("visibility", JSONObject().put("album", album).put("hidden", hidden))
-        var synced = false
-        try {
-            val sources = availableHosts()
-            for (index in 0 until sources.length()) {
-                try { call("refresh", sources.getJSONObject(index)); synced = true; break } catch (_: Exception) { }
-            }
-        } catch (_: Exception) { }
-        val snapshot = loadCatalog()
-        return@task { applyCatalog(snapshot); showStatus(getString(if (synced) R.string.library_updated else R.string.visibility_pending)) }
-    }
-
-    private fun render() {
-        body.removeAllViews()
-        miniPlayer.removeAllViews()
-        controls.removeAll { it.parent == null }
-        when (screen) {
-            Screen.LIBRARY -> renderLibrary(false)
-            Screen.SAVED -> renderLibrary(true)
-            Screen.PLAYER -> renderPlayer()
-            Screen.CONNECTIONS -> renderConnections()
-        }
-        renderMiniPlayer(false)
-        controls.forEach { it.isEnabled = !busy }
-        miniButton?.isEnabled = prepared && !busy
-        playerButton?.isEnabled = prepared && !busy
-    }
-
-    private fun renderLibrary(savedOnly: Boolean) {
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(32)) }
-        body.addView(ScrollView(this).apply { addView(list) })
-        if (!savedOnly && conflicts.length() > 0) list.addView(conflictCard())
-        val entries = (0 until catalog.length()).map { catalog.getJSONObject(it) }
-            .filter { (it.optJSONObject("presentation")?.optBoolean("hidden", false) == true) == (browseMode == BrowseMode.HIDDEN) }
-            .filter { !savedOnly || saveStates[it.getString("sha256")] == SaveState.SAVED }
-        list.addView(LinearLayout(this).apply {
-            addView(modeButton(getString(R.string.albums), BrowseMode.ALBUMS), LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(modeButton(getString(R.string.artists), BrowseMode.ARTISTS), LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(modeButton(getString(R.string.songs), BrowseMode.SONGS), LinearLayout.LayoutParams(0, dp(48), 1f))
-        })
-        list.addView(modeButton(getString(R.string.hidden_albums), BrowseMode.HIDDEN))
-        if (entries.isEmpty()) {
-            list.addView(emptyState(getString(if (browseMode == BrowseMode.HIDDEN) R.string.no_hidden_albums else if (savedOnly) R.string.no_saved_music else R.string.no_music)))
-        }
-        when (browseMode) {
-            BrowseMode.ALBUMS, BrowseMode.HIDDEN -> renderGroups(list, entries, true)
-            BrowseMode.ARTISTS -> renderGroups(list, entries, false)
-            BrowseMode.SONGS -> entries.sortedBy { it.getJSONObject("track").getString("title").lowercase() }.forEach { list.addView(trackRow(it)) }
-        }
-    }
-
-    private fun modeButton(text: String, mode: BrowseMode) = Button(this).apply {
-        this.text = text
-        setTextColor(WHITE)
-        setBackgroundColor(if (browseMode == mode) BLUE else Color.TRANSPARENT)
-        setOnClickListener { browseMode = mode; render() }
-        controls.add(this)
-    }
-
-    private fun renderGroups(list: LinearLayout, entries: List<JSONObject>, albums: Boolean) {
-        val byObject = entries.associateBy { it.getString("sha256") }
-        val items = entries.map { entry ->
-            val track = entry.getJSONObject("track")
-            val presentation = entry.optJSONObject("presentation")
-            MusicItem(entry.getString("sha256"), presentation?.optString("albumId")?.takeIf { it.isNotBlank() && it != "null" },
-                presentation?.optString("album")?.takeIf { it.isNotBlank() && it != "null" } ?: albumName(entry),
-                artistName(entry), presentation?.optString("albumArtist")?.takeIf { it.isNotBlank() && it != "null" },
-                track.getString("title"), track.optInt("discNumber", 1), track.optInt("track", 0))
-        }
-        for (group in LibraryPresentation.groups(items, albums)) {
-            list.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(24), 0, dp(8))
-                addView(label(group.title, 21f, WHITE, true))
-                val detail = if (albums) group.credit else resources.getQuantityString(R.plurals.track_count, group.members.size, group.members.size)
-                addView(label(detail, 14f, FOG))
-                if (albums) {
-                    val album = group.members.first().albumId
-                    if (album != null) addView(primary(getString(if (browseMode == BrowseMode.HIDDEN) R.string.unhide_album else R.string.hide_album)) {
-                        changeVisibility(album, browseMode != BrowseMode.HIDDEN)
-                    })
-                }
-            })
-            group.members.forEach { list.addView(trackRow(byObject.getValue(it.objectId))) }
-        }
-    }
-
-    private fun albumName(entry: JSONObject) = entry.getJSONObject("track").optString("album").ifBlank { getString(R.string.unknown_album) }
-    private fun artistName(entry: JSONObject) = entry.getJSONObject("track").optString("artist").ifBlank { getString(R.string.unknown_artist) }
-
-    private fun trackRow(entry: JSONObject) = LinearLayout(this).apply {
-        val track = entry.getJSONObject("track")
-        val id = entry.getString("sha256")
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12), dp(8), dp(4), dp(8))
-        setBackgroundColor(CARBON)
-        addView(label(track.optInt("track", 0).takeIf { it > 0 }?.toString() ?: "–", 14f, FOG), LinearLayout.LayoutParams(dp(32), -2))
-        addView(LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(label(track.getString("title"), 16f, WHITE).apply { maxLines = 2 })
-            addView(label(saveLabel(saveStates[id] ?: SaveState.REMOTE), 13f, if (saveStates[id] == SaveState.FAILED) 0xffff8a80.toInt() else FOG))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        when (saveStates[id] ?: SaveState.REMOTE) {
-            SaveState.SAVED -> addView(primary(getString(R.string.play)) { playSaved(entry) })
-            SaveState.DOWNLOADING -> addView(ProgressBar(this@MainActivity).apply { contentDescription = getString(R.string.downloading) }, LinearLayout.LayoutParams(dp(48), dp(48)))
-            SaveState.REMOTE, SaveState.FAILED -> addView(primary(getString(if (saveStates[id] == SaveState.FAILED) R.string.retry else R.string.save)) { saveTrack(entry) })
-        }
-    }
-
-    private fun saveLabel(state: SaveState) = getString(when (state) {
-        SaveState.REMOTE -> R.string.available_on_library
-        SaveState.DOWNLOADING -> R.string.downloading
-        SaveState.SAVED -> R.string.saved_on_device
-        SaveState.FAILED -> R.string.download_failed
-    })
-
-    private fun saveTrack(entry: JSONObject) {
+    private fun refresh(confirmed: Host? = null) {
         if (busy) return
-        val id = entry.getString("sha256")
-        saveStates[id] = SaveState.DOWNLOADING
-        render()
-        task(onError = { saveStates[id] = SaveState.FAILED }) {
-            call("download", JSONObject().put("object", id).put("addresses", availableHosts()))
-            return@task {
-                saveStates[id] = SaveState.SAVED
-                showStatus(getString(R.string.saved_track, entry.getJSONObject("track").getString("title")))
+        val previous = snapshot
+        val source = confirmed ?: previous?.host ?: return
+        busy = true
+        message(getString(R.string.refreshing))
+        catalogWorker.execute {
+            val result = runCatching { store.refresh(source, previous) }
+            val changed = previous?.host != source
+            val pins = if (changed) runCatching { store.saved(source) }.getOrNull() else null
+            val queue = if (changed) result.getOrNull()?.let { runCatching { store.resume(it) }.getOrNull() } else null
+            onMain {
+                busy = false
+                result.onSuccess { data ->
+                    message()
+                    if (confirmed != null) {
+                        cancelSave()
+                        address = source.origin
+                        history.clear()
+                        history.add(Route(Page.HOME))
+                    }
+                    if (changed) display(data, pins.orEmpty(), queue)
+                    else if (previous !== data || confirmed != null) {
+                        if (confirmed == null) route.scroll = list?.firstVisiblePosition ?: route.scroll
+                        snapshot = data
+                        render()
+                    }
+                }.onFailure { failure(it, if (confirmed != null) R.string.connect_failed else R.string.offline) }
             }
         }
     }
 
-    private fun playSaved(entry: JSONObject) = task {
-        val value = org.json.JSONTokener(call("local-file", JSONObject().put("object", entry.getString("sha256")))).nextValue()
-        val path = value as? String ?: error(getString(R.string.saved_file_missing))
-        return@task { startPlayback(path, entry) }
+    private fun open(page: Page, id: String? = null, tab: Boolean = false) {
+        route.scroll = list?.firstVisiblePosition ?: 0
+        if (tab) history.clear()
+        history.add(Route(page, id))
+        render()
     }
 
-    private fun startPlayback(path: String, entry: JSONObject, initialPosition: Int = 0, autoplay: Boolean = true) {
-        handler.removeCallbacks(progressUpdate)
-        val previous = player
-        player = null
-        prepared = false
-        previous?.release()
-        playingEntry = entry
-        val replacement = MediaPlayer()
-        player = replacement
-        try {
-            replacement.apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                setDataSource(path)
-                setOnPreparedListener {
-                    if (player !== it) return@setOnPreparedListener
-                    prepared = true
-                    if (initialPosition > 0) it.seekTo(initialPosition)
-                    if (autoplay && hasWindowFocus() && requestAudioFocus()) it.start()
-                    render(); scheduleProgress()
-                }
-                setOnCompletionListener { if (player === it) { render(); scheduleProgress() } }
-                setOnErrorListener { failed, _, _ ->
-                    if (player === failed) playbackFailed(failed)
-                    true
-                }
-                prepareAsync()
-            }
-        } catch (_: java.io.IOException) {
-            playbackFailed(replacement)
-        } catch (_: IllegalArgumentException) {
-            playbackFailed(replacement)
-        } catch (_: IllegalStateException) {
-            playbackFailed(replacement)
+    // API 33+ uses the platform dispatcher registered in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Deprecated("For Android 12 and earlier")
+    override fun onBackPressed() = back()
+
+    private fun back() {
+        if (history.size > 1) {
+            history.removeAt(history.lastIndex)
+            render()
+        } else if (route.page != Page.HOME && snapshot != null) open(Page.HOME, tab = true)
+        else finish()
+    }
+    private fun render(): Unit = with(ui) {
+        list = null
+        seek = null
+        time = null
+        main.removeCallbacks(tick)
+        body.removeAllViews()
+        val catalog = snapshot?.catalog
+        val page = route.page
+        val title = row().apply { setPadding(dp(if (history.size > 1) 4 else 20), dp(8), dp(12), dp(6)) }
+        if (history.size > 1) {
+            title.addView(icon(R.drawable.ic_chevron_left, accent, R.string.back, ::back), dp(48), dp(48))
         }
-        render()
+        title.addView(label(getString(page.title), if (history.size > 1) 21 else 28, bold = true), weight(dp(54)))
+        if (page == Page.HOME) {
+            title.addView(icon(R.drawable.ic_clock, accent, R.string.recent) { open(Page.RECENT) }, dp(48), dp(48))
+        }
+        if (page == Page.ALBUMS || page == Page.SONGS) {
+            title.addView(icon(R.drawable.ic_album_sort, accent, R.string.sort) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setItems(arrayOf(getString(R.string.by_title), getString(R.string.by_added))) { _, index ->
+                        newest = index == 1
+                        route.scroll = 0
+                        render()
+                    }.show()
+            }, dp(48), dp(48))
+        }
+        if (page == Page.HOME || page == Page.SETTINGS && catalog != null) {
+            title.addView(icon(R.drawable.ic_refresh, accent, R.string.refresh) { refresh() }, dp(48), dp(48))
+        }
+        body.addView(title, MATCH, WRAP)
+        when {
+            page == Page.SETTINGS || catalog == null -> settings()
+            page == Page.HOME -> {
+                val header = column()
+                fun category(destination: Page, image: Int) {
+                    header.addView(link(getString(destination.title), image) { open(destination) })
+                }
+                category(Page.PLAYLISTS, R.drawable.ic_list)
+                category(Page.ARTISTS, R.drawable.ic_users)
+                category(Page.ALBUMS, R.drawable.ic_layers)
+                category(Page.SONGS, R.drawable.ic_music)
+                category(Page.HIDDEN, R.drawable.ic_eye_off)
+                category(Page.SAVED, R.drawable.ic_folder)
+                header.addView(row().apply {
+                    setPadding(dp(20), dp(18), dp(16), dp(8))
+                    addView(label(getString(R.string.recent), 20, bold = true), weight(dp(48)))
+                    addView(label(getString(R.string.see_all), 14, accent).apply {
+                        setOnClickListener { open(Page.RECENT) }
+                    }, WRAP, dp(48))
+                })
+                albums(catalog.recent.take(12), header)
+            }
+            page == Page.SEARCH -> search(catalog)
+            page == Page.ARTISTS -> rows(catalog.artists) { artist ->
+                link(artist.title, R.drawable.ic_users) { open(Page.ARTIST, artist.id) }
+            }
+            page == Page.ARTIST -> {
+                val artist = catalog.artists.find { it.id == route.id }
+                if (artist == null) empty() else {
+                    val ids = artist.members.map { it.objectId }.toSet()
+                    albums(catalog.albums.filter { group -> group.members.any { it.objectId in ids } },
+                        detail(artist.title, artist.members))
+                }
+            }
+            page == Page.ALBUMS -> albums(if (newest) catalog.recent else catalog.albums)
+            page == Page.RECENT -> albums(catalog.recent)
+            page == Page.HIDDEN -> albums(catalog.hidden)
+            page == Page.ALBUM -> {
+                val group = catalog.albums.find { it.id == route.id } ?: catalog.hidden.find { it.id == route.id }
+                if (group == null) empty()
+                else songs(group.members, detail(group.title, group.members, group.credit), numbered = true)
+            }
+            page == Page.SONGS -> songs(if (newest) catalog.songs.sortedByDescending { it.addedAt } else catalog.songs)
+            page == Page.SAVED -> songs(catalog.all.filter { it.pin in saved }, hint = R.string.no_saved)
+            page == Page.PLAYLISTS -> {
+                val lists = catalog.playlists
+                val folders = lists.filter { it.folder }.map { it.id }.toSet()
+                val header = lists.find { it.id == route.id }?.let {
+                    label(it.name, 20, bold = true).apply { setPadding(dp(20), dp(12), dp(20), dp(12)) }
+                }
+                rows(lists.filter { it.parent == route.id || route.id == null && it.parent !in folders }, header) { item ->
+                    link(item.name, if (item.folder) R.drawable.ic_folder else R.drawable.ic_list) {
+                        open(if (item.folder) Page.PLAYLISTS else Page.PLAYLIST, item.id)
+                    }
+                }
+            }
+            page == Page.PLAYLIST -> {
+                val item = catalog.playlists.find { it.id == route.id }
+                if (item == null) empty() else songs(item.items, detail(item.name, item.items, conflict = item.conflicted))
+            }
+            page == Page.PLAYER -> playerPage()
+        }
+        bottom()
     }
 
-    private fun playbackFailed(failed: MediaPlayer) {
-        if (player !== failed) return
-        player = null
-        prepared = false
-        handler.removeCallbacks(progressUpdate)
-        failed.release()
-        showStatus(getString(R.string.playback_failed), true)
-        render()
+    private fun link(name: String, image: Int, click: () -> Unit) = with(ui) {
+        column().apply {
+            setPadding(dp(20), 0, dp(20), 0)
+            addView(row().apply {
+                addView(icon(image, accent), dp(22), dp(22))
+                addView(label(name).apply { setPadding(dp(14), 0, 0, 0) }, weight(dp(52)))
+                addView(icon(R.drawable.ic_chevron_right, muted), dp(18), dp(18))
+                setOnClickListener { click() }
+            })
+            addView(View(this@MainActivity).apply { setBackgroundColor(line) }, MATCH, 1)
+        }
     }
 
-    private fun togglePlayback() {
-        if (!prepared) return
-        val active = player ?: return
-        if (active.isPlaying) active.pause() else if (requestAudioFocus()) active.start()
-        updatePlaybackControls(); renderMiniPlayer(); scheduleProgress()
+    private fun empty(hint: Int = R.string.empty) = with(ui) {
+        body.addView(label(getString(hint), 15, muted).apply {
+            gravity = Gravity.CENTER
+            maxLines = 3
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+        }, MATCH, WRAP)
     }
 
-    private fun renderMiniPlayer(clear: Boolean = true) {
-        if (clear) miniPlayer.removeAllViews()
-        val entry = playingEntry ?: run { miniPlayer.visibility = View.GONE; return }
-        miniPlayer.visibility = View.VISIBLE
-        val track = entry.getJSONObject("track")
-        miniPlayer.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(label(track.getString("title"), 15f, WHITE, true).apply { maxLines = 1 })
-            addView(label(track.optString("artist").ifBlank { getString(R.string.unknown_artist) }, 13f, FOG).apply { maxLines = 1 })
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        miniButton = primary(getString(if (prepared && player?.isPlaying == true) R.string.pause else R.string.play)) { togglePlayback() }.apply { isEnabled = prepared && !busy }
-        miniPlayer.addView(miniButton)
+    private fun <T> rows(items: List<T>, header: View? = null, hint: Int = R.string.empty, make: (T) -> View) {
+        val view = ListView(this).apply {
+            divider = null
+            if (header != null) addHeaderView(header, null, false)
+            adapter = object : BaseAdapter() {
+                override fun getCount() = items.size
+                override fun getItem(position: Int) = items[position]
+                override fun getItemId(position: Int) = position.toLong()
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup) = make(items[position])
+            }
+            setSelection(route.scroll)
+        }
+        list = view
+        if (items.isEmpty() && header == null) empty(hint)
+        body.addView(view, MATCH, MATCH)
     }
 
-    private fun renderPlayer() {
-        val entry = playingEntry ?: run { body.addView(emptyState(getString(R.string.nothing_playing))); return }
-        val track = entry.getJSONObject("track")
-        body.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(32), dp(32), dp(32), dp(24))
-            addView(TextView(this@MainActivity).apply {
-                text = getString(R.string.artwork_unavailable)
-                contentDescription = getString(R.string.artwork_unavailable_description, albumName(entry))
-                textSize = 18f; setTextColor(FOG); gravity = Gravity.CENTER; setBackgroundColor(IRON)
-            }, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(20) })
-            addView(label(track.getString("title"), 22f, WHITE, true).apply { gravity = Gravity.CENTER })
-            addView(label(track.optString("artist").ifBlank { getString(R.string.unknown_artist) }, 18f, FOG).apply { gravity = Gravity.CENTER })
-            playerSeek = SeekBar(this@MainActivity).apply {
-                max = if (prepared) player?.duration ?: 0 else 0; progress = if (prepared) player?.currentPosition ?: 0 else 0
-                contentDescription = getString(R.string.playback_position)
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser && prepared) player?.seekTo(value) }
-                    override fun onStartTrackingTouch(bar: SeekBar?) = Unit
-                    override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+    private fun albums(groups: List<MusicGroup>, header: View? = null) = with(ui) {
+        val width = resources.configuration.screenWidthDp
+        val columns = (width / 170).coerceIn(2, 6)
+        val size = dp((width - 40 - (columns - 1) * 16) / columns)
+        rows(groups.chunked(columns), header) { chunk ->
+            row().apply {
+                setPadding(dp(12), dp(6), dp(12), dp(12))
+                repeat(columns) { i ->
+                    val group = chunk.getOrNull(i)
+                    addView(column().apply {
+                        setPadding(dp(8), 0, dp(8), 0)
+                        if (group != null) {
+                            addView(cover(group.members.first(), size), MATCH, size)
+                            addView(label(group.title, 15, bold = true).apply { setPadding(0, dp(8), 0, 0) })
+                            addView(label(group.credit, 13, muted))
+                            setOnClickListener { open(Page.ALBUM, group.id) }
+                        }
+                    }, weight())
+                }
+            }
+        }
+    }
+
+    private fun detail(name: String, items: List<MusicItem>, credit: String? = null, conflict: Boolean = false) = with(ui) {
+        column().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), dp(12), dp(20), dp(16))
+            if (credit != null) addView(cover(items.first(), dp(210)))
+            addView(label(name, 23, bold = true).apply {
+                setPadding(0, dp(14), 0, dp(3))
+                gravity = Gravity.CENTER
+                maxLines = 3
+            })
+            if (credit != null) {
+                val artist = snapshot?.catalog?.artists?.find { it.title == credit }
+                addView(label(credit, 17, if (artist == null) muted else accent).apply {
+                    gravity = Gravity.CENTER
+                    if (artist != null) setOnClickListener { open(Page.ARTIST, artist.id) }
                 })
             }
-            addView(playerSeek, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(20) })
-            playerTime = label(formatTime(if (prepared) player?.currentPosition ?: 0 else 0, if (prepared) player?.duration ?: 0 else 0), 13f, FOG).apply { gravity = Gravity.CENTER }
-            addView(playerTime)
-            playerButton = primary(getString(if (prepared && player?.isPlaying == true) R.string.pause else R.string.play)) { togglePlayback() }.apply { isEnabled = prepared && !busy }
-            addView(playerButton, LinearLayout.LayoutParams(-1, dp(56)))
-        })
-    }
-
-    private fun scheduleProgress() {
-        handler.removeCallbacks(progressUpdate)
-        if (prepared && player?.isPlaying == true) handler.postDelayed(progressUpdate, 1000)
-    }
-
-    private val progressUpdate = object : Runnable {
-        override fun run() {
-            updatePlaybackControls()
-            if (prepared && player?.isPlaying == true) handler.postDelayed(this, 1000)
+            addView(label(if (conflict) getString(R.string.conflict) else getString(R.string.count, items.size), 14, muted)
+                .apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(14)); maxLines = 3 })
+            val available = items.filter { it.audio != null }
+            if (available.isNotEmpty()) addView(row().apply {
+                addView(action(if (credit != null) R.string.play else R.string.play_all, true) {
+                    play(available, available.first())
+                }, weight())
+                addView(Space(this@MainActivity), dp(12), 1)
+                if (credit != null) addView(saveIcon(available, name), dp(48), dp(48))
+                else addView(action(R.string.shuffle) { play(available.shuffled(), null) }, weight())
+            }, MATCH, WRAP)
         }
     }
 
-    private fun updatePlaybackControls() {
-        val active = player ?: return
-        if (prepared) {
-            playerSeek?.max = active.duration
-            playerSeek?.progress = active.currentPosition
-            playerTime?.text = formatTime(active.currentPosition, active.duration)
-        }
-        playerButton?.text = getString(if (prepared && active.isPlaying) R.string.pause else R.string.play)
-    }
-
-    private fun formatTime(position: Int, duration: Int): String {
-        return getString(R.string.playback_time, UiFormatting.clock(position), UiFormatting.clock(duration))
-    }
-
-    private fun renderConnections() {
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(32)) }
-        body.addView(container)
-        container.addView(label(getString(R.string.connections), 24f, WHITE, true))
-        container.addView(label(getString(R.string.connections_explanation), 15f, FOG).apply { setPadding(0, dp(8), 0, dp(20)) })
-        container.addView(label(getString(R.string.registered_libraries), 14f, FOG, true))
-        val detail = hostCount?.let { resources.getQuantityString(R.plurals.library_count, it, it) }
-            ?: hostFailure ?: getString(R.string.loading_libraries)
-        container.addView(label(detail, 18f, FOG).apply { setPadding(0, dp(8), 0, dp(20)) })
-        container.addView(primary(getString(R.string.register_connection)) { invitationDialog() }, LinearLayout.LayoutParams(-1, dp(56)))
-        if (hostFailure != null) container.addView(action(getString(R.string.retry)) {
-            task { val snapshot = loadCatalog(); return@task { applyCatalog(snapshot) } }
-        })
-    }
-
-    private fun invitationDialog() {
-        val input = EditText(this).apply { hint = getString(R.string.invitation_hint); minLines = 4 }
-        AlertDialog.Builder(this).setTitle(R.string.register_connection).setView(input).setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.continue_action) { _, _ ->
-                val invitation = input.text.toString()
-                try {
-                    require(invitation.length <= 16 * 1024) { getString(R.string.invitation_too_long) }
-                    val host = JSONObject(invitation).getString("host")
-                    require(host.matches(Regex("[0-9a-f]{64}"))) { getString(R.string.invalid_host_id) }
-                    AlertDialog.Builder(this).setTitle(R.string.confirm_library).setMessage(getString(R.string.confirm_library_message, host))
-                        .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.register) { _, _ -> register(invitation, host) }.show()
-                } catch (error: Exception) { showStatus(error.message ?: getString(R.string.invalid_invitation), true) }
-            }.show()
-    }
-
-    private fun register(invitation: String, host: String) = task {
-        val socket = onMainAddress(host)
-        call("enroll", JSONObject().put("invitation", invitation).put("socket", socket))
-        call("refresh", JSONObject().put("host", host).put("socket", socket))
-        val snapshot = loadCatalog()
-        return@task { applyCatalog(snapshot); showStatus(getString(R.string.connection_registered)); screen = Screen.LIBRARY }
-    }
-
-    private fun availableHosts(): JSONArray {
-        val hosts = JSONArray(call("hosts")); check(hosts.length() > 0) { getString(R.string.register_first) }
-        val result = CompletableFuture<JSONArray>()
-        runOnUiThread {
-            val available = JSONArray()
-            for (index in 0 until hosts.length()) addresses[hosts.getString(index)]?.let { available.put(JSONObject().put("host", hosts.getString(index)).put("socket", it)) }
-            if (available.length() == 0) result.completeExceptionally(IllegalStateException(getString(R.string.library_offline))) else result.complete(available)
-        }
-        return result.get()
-    }
-
-    private fun onMainAddress(host: String): String {
-        val result = CompletableFuture<String>()
-        runOnUiThread { addresses[host]?.let(result::complete) ?: result.completeExceptionally(IllegalStateException(getString(R.string.library_offline))) }
-        return result.get()
-    }
-
-    private fun conflictCard() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); setBackgroundColor(CARBON)
-        addView(label(resources.getQuantityString(R.plurals.conflict_count, conflicts.length(), conflicts.length()), 16f, WHITE, true))
-        addView(label(getString(R.string.conflict_explanation), 14f, FOG).apply { setPadding(0, dp(4), 0, 0) })
-        val titles = (0 until conflicts.length()).take(5).map { index ->
-            val id = conflicts.getString(index)
-            (0 until catalog.length()).map { catalog.getJSONObject(it) }
-                .firstOrNull { it.getString("sha256") == id }?.getJSONObject("track")?.getString("title")
-                ?: getString(R.string.conflict_item, UiFormatting.conflictReference(id))
-        }
-        addView(label(titles.joinToString("\n"), 14f, WHITE).apply { setPadding(0, dp(8), 0, dp(8)) })
-        addView(action(getString(R.string.refresh_conflicts)) { refreshLibrary() })
-    }
-
-    private fun emptyState(message: String) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER; setPadding(dp(32), dp(64), dp(32), dp(32)); addView(label(message, 18f, FOG).apply { gravity = Gravity.CENTER })
-    }
-
-    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD)
-    }
-
-    private fun action(value: String, callback: () -> Unit) = Button(this).apply {
-        text = value; setTextColor(WHITE); setBackgroundColor(Color.TRANSPARENT); minWidth = dp(48); minHeight = dp(48)
-        setOnClickListener { callback() }; controls.add(this)
-    }
-
-    private fun primary(value: String, callback: () -> Unit) = action(value, callback).apply { setBackgroundColor(BLUE) }
-    private fun showStatus(message: String, error: Boolean = false) { status.text = message; status.setTextColor(if (error) 0xffff8a80.toInt() else WHITE); status.visibility = View.VISIBLE }
-
-    private fun task(onError: (Exception) -> Unit = {}, action: () -> (() -> Unit)) {
-        if (busy) return
-        busy = true; controls.forEach { it.isEnabled = false }
-        worker.execute {
-            val completion = try { action() } catch (error: Exception) {
-                { onError(error); showStatus(error.cause?.message ?: error.message ?: getString(R.string.operation_failed), true) }
+    private fun songs(items: List<MusicItem>, header: View? = null, numbered: Boolean = false,
+        hint: Int = R.string.empty) = with(ui) {
+        rows(items, header, hint) { track ->
+            val current = service?.queue?.current
+            val selected = current?.pin == track.pin &&
+                (route.page != Page.PLAYER && route.page != Page.PLAYLIST || current.occurrence == track.occurrence)
+            row().apply {
+                setPadding(dp(18), dp(6), dp(6), dp(6))
+                if (numbered) addView(label(track.number.takeIf { it > 0 }?.toString().orEmpty(), 14, muted), dp(28), dp(42))
+                else addView(cover(track, dp(42)))
+                addView(column().apply {
+                    setPadding(dp(if (numbered) 0 else 12), 0, dp(6), 0)
+                    addView(label(track.title, 16, if (selected) accent else ink))
+                    addView(label(if (track.audio == null) getString(R.string.unavailable) else track.artist, 13, muted))
+                }, weight())
+                if (track.audio == null) alpha = 0.55f else {
+                    if (track.duration > 0) addView(label(UiFormatting.clock(track.duration), 13, muted))
+                    addView(saveIcon(listOf(track), track.title), dp(48), dp(48))
+                    setOnClickListener { play(items, track) }
+                }
             }
-            onUi { busy = false; completion(); render() }
         }
     }
 
-    private fun requestAudioFocus(): Boolean {
-        val audio = getSystemService(AudioManager::class.java)
-        if (focus == null) focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
-            .setOnAudioFocusChangeListener { change -> onUi {
-                if (change != AudioManager.AUDIOFOCUS_GAIN && prepared && player?.isPlaying == true) { player?.pause(); render() }
-            } }.build()
-        return audio.requestAudioFocus(requireNotNull(focus)) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    private fun play(items: List<MusicItem>, item: MusicItem?) {
+        val available = items.filter { it.audio != null }
+        if (available.isEmpty()) return
+        val index = if (item == null) 0 else available.indexOf(item)
+        service?.setQueue(PlayQueue(available, index, service?.queue?.repeat ?: Repeat.OFF))
+    }
+    private fun input(hintId: Int, initial: String, change: (String) -> Unit) = with(ui) {
+        EditText(this@MainActivity).apply {
+            hint = getString(hintId)
+            setText(initial)
+            setSingleLine()
+            textSize = 16f
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setPadding(dp(14), 0, dp(14), 0)
+            background = rounded(panel, 14)
+            minimumHeight = dp(52)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) = change(s.toString())
+            })
+        }
     }
 
-    private fun onUi(action: () -> Unit) = runOnUiThread { if (!isDestroyed) action() }
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("screen", screen.name)
-        outState.putString("browse", browseMode.name)
-        outState.putString("playing", playingEntry?.getString("sha256"))
-        outState.putInt("position", if (prepared) player?.currentPosition ?: 0 else 0)
-        outState.putBoolean("wasPlaying", prepared && player?.isPlaying == true)
-        super.onSaveInstanceState(outState)
+    private fun search(catalog: Catalog) = with(ui) {
+        fun results() {
+            if (body.childCount > 2) body.removeViews(2, body.childCount - 2)
+            val term = query.trim()
+            val matches = if (term.isEmpty()) catalog.songs else catalog.songs.filter {
+                it.title.contains(term, true) || it.artist.contains(term, true) || it.album.contains(term, true)
+            }
+            songs(matches, hint = R.string.no_results)
+        }
+        body.addView(input(R.string.search_hint, query) {
+            query = it
+            route.scroll = 0
+            results()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dp(16), 0, dp(16), dp(12)) })
+        results()
     }
 
-    override fun onStart() { super.onStart(); if (::body.isInitialized && ::key.isInitialized) render() }
-    override fun onStop() {
-        if (prepared && player?.isPlaying == true) player?.pause()
-        updatePlaybackControls()
-        renderMiniPlayer()
-        super.onStop()
+    private fun settings() = with(ui) {
+        val content = column().apply {
+            setPadding(dp(20), dp(16), dp(20), dp(20))
+            snapshot?.let { data ->
+                addView(label(data.catalog.name, 22, bold = true))
+                addView(label(data.host.origin, 15, accent).apply { maxLines = 3 })
+                addView(label(getString(R.string.count, data.catalog.songs.size), 14, muted))
+            }
+            addView(label(getString(R.string.address), 18, bold = true).apply { setPadding(0, dp(24), 0, dp(8)) })
+            addView(label(getString(R.string.intro), 15, muted).apply { maxLines = 8; setPadding(0, 0, 0, dp(16)) })
+            addView(input(R.string.address_hint, address) { address = it }.apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                setOnEditorActionListener { _, _, _ -> inspect(); true }
+            }, MATCH, WRAP)
+            addView(Space(this@MainActivity), 1, dp(16))
+            addView(action(R.string.connect, true, ::inspect), MATCH, WRAP)
+        }
+        body.addView(ScrollView(this@MainActivity).apply { addView(content) })
     }
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null); if (::discovery.isInitialized) discovery.stop()
-        val previous = player; player = null; prepared = false; previous?.release()
-        focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; super.onDestroy()
+
+    private fun saveIcon(items: List<MusicItem>, title: String): ImageView {
+        val remove = items.all { it.pin in saved }
+        return ui.icon(if (remove) R.drawable.ic_circle_check else R.drawable.ic_cloud_download,
+            if (remove) ui.accent else ui.muted, if (remove) R.string.remove else R.string.save) {
+            if (remove) {
+                AlertDialog.Builder(this).setMessage(getString(R.string.remove_question, title))
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.remove) { _, _ -> updateSaves(items, true) }.show()
+            } else updateSaves(items.filterNot { it.pin in saved }, false)
+        }
+    }
+
+    private fun cancelSave() {
+        saveId++
+        saveTask?.cancel(true)
+        saveTask = null
+        transfer.visibility = View.GONE
+        val source = snapshot?.host ?: return
+        audioWorker.execute {
+            val pins = runCatching { store.saved(source) }.getOrNull() ?: return@execute
+            onMain {
+                if (snapshot?.host == source) {
+                    saved = pins
+                    list?.invalidateViews()
+                }
+            }
+        }
+    }
+
+    private fun updateSaves(items: List<MusicItem>, remove: Boolean) {
+        val source = snapshot?.host ?: return
+        if (saveTask != null || items.isEmpty()) return
+        val id = ++saveId
+        fun perform(index: Int) {
+            val item = items[index]
+            transfer.visibility = View.VISIBLE
+            fun show(percent: Int) {
+                transfer.text = getString(R.string.saving, index + 1, items.size, percent, getString(R.string.cancel))
+            }
+            show(0)
+            saveTask = audioWorker.submit {
+                var last = -1
+                val result = runCatching {
+                    if (remove) store.remove(source, item)
+                    else store.save(source, item) { n ->
+                        val pct = (100 * n / item.audio!!.size).toInt()
+                        if (last != pct) onMain { if (saveId == id) show(pct) }
+                        last = pct
+                    }
+                }
+                onMain {
+                    if (saveId != id) return@onMain
+                    saveTask = null
+                    transfer.visibility = View.GONE
+                    result.onSuccess {
+                        saved = it
+                        if (index < items.lastIndex) perform(index + 1)
+                        else {
+                            route.scroll = list?.firstVisiblePosition ?: route.scroll
+                            render()
+                        }
+                    }.onFailure {
+                        list?.invalidateViews()
+                        failure(it, R.string.save_failed)
+                    }
+                }
+            }
+        }
+        perform(0)
+    }
+
+    private fun playerChanged() {
+        if (!loaded) return
+        if (route.page == Page.PLAYER) {
+            route.scroll = list?.firstVisiblePosition ?: route.scroll
+            render()
+        } else {
+            bottom()
+            list?.invalidateViews()
+        }
+        if (service?.error == true) message(getString(R.string.play_failed))
+        else if (status.text == getString(R.string.play_failed)) message()
+    }
+
+    private fun toggleIcon(player: PlaybackService) = ui.icon(
+        if (player.active) R.drawable.ic_filled_pause else R.drawable.ic_filled_play,
+        ui.ink, if (player.active) R.string.pause else R.string.play, player::toggle)
+
+    private fun playerPage(): Unit = with(ui) {
+        val player = service
+        val queue = player?.queue
+        if (player == null || queue == null) {
+            empty()
+            return@with
+        }
+        val current = queue.current
+        val header = column().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(4), dp(22), dp(12))
+            addView(cover(current, dp((resources.configuration.screenWidthDp - 76).coerceIn(120, 300))))
+            addView(label(current.title, 22, bold = true).apply {
+                setPadding(0, dp(16), 0, dp(2)); maxLines = 2; gravity = Gravity.CENTER
+            })
+            addView(label(current.artist, 16, accent), WRAP, WRAP)
+            seek = SeekBar(this@MainActivity).apply {
+                contentDescription = getString(R.string.seek)
+                thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                progressTintList = thumbTintList
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onStartTrackingTouch(bar: SeekBar) {}
+                    override fun onProgressChanged(bar: SeekBar, i: Int, user: Boolean) {}
+                    override fun onStopTrackingTouch(bar: SeekBar) = player.seek(bar.progress)
+                })
+            }
+            addView(seek, MATCH, dp(44))
+            time = label("", 13, muted)
+            addView(time, WRAP, WRAP)
+            addView(row().apply {
+                addView(icon(R.drawable.ic_filled_skip_back, ink, R.string.previous) { player.step(-1) }, dp(54), dp(54))
+                addView(toggleIcon(player), dp(76), dp(76))
+                addView(icon(R.drawable.ic_filled_skip_forward, ink, R.string.next) { player.step(1) }, dp(54), dp(54))
+            }, WRAP, WRAP)
+            val repeatLabel = when (queue.repeat) {
+                Repeat.OFF -> R.string.repeat_off
+                Repeat.ALL -> R.string.repeat_all
+                Repeat.ONE -> R.string.repeat_one
+            }
+            addView(row().apply {
+                addView(action(R.string.shuffle, click = player::shuffle), weight())
+                addView(Space(this@MainActivity), dp(10), 1)
+                addView(action(repeatLabel, click = player::cycleRepeat), weight())
+            })
+            addView(label(getString(R.string.queue), 20, bold = true).apply { setPadding(0, dp(24), 0, 0) }, MATCH, WRAP)
+        }
+        songs(queue.songs, header)
+        tick.run()
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val player = service ?: return
+            val bar = seek ?: return
+            bar.max = player.duration.coerceAtLeast(1)
+            if (!bar.isPressed) bar.progress = player.position
+            time?.text = getString(R.string.time, UiFormatting.clock(bar.progress), UiFormatting.clock(player.duration))
+            main.postDelayed(this, 500)
+        }
+    }
+
+    private fun bottom(): Unit = with(ui) {
+        footer.removeAllViews()
+        if (snapshot == null) return@with
+        footer.setPadding(dp(14), dp(6), dp(14), dp(8))
+        val player = service
+        val track = player?.queue?.current
+        if (player != null && track != null && route.page != Page.PLAYER) {
+            footer.addView(row().apply {
+                background = rounded(panel, 30)
+                setPadding(dp(14), 0, dp(6), 0)
+                addView(cover(track, dp(34)))
+                addView(column().apply {
+                    setPadding(dp(12), 0, dp(4), 0)
+                    addView(label(track.title, 14, bold = true))
+                    addView(label(track.artist, 12, muted))
+                }, weight())
+                addView(toggleIcon(player), dp(48), dp(48))
+                addView(icon(R.drawable.ic_filled_skip_forward, ink, R.string.next) { player.step(1) }, dp(48), dp(48))
+                setOnClickListener { open(Page.PLAYER) }
+            }, MATCH, dp(56))
+            footer.addView(Space(this@MainActivity), 1, dp(6))
+        }
+        footer.addView(row().apply {
+            background = rounded(panel, 34)
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            fun tab(page: Page, image: Int) {
+                val selected = history.first().page == page
+                val tint = if (selected) accent else muted
+                addView(column().apply {
+                    gravity = Gravity.CENTER
+                    if (selected) background = rounded(base, 28)
+                    addView(icon(image, tint), dp(23), dp(23))
+                    addView(label(getString(page.title), 11, tint, selected), WRAP, WRAP)
+                    setOnClickListener { open(page, tab = true) }
+                }, weight(dp(50)))
+            }
+            tab(Page.HOME, R.drawable.ic_layers)
+            tab(Page.SEARCH, R.drawable.ic_search)
+            tab(Page.SETTINGS, R.drawable.ic_settings)
+        }, MATCH, WRAP)
     }
 }
