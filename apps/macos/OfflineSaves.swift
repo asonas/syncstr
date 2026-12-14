@@ -820,7 +820,7 @@ struct OfflineSaveControls: View {
             .buttonStyle(.plain)
             .accessibilityLabel(failed ? "保存を再試行" : "この端末に保存")
             .accessibilityValue(saveStatus)
-            .help((failed ? "保存を再試行" : "この端末に保存") + "・" + saveStatus)
+            .syncstrHelp((failed ? "保存を再試行" : "この端末に保存") + "・" + saveStatus)
             .contextMenu {
                 Text(saveStatus)
                 if tracks.contains(where: library.canRemoveLocalCopy) {
@@ -875,7 +875,11 @@ struct OfflineSaveControls: View {
             .fixedSize()
             .accessibilityLabel(compact ? "\(tracks.first?.title ?? "")の保存操作" : "アルバムの保存操作")
             .accessibilityValue(saveStatus)
+#if os(macOS)
+            .syncstrHelp(saveStatus)
+#else
             .help(saveStatus)
+#endif
         } else {
         VStack(alignment: .leading, spacing: 4) {
             if removalPending {
@@ -892,7 +896,11 @@ struct OfflineSaveControls: View {
                 if saved > 0 { Text("\(saved)/\(total)曲を保存済み").font(.caption) }
                 if failed {
                     Text(compact ? "保存できませんでした" : failure ?? "保存できませんでした").font(.caption).foregroundStyle(.secondary)
+#if os(macOS)
+                        .syncstrHelp(failure ?? "保存できませんでした")
+#else
                         .help(failure ?? "保存できませんでした")
+#endif
                 }
                 Button {
                     Task { await library.transfer.requestSave(tracks, scope: scope) }
@@ -910,7 +918,11 @@ struct OfflineSaveControls: View {
                     }
                 }
                 .accessibilityLabel(failed ? "保存を再試行" : "この端末に保存")
+#if os(macOS)
+                .syncstrHelp(failed ? "保存を再試行" : "この端末に保存")
+#else
                 .help(failed ? "保存を再試行" : "この端末に保存")
+#endif
             }
             if !compact && tracks.contains(where: library.canRemoveLocalCopy) && !pending && !removalPending {
                 Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = tracks }

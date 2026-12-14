@@ -110,6 +110,14 @@ env DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project
 
 The [host API tests](Tests/HostAPITests.swift) cover catalog reads, interrupted downloads, and rejection of corrupt audio and artwork. The [catalog migration tests](Tests/CatalogMigrationTests.swift) cover removal of the earlier local library.
 
+The [tooltip tests](Tests/TooltipTests.swift) cover timing, placement, reuse and reduced motion. To check pointer behavior in the app, use the following sequence.
+
+1. In **曲**, rest on a row for 450 ms. Move to adjacent rows and across **前の曲**, **再生** or **一時停止**, and **次の曲** in the mini-player. Text should change immediately without a fade. The previous tip stays visible for up to 90 ms across small gaps. Re-enter within 1.5 seconds of leaving a visible target to skip the initial wait. After a longer pause the wait returns.
+2. Try a long title near the right and bottom edges in a narrow window. The tip should wrap and flip or stay within the visible area. Check that clicking a row menu, scrolling, typing or switching windows dismisses it. Confirm VoiceOver still identifies the controls and current row.
+3. In the SyncstrMac scheme's Run environment, set `SYNCSTR_TOOLTIP_MAGNETIC=1` and relaunch. Only the last 4 points of a switch should settle over 120 ms. Turn on Reduce Motion to check instant positioning. The flag defaults to off to keep the pointer and tip in lockstep on rapid changes.
+
+In Instruments, inspect the `Tooltip switch` intervals (subsystem `Syncstr`, category `Tooltips`) for synchronous tooltip updates. Compare them with the 16.6 ms budget at 60 Hz. Check SwiftUI view body updates and Animation Hitches separately for row invalidations and missed frames. The interval ends before display presentation.
+
 Verify offline restoration of a saved host catalog, continuous playback, end-of-queue behavior, and seeking with the real AVPlayer and a short silent audio fixture. Run this as a standalone executable with access to macOS audio services. It uses temporary files:
 
 ```sh

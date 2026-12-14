@@ -35,6 +35,7 @@ targets:
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift
       - path: ../macos/OfflineSaves.swift
+      - path: ../macos/Tooltip.swift
       - path: ../macos/PlaybackCommands.swift
       - path: ../macos/AlbumOrganization.swift
       - path: ../macos/AlbumMembership.swift
@@ -187,6 +188,7 @@ targets:
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift
       - path: ../macos/OfflineSaves.swift
+      - path: ../macos/Tooltip.swift
       - path: ../macos/Tests
         excludes: [Fixtures]
       - path: ../macos/Tests/Fixtures
@@ -229,6 +231,7 @@ targets:
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift
       - path: ../macos/OfflineSaves.swift
+      - path: ../macos/Tooltip.swift
       - path: ../macos/LocalCatalog.swift
       - path: ../macos/CatalogDatabase.swift
       - path: ../macos/LibrarySource.swift

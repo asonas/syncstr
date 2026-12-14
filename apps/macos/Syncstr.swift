@@ -81,6 +81,7 @@ struct LibraryView: View {
         .background(Studio.graphite)
         .tint(Studio.signal)
         .frame(minWidth: 640, minHeight: 560)
+        .syncstrTooltips()
         .navigationTitle("")
         .focusedSceneObject(library)
         .toolbarBackground(.hidden, for: .windowToolbar)
@@ -132,12 +133,12 @@ struct LibraryView: View {
                         MacIcon("chevron-left").frame(width: 32, height: 32)
                     }
                     .buttonBorderShape(.circle)
-                    .help(back.label)
+                    .syncstrHelp(back.label)
                     .accessibilityLabel(back.label)
                 } else if let host = library.transfer.hostConnection, library.destination == .albums {
                     HStack(spacing: 8) {
                         MacIcon("layers").foregroundStyle(Studio.signal)
-                        Text(host.name).lineLimit(1).help(host.name)
+                        Text(host.name).lineLimit(1).syncstrHelp(host.name)
                     }.padding(.leading, 8)
                 }
                 Spacer(minLength: 0)
@@ -170,14 +171,14 @@ struct LibraryView: View {
                         sidebarCaption("このMac").padding(.top, 16)
                         HStack(spacing: 8) {
                             MacIcon("folder").foregroundStyle(Studio.signal)
-                            Text(folder.name).lineLimit(1).truncationMode(.middle).help(folder.access.url.path)
+                            Text(folder.name).lineLimit(1).truncationMode(.middle).syncstrHelp(folder.access.url.path)
                             Spacer(minLength: 0)
                             Button {
                                 library.showLibrarySettings = true
                                 openSettings()
                             } label: { MacIcon("settings", size: 18).frame(width: 32, height: 32) }
                                 .buttonStyle(.plain).foregroundStyle(Studio.fog)
-                                .accessibilityLabel("ライブラリ設定").help("ライブラリ設定")
+                                .accessibilityLabel("ライブラリ設定").syncstrHelp("ライブラリ設定")
                         }.padding(.leading, 8)
                     } else {
                         sidebarCaption("プレイリスト").padding(.top, 16)
@@ -216,7 +217,7 @@ struct LibraryView: View {
                 let expanded = expandedFolders.contains(document.id)
                 let toggle = { expandedFolders.formSymmetricDifference([document.id]) }
                 sidebarRow(document.name, icon: "folder", depth: row.depth, expanded: expanded, action: toggle)
-                    .help(document.name)
+                    .syncstrHelp(document.name)
                     .accessibilityValue(expanded ? "展開済み" : "折りたたみ済み")
                     .accessibilityAction(named: Text(expanded ? "折りたたむ" : "展開する"), toggle)
             } else {
@@ -225,7 +226,7 @@ struct LibraryView: View {
                     library.openPlaylist(document.id)
                     library.search = ""
                 }
-                .help(document.name)
+                .syncstrHelp(document.name)
             }
         }
     }
@@ -365,7 +366,7 @@ struct LibraryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("\(title)\n\(subtitle)")
+        .syncstrHelp("\(title)\n\(subtitle)")
         .accessibilityLabel("\(title)、\(subtitle)")
         .accessibilityAction(named: Text(openLabel), open)
         .contextMenu { Button(openLabel, action: open); menuItems }
@@ -397,7 +398,7 @@ struct LibraryView: View {
         .menuIndicator(.hidden)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .help("並び替え")
+        .syncstrHelp("並び替え")
         .accessibilityLabel("並び替え")
     }
 
@@ -484,7 +485,7 @@ struct LibraryView: View {
         }
         .font(.system(size: 14))
         .padding(.horizontal, 8)
-        .help("\(row.item.title)\n\(artist)\n再生できない曲")
+        .syncstrHelp("\(row.item.title)\n\(artist)\n再生できない曲")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.item.title)、\(artist)、再生できない曲")
     }
@@ -570,7 +571,7 @@ struct LibraryView: View {
                                 .foregroundStyle(library.selectedArtist == artist ? Color.white : AppearanceColors.primary)
                             }.buttonStyle(.plain)
                                 .accessibilityAddTraits(library.selectedArtist == artist ? .isSelected : [])
-                                .help(artist)
+                                .syncstrHelp(artist)
                         }
                     }.padding(8)
                 }
@@ -722,7 +723,7 @@ struct LibraryView: View {
                                 .foregroundStyle(library.shuffled ? Studio.signal : AppearanceColors.primary)
                         }
                         .buttonBorderShape(.circle)
-                        .help("シャッフル")
+                        .syncstrHelp("シャッフル")
                         .accessibilityLabel("シャッフル")
                         .accessibilityAddTraits(library.shuffled ? .isSelected : [])
                         Button { library.repeatMode = library.repeatMode.next } label: {
@@ -735,7 +736,7 @@ struct LibraryView: View {
                                 }
                         }
                         .buttonBorderShape(.circle)
-                        .help("リピート: \(library.repeatMode.rawValue)")
+                        .syncstrHelp("リピート: \(library.repeatMode.rawValue)")
                         .accessibilityLabel("リピート")
                         .accessibilityValue(library.repeatMode.rawValue)
                         Spacer(minLength: 0)
@@ -823,14 +824,15 @@ struct LibraryView: View {
     private var transport: some View {
         HStack(spacing: 8) {
             Button(action: library.previous) { MacIcon("filled-skip-back").frame(width: 32, height: 32).contentShape(Rectangle()) }
-                .disabled(!library.canGoPrevious).accessibilityLabel("前の曲").help("前の曲")
+                .disabled(!library.canGoPrevious).accessibilityLabel("前の曲").syncstrHelp("前の曲")
             Button(action: library.togglePlayback) {
                 MacIcon(!library.loading && library.playing ? "filled-pause" : "filled-play", size: 24)
                     .frame(width: 32, height: 32).contentShape(Rectangle())
             }.disabled(library.current == nil || library.loading)
                 .accessibilityLabel(library.loading ? "再生" : library.playbackAction)
+                .syncstrHelp(library.loading ? "再生" : library.playbackAction)
             Button(action: library.next) { MacIcon("filled-skip-forward").frame(width: 32, height: 32).contentShape(Rectangle()) }
-                .disabled(!library.canGoNext).accessibilityLabel("次の曲").help("次の曲")
+                .disabled(!library.canGoNext).accessibilityLabel("次の曲").syncstrHelp("次の曲")
         }.buttonStyle(.plain).fixedSize()
     }
 
@@ -851,7 +853,7 @@ struct LibraryView: View {
             .disabled(!library.canSeek)
             .accessibilityLabel("再生位置")
             .accessibilityValue("\(playbackTime(library.position)) / \(playbackTime(library.duration))")
-            .help("\(playbackTime(library.position)) / \(playbackTime(library.duration))")
+            .syncstrHelp("\(playbackTime(library.position)) / \(playbackTime(library.duration))")
     }
 }
 
@@ -867,6 +869,14 @@ private extension Library {
         selectedArtist = artist
         search = ""
     }
+}
+
+// Read hover state only in the two decorations, outside the track's content and menu.
+private struct TrackHoverDecoration<Content: View>: View {
+    @Binding var hovered: Bool
+    @ViewBuilder var decoration: (Bool) -> Content
+
+    var body: some View { decoration(hovered) }
 }
 
 private struct MacTrackRow: View {
@@ -890,8 +900,8 @@ private struct MacTrackRow: View {
             Button(action: play) {
                 HStack(spacing: 16) {
                     if !dense {
-                        Group {
-                            if selected || isHovered {
+                        TrackHoverDecoration(hovered: $isHovered) { hovered in
+                            if selected || hovered {
                                 MacIcon("filled-play").foregroundStyle(accentSelection ? Color.white : Studio.signal)
                             }
                             else { Text("\(index + 1)").foregroundStyle(Studio.fog) }
@@ -920,7 +930,7 @@ private struct MacTrackRow: View {
                 if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
                    request.state != .complete && !library.hasManagedCopy(track) {
                     Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
-                        .help(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます")
+                        .syncstrHelp(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます", detail: true)
                 } else if library.localFiles[track.id] != nil {
                     Text("保存済み")
                 }
@@ -955,12 +965,16 @@ private struct MacTrackRow: View {
         .font(.system(size: 14))
         .foregroundStyle(accentSelection ? Color.white : selected && dense ? Studio.signal : AppearanceColors.primary)
         .padding(.horizontal, 8)
-        .background(selected ? (dense ? Studio.control : Studio.button)
-                    : isHovered ? Studio.control
-                    : striped ? Studio.carbon : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 4))
+        .background {
+            TrackHoverDecoration(hovered: $isHovered) { hovered in
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(selected ? (dense ? Studio.control : Studio.button)
+                          : hovered ? Studio.control
+                          : striped ? Studio.carbon : Color.clear)
+            }
+        }
         .onHover { isHovered = $0 }
-        .help("\(track.title)\n\(track.artist ?? "アーティスト不明")")
+        .syncstrHelp("\(track.title)\n\(track.artist ?? "アーティスト不明")")
     }
 }
 

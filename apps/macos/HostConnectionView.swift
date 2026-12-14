@@ -113,6 +113,7 @@ struct HostConnectionView: View {
             }
             .font(.system(size: 14)).padding(32)
             .frame(width: 496).frame(minHeight: 340)
+            .syncstrTooltips()
         }
     }
 
@@ -159,7 +160,7 @@ struct HostConnectionView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(info.name).fontWeight(.medium)
                 Text(host.displayName).foregroundStyle(Studio.fog)
-            }.lineLimit(2).textSelection(.enabled).help("\(info.name)\n\(host.displayName)")
+            }.lineLimit(2).textSelection(.enabled).syncstrHelp("\(info.name)\n\(host.displayName)")
         }
         .padding(16).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
         .background(Studio.carbon, in: RoundedRectangle(cornerRadius: 8))

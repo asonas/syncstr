@@ -23,7 +23,7 @@ struct SettingsView: View {
                             LabeledContent("このMacの音楽フォルダ") {
                                 HStack(spacing: 8) {
                                     MacIcon("folder").foregroundStyle(Studio.signal)
-                                    Text(folder.name).lineLimit(1).truncationMode(.middle).help(folder.access.url.path)
+                                    Text(folder.name).lineLimit(1).truncationMode(.middle).syncstrHelp(folder.access.url.path)
                                 }
                             }
                             LabeledContent("曲数", value: "\(library.tracks.count)曲")
@@ -68,6 +68,7 @@ struct SettingsView: View {
         }
         .frame(width: 560)
         .frame(minHeight: 360)
+        .syncstrTooltips()
         .navigationTitle("設定")
         .onChange(of: library.showLibrarySettings, initial: true) { _, show in
             if show { selectedTab = 1; library.showLibrarySettings = false }
