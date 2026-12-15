@@ -42,6 +42,7 @@ targets:
       - path: ../macos/AlbumArtwork.swift
       - path: ../macos/ArtworkPicker.swift
       - path: ../macos/ArtworkSearch
+      - path: ../macos/Bandcamp
       - path: ../macos/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: ../macos/Track.swift
@@ -83,6 +84,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: ../macos/Bandcamp
       - path: ../macos/PlaylistViews.swift
       - path: ../macos/Appearance.swift
       - path: ../macos/Appearance.xcassets
@@ -156,6 +158,7 @@ targets:
     sources:
       - path: Tests
       - path: ../macos/Tests/PlayerInteractionTests.swift
+      - path: ../macos/Tests/BandcampTests.swift
       - path: ../macos/Tests/OfflineSaveTests.swift
       - path: ../macos/Tests/HostAPITests.swift
       - path: ../macos/Tests/Fixtures
@@ -215,6 +218,8 @@ targets:
       - path: ../macos/AlbumArtwork.swift
       - path: ../macos/ArtworkPicker.swift
       - path: ../macos/ArtworkSearch
+      - path: ../macos/Bandcamp
+      - path: ../macos/Appearance.swift
       - path: ../macos/Track.swift
       - path: ../macos/Playlists.swift
       - path: ../macos/LegacyKeychainCleanup.swift
@@ -227,6 +232,7 @@ targets:
     sources:
       - path: ../macos/MusicFolder.swift
       - path: ../macos/LibraryCheck.swift
+      - path: ../macos/Bandcamp/BandcampBrowser.swift
       - path: ../macos/Library.swift
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift

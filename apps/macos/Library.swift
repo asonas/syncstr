@@ -177,6 +177,20 @@ final class Library: ObservableObject {
     private var pendingLocalPlaybackTrack: (id: String, request: UUID)?
     private var orderedQueue: [Track] = []
     private var wantsPlayback = false
+#if DEBUG
+    weak var bandcampBrowser: BandcampBrowser?
+    private var interruptedPlayback: UUID?
+    var canResumeAfterPreview: Bool {
+        interruptedPlayback == playbackRequest && current != nil && !hasPlaybackIntent
+    }
+    var hasPlaybackIntent: Bool { playing || loading || wantsPlayback }
+
+    func pauseForBandcamp() {
+        guard hasPlaybackIntent else { return }
+        pause()
+        interruptedPlayback = playbackRequest
+    }
+#endif
     private var backgrounded = false
     private var playbackRequest = UUID()
     private var diagnostic: PlaybackDiagnosticContext?
@@ -761,6 +775,23 @@ final class Library: ObservableObject {
     }
 
     func resumePlayback() {
+#if DEBUG
+        if let browser = bandcampBrowser, current != nil, !loading, !playing {
+            let request = UUID()
+            playbackRequest = request
+            wantsPlayback = true
+            Task {
+                await browser.webView.pauseAllMediaPlayback()
+                guard playbackRequest == request, wantsPlayback else { return }
+                resumeLibraryPlayback()
+            }
+            return
+        }
+#endif
+        resumeLibraryPlayback()
+    }
+
+    private func resumeLibraryPlayback() {
         guard let current, !loading else { return }
         let retryOf = diagnosticFailed ? diagnostic?.id : nil
         if diagnostic == nil || diagnosticFailed {
@@ -923,7 +954,7 @@ final class Library: ObservableObject {
         }
         finishObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self, weak player] _ in
             Task { @MainActor [weak self, weak player] in
-                guard let self, let player, self.player === player else { return }
+                guard let self, let player, self.player === player, wantsPlayback else { return }
                 playing = false
                 loading = false
                 trace?.record("player", "ended", outcome: "completed", terminal: true)
@@ -1042,8 +1073,19 @@ final class Library: ObservableObject {
         persistPlayback()
     }
 
+    func pauseForAudioInterruption() {
+#if DEBUG
+        bandcampBrowser?.pausePreview()
+        if canResumeAfterPreview { return }
+#endif
+        pause()
+    }
+
     func setBackgrounded(_ backgrounded: Bool) {
         self.backgrounded = backgrounded
+#if DEBUG
+        if backgrounded { bandcampBrowser?.pausePreview() }
+#endif
         transfer.setSavesBackgrounded(backgrounded)
         if backgrounded, loading, player == nil {
             pause()

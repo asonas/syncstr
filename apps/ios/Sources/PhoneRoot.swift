@@ -50,6 +50,9 @@ struct PhoneRoot: View {
     @Binding var hostSetup: HostSetupRequest?
     @State private var tab = PhoneTab.library
     @State private var tabletSection: TabletSection? = .recent
+#if DEBUG
+    @State private var bandcamp: BandcampRequest?
+#endif
     @FocusState private var searchFocused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -84,6 +87,9 @@ struct PhoneRoot: View {
         .background(PhoneStyle.graphite)
         .modifier(OfflineSaveRemoval(library: library, enabled: !library.showingNowPlaying))
         .sheet(item: $hostSetup) { HostConnectionView(transfer: library.transfer, request: $0) }
+#if DEBUG
+        .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
+#endif
         .sheet(isPresented: $library.showingNowPlaying) {
             PhoneNowPlaying(library: library)
                 .presentationDragIndicator(.visible)
@@ -121,6 +127,13 @@ struct PhoneRoot: View {
                         Label { Text(section.rawValue) } icon: { RegenIcon(name: section.icon) }.tag(section)
                     }
                 }
+#if DEBUG
+                Section("見つける") {
+                    Button { bandcamp = BandcampRequest() } label: {
+                        Label { Text("Bandcamp") } icon: { RegenIcon(name: "music") }
+                    }.accessibilityIdentifier("bandcamp-open")
+                }
+#endif
                 Section("プレイリスト") {
                     Label { Text(TabletSection.playlists.rawValue) } icon: { RegenIcon(name: "music") }.tag(TabletSection.playlists)
                 }
@@ -193,6 +206,13 @@ struct PhoneRoot: View {
         }
         .background(PhoneStyle.graphite)
         .navigationTitle(artist)
+#if DEBUG
+        .toolbar {
+            Button("Bandcamp") { bandcamp = BandcampRequest(page: BandcampPage.search(artist)) }
+                .accessibilityLabel("Bandcampで作品を探す")
+                .accessibilityIdentifier("bandcamp-artist")
+        }
+#endif
     }
 
     private var tabs: some View {
@@ -225,6 +245,13 @@ struct PhoneRoot: View {
                     } label: { categoryLabel("非表示にしたアルバム", icon: "layers") }
                 }
                 .buttonStyle(.plain)
+#if DEBUG
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    Button { bandcamp = BandcampRequest() } label: {
+                        categoryLabel("Bandcampで音楽を探す", icon: "music")
+                    }.buttonStyle(.plain).accessibilityIdentifier("bandcamp-open")
+                }
+#endif
                 Text("プレイリスト").font(.headline)
                 NavigationLink { PlaylistBrowser(library: library) } label: { categoryLabel("すべてのプレイリスト", icon: "music") }.buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 8) {
@@ -387,6 +414,14 @@ struct PhoneRoot: View {
             .background(PhoneStyle.graphite)
         }
         .navigationBarTitleDisplayMode(.inline)
+#if DEBUG
+        .toolbar {
+            Button("Bandcampで探す") {
+                bandcamp = BandcampRequest(page: BandcampPage.search("\(album.artist) \(album.title)"))
+            }
+            .accessibilityIdentifier("bandcamp-album")
+        }
+#endif
     }
 
     private var searchPlacement: SearchFieldPlacement {

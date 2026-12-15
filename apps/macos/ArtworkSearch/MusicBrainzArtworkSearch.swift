@@ -1,6 +1,18 @@
 #if DEBUG
 import Foundation
 
+/// Share the MusicBrainz request limit between the artwork picker and release search.
+private actor MusicBrainzRateLimit {
+    static let shared = MusicBrainzRateLimit()
+    private var next = ContinuousClock.now
+
+    func wait() async throws {
+        while next > .now { try await Task.sleep(until: next, clock: .continuous) }
+        try Task.checkCancellation()
+        next = .now + .seconds(1)
+    }
+}
+
 /// Searches MusicBrainz releases and fetches their Cover Art Archive front images.
 /// The listener picks a release: title matches include cover albums and pseudo-releases, so nothing is applied automatically.
 struct MusicBrainzArtworkSearch: ArtworkSearchPlugin {
@@ -35,12 +47,25 @@ struct MusicBrainzArtworkSearch: ArtworkSearchPlugin {
             URLQueryItem(name: "fmt", value: "json"),
             URLQueryItem(name: "limit", value: "25"),
         ]
-        let (data, reply) = try await session.data(from: components.url!)
-        guard (reply as? HTTPURLResponse)?.statusCode == 200 else { throw CoverArtError.unavailable }
-        return try Self.releases(data)
+        return try Self.releases(await releaseData(components.url!))
+    }
+
+    func releaseData(_ url: URL) async throws -> Data {
+        for attempt in 0...1 {
+            try await MusicBrainzRateLimit.shared.wait()
+            let (data, reply) = try await session.data(from: url)
+            guard let http = reply as? HTTPURLResponse else { break }
+            if http.statusCode == 200 { return data }
+            guard attempt == 0, http.statusCode == 503,
+                  let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init),
+                  (1...5).contains(retry) else { break }
+            try await Task.sleep(for: .seconds(retry))
+        }
+        throw CoverArtError.unavailable
     }
 
     struct Document: Decodable {
+        let count: Int?
         let releases: [Release]
     }
 
@@ -68,9 +93,12 @@ struct MusicBrainzArtworkSearch: ArtworkSearchPlugin {
 
         var artist: String { (artistCredit ?? []).map { $0.name + ($0.joinphrase ?? "") }.joined() }
         var labels: [String] {
-            (labelInfo ?? []).map { info in
-                [info.label?.name, info.catalogNumber].compactMap { $0 }.joined(separator: " ")
-            }.filter { !$0.isEmpty }
+            (labelInfo ?? []).compactMap { info in
+                let name = info.label?.name == "[no label]" ? nil : info.label?.name
+                let number = info.catalogNumber == "[none]" ? nil : info.catalogNumber
+                let text = [name, number].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+                return text.isEmpty ? nil : text
+            }
         }
     }
 
