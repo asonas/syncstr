@@ -50,9 +50,10 @@ struct MusicFolder: Sendable {
         "folder-" + LocalMusicStore.digest(Data(value.utf8))
     }
 
-    private static func audioFiles(in root: URL) throws -> [URL] {
+    static let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "alac", "caf"]
+
+    static func audioFiles(in root: URL) throws -> [URL] {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
-        let extensions: Set<String> = ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "alac", "caf"]
         var failure: Error?
         guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
                 options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { url, error in
@@ -62,7 +63,7 @@ struct MusicFolder: Sendable {
         var urls: [URL] = []
         while let file = entries.nextObject() as? URL {
             try Task.checkCancellation()
-            guard extensions.contains(file.pathExtension.lowercased()),
+            guard audioExtensions.contains(file.pathExtension.lowercased()),
                   let values = try? file.resourceValues(forKeys: keys),
                   values.isRegularFile == true, values.isSymbolicLink != true else { continue }
             urls.append(file)

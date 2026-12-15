@@ -40,41 +40,49 @@ struct MusicBrainzArtworkSearch: ArtworkSearchPlugin {
         return try Self.releases(data)
     }
 
-    static func releases(_ data: Data) throws -> [ArtworkSearchResult] {
-        struct Document: Decodable { let releases: [Release] }
-        struct Release: Decodable {
-            struct Credit: Decodable { let name: String; let joinphrase: String? }
-            struct LabelInfo: Decodable {
-                struct Label: Decodable { let name: String }
-                let label: Label?
-                let catalogNumber: String?
-                enum CodingKeys: String, CodingKey { case label, catalogNumber = "catalog-number" }
-            }
-            let id: String
-            let title: String
-            let status: String?
-            let date: String?
-            let country: String?
-            let disambiguation: String?
-            let trackCount: Int?
-            let artistCredit: [Credit]?
-            let labelInfo: [LabelInfo]?
-            enum CodingKeys: String, CodingKey {
-                case id, title, status, date, country, disambiguation
-                case trackCount = "track-count", artistCredit = "artist-credit", labelInfo = "label-info"
-            }
+    struct Document: Decodable {
+        let releases: [Release]
+    }
+
+    struct Release: Decodable, Identifiable {
+        struct Credit: Decodable { let name: String; let joinphrase: String? }
+        struct LabelInfo: Decodable {
+            struct Label: Decodable { let name: String }
+            let label: Label?
+            let catalogNumber: String?
+            enum CodingKeys: String, CodingKey { case label, catalogNumber = "catalog-number" }
         }
-        guard let document = try? JSONDecoder().decode(Document.self, from: data) else { throw CoverArtError.unavailable }
-        return document.releases.map { release in
-            let artist = (release.artistCredit ?? []).map { $0.name + ($0.joinphrase ?? "") }.joined()
-            let labels = (release.labelInfo ?? []).map { info in
+        let id: String
+        let title: String
+        let status: String?
+        let date: String?
+        let country: String?
+        let disambiguation: String?
+        let trackCount: Int?
+        let artistCredit: [Credit]?
+        let labelInfo: [LabelInfo]?
+        enum CodingKeys: String, CodingKey {
+            case id, title, status, date, country, disambiguation
+            case trackCount = "track-count", artistCredit = "artist-credit", labelInfo = "label-info"
+        }
+
+        var artist: String { (artistCredit ?? []).map { $0.name + ($0.joinphrase ?? "") }.joined() }
+        var labels: [String] {
+            (labelInfo ?? []).map { info in
                 [info.label?.name, info.catalogNumber].compactMap { $0 }.joined(separator: " ")
             }.filter { !$0.isEmpty }
+        }
+    }
+
+    static func releases(_ data: Data) throws -> [ArtworkSearchResult] {
+        guard let document = try? JSONDecoder().decode(Document.self, from: data) else { throw CoverArtError.unavailable }
+        return document.releases.map { release in
+            let labels = release.labels
             let details = [release.status, release.date, release.country,
                            labels.isEmpty ? nil : labels.joined(separator: "、"),
                            release.trackCount.map { "\($0)曲" }].compactMap { $0 }.filter { !$0.isEmpty }
             let title = release.disambiguation.flatMap { $0.isEmpty ? nil : "\(release.title)（\($0)）" } ?? release.title
-            return ArtworkSearchResult(id: release.id, title: title, artist: artist,
+            return ArtworkSearchResult(id: release.id, title: title, artist: release.artist,
                                        details: details.joined(separator: " · "), thumbnail: front(release.id, size: 250))
         }
     }
