@@ -40,6 +40,34 @@ final class PlayerInteractionTests: XCTestCase {
         XCTAssertEqual(library.queue.map(\.id), repeated.map(\.id))
     }
 
+#if DEBUG
+    func testPreviewDuringPreparationKeepsQueuePositionAndOnlyOffersExplicitResume() async throws {
+        let library = try library()
+        defer { library.closeLibrary() }
+        let queue = [library.tracks[0], library.tracks[1], library.tracks[0]]
+        library.playPlaylist(queue, at: 2)
+        library.repeatMode = .one
+        library.position = 7
+        XCTAssertTrue(library.loading)
+        library.pauseForBandcamp()
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertFalse(library.playing)
+        XCTAssertFalse(library.loading)
+        XCTAssertTrue(library.canResumeAfterPreview)
+        XCTAssertNil(library.playbackFailure)
+        XCTAssertEqual(library.position, 7)
+        XCTAssertEqual(library.queue, queue)
+        XCTAssertEqual(library.currentIndex, 2)
+        XCTAssertEqual(library.repeatMode, .one)
+        library.pause()
+        library.pauseForBandcamp()
+        XCTAssertFalse(library.canResumeAfterPreview)
+        XCTAssertFalse(library.playing)
+        library.next()
+        XCTAssertFalse(library.loading)
+    }
+#endif
+
     func testAlbumPlaybackReplacesQueueAndNormalPlayClearsShuffle() throws {
         let library = try library()
         defer { library.closeLibrary() }

@@ -50,9 +50,10 @@ struct MusicFolder: Sendable {
         "folder-" + LocalMusicStore.digest(Data(value.utf8))
     }
 
-    private static func audioFiles(in root: URL) throws -> [URL] {
+    static let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "alac", "caf"]
+
+    static func audioFiles(in root: URL) throws -> [URL] {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
-        let extensions: Set<String> = ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "alac", "caf"]
         var failure: Error?
         guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys),
                 options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { url, error in
@@ -62,7 +63,7 @@ struct MusicFolder: Sendable {
         var urls: [URL] = []
         while let file = entries.nextObject() as? URL {
             try Task.checkCancellation()
-            guard extensions.contains(file.pathExtension.lowercased()),
+            guard audioExtensions.contains(file.pathExtension.lowercased()),
                   let values = try? file.resourceValues(forKeys: keys),
                   values.isRegularFile == true, values.isSymbolicLink != true else { continue }
             urls.append(file)
@@ -79,6 +80,9 @@ struct MusicFolder: Sendable {
         var files: [String: URL] = [:]
         var artists: [String: String] = [:]
         var artwork: [String: URL] = [:]
+#if DEBUG
+        var records: [URL: BandcampRecord] = [:]
+#endif
         for (index, url) in urls.enumerated() {
             try Task.checkCancellation()
             if index.isMultiple(of: max(1, urls.count / 100)) { await progress(index, urls.count) }
@@ -101,12 +105,28 @@ struct MusicFolder: Sendable {
                 let value = await text(tags.first { $0.identifier == id3 })
                 return value?.split(separator: "/").first.flatMap { Int($0) }
             }
-            let title = await text(common.first { $0.commonKey == .commonKeyTitle })
-            let album = await text(common.first { $0.commonKey == .commonKeyAlbumName })
-            let albumArtist = await text(tags.first { $0.identifier == .iTunesMetadataAlbumArtist || $0.identifier == .id3MetadataBand })
-            let artist = await text(common.first { $0.commonKey == .commonKeyArtist }) ?? albumArtist ?? "アーティスト不明"
             let parent = url.deletingLastPathComponent()
-            let group = identifier((albumArtist ?? artist) + "\0" + (album ?? parent.path))
+            var title = await text(common.first { $0.commonKey == .commonKeyTitle })
+            var album = await text(common.first { $0.commonKey == .commonKeyAlbumName })
+            var albumArtist = await text(tags.first { $0.identifier == .iTunesMetadataAlbumArtist || $0.identifier == .id3MetadataBand })
+            var artist = await text(common.first { $0.commonKey == .commonKeyArtist })
+            var track = await number(.iTunesMetadataTrackNumber, .id3MetadataTrackNumber)
+            var disc = await number(.iTunesMetadataDiscNumber, .id3MetadataPartOfASet)
+#if DEBUG
+            if parent.lastPathComponent.hasSuffix(" [Bandcamp]") {
+                if records[parent] == nil { records[parent] = BandcampRecord.load(in: parent) }
+                if let record = records[parent], let song = record.files[url.lastPathComponent] {
+                    title = title ?? song.title
+                    album = album ?? record.album
+                    artist = artist ?? song.artist
+                    albumArtist = albumArtist ?? record.artist
+                    track = track ?? song.track
+                    disc = disc ?? song.disc
+                }
+            }
+#endif
+            let credit = artist ?? albumArtist ?? "アーティスト不明"
+            let group = identifier((albumArtist ?? credit) + "\0" + (album ?? parent.path))
             if let albumArtist { artists[group] = albumArtist }
             if artwork[group] == nil {
                 let embedded = try? await common.first { $0.commonKey == .commonKeyArtwork }?.load(.dataValue)
@@ -117,10 +137,9 @@ struct MusicFolder: Sendable {
             let id = identifier(url.path)
             files[id] = url
             tracks.append(Track(id: id, title: title ?? url.deletingPathExtension().lastPathComponent,
-                                artist: artist, album: album ?? parent.lastPathComponent, albumId: group,
+                                artist: credit, album: album ?? parent.lastPathComponent, albumId: group,
                                 duration: seconds.flatMap { $0.isFinite ? $0 : nil },
-                                track: await number(.iTunesMetadataTrackNumber, .id3MetadataTrackNumber),
-                                discNumber: await number(.iTunesMetadataDiscNumber, .id3MetadataPartOfASet),
+                                track: track, discNumber: disc,
                                 suffix: url.pathExtension.lowercased(),
                                 addedAt: modified.map { Int64($0.timeIntervalSince1970 * 1000) }))
         }

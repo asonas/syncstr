@@ -2,6 +2,8 @@
 
 A SwiftUI player for a host library, targeting iOS 27 or later. Both Apple targets share the catalog, host API client, playback, and offline-save code in `apps/macos/`.
 
+Debug builds open [Bandcamp Discover](../../docs/validation/bandcamp.md) from Library on iPhone and the sidebar on iPad. The player keeps the queue during previews. A local wishlist stores release links on this device.
+
 ## Library entry and offline saves
 
 Choose **ホストに接続** then **サンプルライブラリを試す** to preview the public, read-only sample library. Confirm the displayed name to browse, play, and save music. Settings provides support and privacy links.
@@ -49,7 +51,7 @@ For a physical device, set the signing team and bundle ID in `project.yml` to ma
 
 ## TestFlight and Xcode Cloud
 
-Keep `project.yml` under version control. Other generated project files, workspace files, and shared schemes are excluded. The project has no Swift package dependencies, so there is no `Package.resolved`; if you add a package, commit `Syncstr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` with it. [ci_post_clone.sh](ci_scripts/ci_post_clone.sh), next to the generated project, installs XcodeGen if needed and generates the project after cloning. The Xcode Cloud connection manifest remains tracked.
+Track `project.yml` and [Package.resolved](Syncstr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved). The Mac app and its tests use ZIPFoundation. The iOS targets share the project and its package lock. Other generated project files, workspace files, and shared schemes are excluded. [ci_post_clone.sh](ci_scripts/ci_post_clone.sh) installs XcodeGen if needed and generates the project after cloning. The Xcode Cloud connection manifest remains tracked.
 
 Xcode Cloud disables automatic package resolution. After changing package dependencies, resolve them locally and commit the updated `Package.resolved`. Before pushing, regenerate the project and verify resolution with an empty package checkout directory:
 

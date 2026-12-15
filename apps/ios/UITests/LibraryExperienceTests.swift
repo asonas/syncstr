@@ -2,6 +2,42 @@ import XCTest
 
 final class LibraryExperienceTests: XCTestCase {
     @MainActor
+    func testBandcampWishlistOpensReleaseAndReturnsToLibrary() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-fixture"]
+        app.launch()
+        let open = app.buttons["bandcamp-open"].firstMatch
+        if !open.waitForExistence(timeout: 5), app.navigationBars.buttons["ライブラリ"].exists {
+            app.navigationBars.buttons["ライブラリ"].tap()
+        }
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        capture(app, "Bandcamp library entry")
+        open.tap()
+        let bookmark = app.buttons["bandcamp-wishlist-toggle"].firstMatch
+        XCTAssertTrue(bookmark.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.webViews.staticTexts["Fixture Ensemble"].firstMatch.waitForExistence(timeout: 10))
+        if bookmark.label.contains("削除") { bookmark.tap() }
+        bookmark.tap()
+        capture(app, "Bandcamp release")
+        app.buttons["欲しいものリスト"].firstMatch.tap()
+        let saved = app.buttons.containing(.staticText, identifier: "blue sky").firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        capture(app, "Bandcamp wishlist")
+        saved.tap()
+        XCTAssertTrue(bookmark.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.webViews.staticTexts["Fixture Ensemble"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(bookmark.label.contains("削除"))
+        bookmark.tap()
+        app.buttons["欲しいものリスト"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["欲しいものリストは空です"].waitForExistence(timeout: 5))
+        app.buttons["bandcamp-close"].firstMatch.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        app.terminate()
+    }
+
+    @MainActor
     func testPlaylistNameOrderAtRootAndInsideFolder() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -52,6 +88,10 @@ final class LibraryExperienceTests: XCTestCase {
             XCTAssertEqual(play.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 3)
         }
         capture(app, "Album actions before saving")
+        app.buttons["bandcamp-album"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts["Fixture Ensemble Album 2"].firstMatch.waitForExistence(timeout: 12))
+        app.buttons["bandcamp-close"].firstMatch.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
         XCTAssertTrue(app.buttons["この端末に保存"].waitForExistence(timeout: 5))
         app.tap()
@@ -65,6 +105,11 @@ final class LibraryExperienceTests: XCTestCase {
         let visibleBottom = tabBar.exists ? min(viewport.maxY, tabBar.frame.minY) : viewport.maxY
         capture(app, "Artist origin album centered")
         XCTAssertEqual(origin.frame.midY, (visibleTop + visibleBottom) / 2, accuracy: 20)
+        app.buttons["bandcamp-artist"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts["Fixture Ensemble"].firstMatch.waitForExistence(timeout: 12))
+        app.buttons["bandcamp-close"].firstMatch.tap()
+        XCTAssertTrue(origin.waitForExistence(timeout: 5))
+        XCTAssertTrue(origin.isHittable)
         app.navigationBars["Fixture Ensemble"].buttons.firstMatch.tap()
         play.tap()
         let mini = app.buttons["mini-player-open"].firstMatch

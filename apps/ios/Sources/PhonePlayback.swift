@@ -36,7 +36,7 @@ final class PhonePlayback: ObservableObject {
         register(commands.pauseCommand) { [weak self] _ in
             Task { @MainActor in
                 guard let library = self?.library else { return }
-                library.pause()
+                library.pauseForAudioInterruption()
             }
             return .success
         }
@@ -66,9 +66,13 @@ final class PhonePlayback: ObservableObject {
             .sink { [weak self] notification in
                 let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
                 Task { @MainActor in
-                    guard type == AVAudioSession.InterruptionType.began.rawValue,
-                          let library = self?.library, library.playing || library.loading else { return }
-                    library.pause()
+                    guard type == AVAudioSession.InterruptionType.began.rawValue, let library = self?.library else { return }
+#if DEBUG
+                    guard library.hasPlaybackIntent || library.bandcampBrowser != nil else { return }
+#else
+                    guard library.playing || library.loading else { return }
+#endif
+                    library.pauseForAudioInterruption()
                 }
             }
         routeChange = NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
@@ -76,12 +80,12 @@ final class PhonePlayback: ObservableObject {
                 let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
                 Task { @MainActor in
                     guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-                    self?.library.pause()
+                    self?.library.pauseForAudioInterruption()
                 }
             }
 #endif
 #if os(macOS)
-        output = MacPlaybackOutput { [weak library] in library?.pause() }
+        output = MacPlaybackOutput { [weak library] in library?.pauseForAudioInterruption() }
 #endif
         update()
     }

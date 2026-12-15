@@ -90,6 +90,9 @@ struct SetupGuide: View {
 
 struct OnboardingView: View {
     @ObservedObject var library: Library
+#if DEBUG
+    let explore: () -> Void
+#endif
     let connect: () -> Void
 
     var body: some View {
@@ -162,6 +165,11 @@ struct OnboardingView: View {
             VStack(spacing: 8) {
                 choose("フォルダを選ぶ…")
                 Button("別の端末のライブラリに接続…", action: connect).foregroundStyle(Studio.signal).frame(height: 36)
+#if DEBUG
+                Button("Bandcampで音楽を探す…", action: explore)
+                    .foregroundStyle(Studio.signal).frame(height: 32)
+                    .accessibilityIdentifier("bandcamp-open")
+#endif
             }
         }.padding(.top, 48)
     }

@@ -40,11 +40,18 @@ struct LibraryView: View {
     @State private var albumScrollPosition = ScrollPosition(idType: String.self)
     @State private var expandedFolders = Set<String>()
     @State private var queueSearch = ""
+#if DEBUG
+    @State private var bandcamp: BandcampRequest?
+#endif
 
     var body: some View {
         VStack(spacing: 0) {
             if library.folderSetup != nil || (!library.connected && !library.restoringSession) {
+#if DEBUG
+                OnboardingView(library: library, explore: { bandcamp = BandcampRequest() }) { hostSetup = HostSetupRequest() }
+#else
                 OnboardingView(library: library) { hostSetup = HostSetupRequest() }
+#endif
             } else if library.connected {
                 HStack(spacing: 0) {
                     sidebar
@@ -98,6 +105,9 @@ struct LibraryView: View {
             else { hostSetup = HostSetupRequest(input: .link(url)) }
         }
         .sheet(item: $artworkAlbum) { album in ArtworkPickerSheet(library: library, album: album) }
+#if DEBUG
+        .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
+#endif
         .alert("アートワークを戻せませんでした", isPresented: Binding(get: { artworkFailure != nil }, set: { if !$0 { artworkFailure = nil } })) {
             Button("OK") { artworkFailure = nil }
         } message: { Text(artworkFailure ?? "") }
@@ -167,6 +177,14 @@ struct LibraryView: View {
                             library.search = ""
                         }
                     }
+#if DEBUG
+                    sidebarCaption("見つける").padding(.top, 16)
+                    sidebarRow("Bandcamp", icon: "music") { bandcamp = BandcampRequest() }
+                        .accessibilityIdentifier("bandcamp-open")
+                    sidebarRow("購入済みの作品", icon: "cloud-download") {
+                        bandcamp = BandcampRequest(section: .collection)
+                    }
+#endif
                     if let folder = library.musicFolder {
                         sidebarCaption("このMac").padding(.top, 16)
                         HStack(spacing: 8) {
@@ -331,6 +349,11 @@ struct LibraryView: View {
 
     @ViewBuilder
     private func artworkMenu(_ album: Album) -> some View {
+#if DEBUG
+        Button("Bandcampで探す…") {
+            bandcamp = BandcampRequest(page: BandcampPage.search("\(album.artist) \(album.title)"))
+        }
+#endif
         if library.canChooseArtwork {
             Button("アートワークを変更…") { artworkAlbum = album }
             if library.hasChosenArtwork(album.id) {
@@ -598,6 +621,16 @@ struct LibraryView: View {
                         Text(artist).font(.system(size: 28, weight: .semibold)).accessibilityAddTraits(.isHeader)
                         Text("\(albums.count)枚のアルバム、\(tracks.count)曲")
                             .font(.system(size: 12)).foregroundStyle(Studio.fog)
+#if DEBUG
+                        HStack(spacing: 16) {
+                            Button("Bandcampで作品を探す…") {
+                                bandcamp = BandcampRequest(page: BandcampPage.search(artist), artist: artist)
+                            }
+                            Button("ライブラリにない作品を探す…") {
+                                bandcamp = BandcampRequest(section: .releases, artist: artist)
+                            }
+                        }.buttonStyle(.link)
+#endif
                     }
                     ForEach(albums) { album in
                         let songs = library.musicFolder != nil && album.artist == artist
