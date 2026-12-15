@@ -2,6 +2,8 @@
 
 The Mac app plays music from a folder on this Mac or from a host over HTTPS.
 
+In Debug builds, open [Bandcamp](../../docs/validation/bandcamp.md) from the sidebar or the first launch screen to explore releases, preview music and import purchased audio into a folder you select.
+
 ## Library entry and offline saves
 
 On first launch, choose **フォルダを選ぶ…** to open a music folder. Syncstr reads playable files in that directory and its subdirectories, leaving the originals in place. Cancel a scan to return to the previous screen. If no playable tracks are found, choose another folder or go back. Syncstr scans the last successfully opened folder on launch. Use **ライブラリを更新** to scan again after adding tracks.
@@ -14,7 +16,7 @@ The Settings window has General, Library, Storage, and Advanced tabs. Storage sh
 
 ## Build and run
 
-Use Xcode's Swift compiler, macOS SDK, and XcodeGen. The project has no Swift package dependencies. Find your development signing identity with `security find-identity -v -p codesigning` and supply it through `CODE_SIGN_IDENTITY`. Keep the same certificate and bundle ID across rebuilds to preserve Keychain access permissions. Switching from an ad-hoc build may require approving Keychain access once.
+Use Xcode's Swift compiler, macOS SDK, and XcodeGen. Swift Package Manager resolves [ZIPFoundation](https://github.com/weichsel/ZIPFoundation) using the [shared package lock](../ios/Syncstr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved). Find your development signing identity with `security find-identity -v -p codesigning` and supply it through `CODE_SIGN_IDENTITY`. Keep the same certificate and bundle ID across rebuilds to preserve Keychain access permissions. Switching from an ad-hoc build may require approving Keychain access once.
 
 Local macOS builds use `as.ason.syncstr.macos` across worktrees. TestFlight and App Store builds use `as.ason.syncstr.ios`. The Keychain service names stay the same; switching from the former local bundle ID may require approving access again on the first launch.
 
