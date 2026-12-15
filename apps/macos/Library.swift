@@ -541,6 +541,23 @@ final class Library: ObservableObject {
         else { folderSetup = nil }
     }
 
+#if DEBUG
+    /// Do not turn an export into a source switch if the listener changed libraries while downloading.
+    func refreshImportedFolder(_ url: URL, original: MusicFolderAccess?) async -> MusicFolder? {
+        guard folderTask == nil, folderSetup == nil, !transfer.busy else { return nil }
+        if let original {
+            guard musicFolder?.access === original,
+                  let updated = try? await MusicFolder.scan(MusicFolderAccess(original.url), progress: { _, _ in }),
+                  !updated.tracks.isEmpty, musicFolder?.access === original, folderTask == nil else { return nil }
+            applyFolder(updated)
+        } else {
+            guard !connected, transfer.hostConnection == nil else { return nil }
+            await openMusicFolder(url)?.value
+        }
+        return musicFolder
+    }
+#endif
+
     private func applyFolder(_ folder: MusicFolder) {
         let sameFolder = musicFolder?.id == folder.id
         inventoryTask?.cancel()

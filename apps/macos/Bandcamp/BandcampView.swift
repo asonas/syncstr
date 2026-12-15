@@ -9,6 +9,9 @@ struct BandcampRequest: Identifiable {
         case releases = "リリース検索"
 #endif
         case wishlist = "欲しいものリスト"
+#if os(macOS)
+        case collection = "購入済み"
+#endif
     }
 
     let id = UUID()
@@ -23,6 +26,7 @@ struct BandcampView: View {
     @ObservedObject var library: Library
     @StateObject private var browser = BandcampBrowser()
     @State private var section: BandcampRequest.Section
+    @State private var importing = false
 #if os(macOS)
     @StateObject private var search: BandcampReleaseSearch
 #endif
@@ -87,6 +91,8 @@ struct BandcampView: View {
                     browser.open(page)
                     section = .discover
                 }
+            case .collection:
+                BandcampCollectionView(library: library, importing: $importing)
 #endif
             }
         }
@@ -97,6 +103,7 @@ struct BandcampView: View {
         .presentationDetents([.large])
 #endif
         .background(AppearanceColors.content)
+        .interactiveDismissDisabled(importing)
         .alert("ブラウザで開きますか？", isPresented: Binding(
             get: { browser.external != nil }, set: { if !$0 { browser.external = nil } }
         ), presenting: browser.external) { page in
@@ -115,6 +122,7 @@ struct BandcampView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+        .disabled(importing)
     }
 
     private var close: some View {
@@ -125,6 +133,7 @@ struct BandcampView: View {
 #endif
         }
             .keyboardShortcut(.cancelAction)
+            .disabled(importing)
             .accessibilityIdentifier("bandcamp-close")
     }
 

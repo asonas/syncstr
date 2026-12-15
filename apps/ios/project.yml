@@ -1,4 +1,8 @@
 name: Syncstr
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    exactVersion: 0.9.21
 options:
   bundleIdPrefix: as.ason.syncstr
   deploymentTarget:
@@ -14,6 +18,8 @@ targets:
   SyncstrMac:
     type: application
     platform: macOS
+    dependencies:
+      - package: ZIPFoundation
     sources:
       - path: Sources/PhonePlayback.swift
       - path: ../macos/Syncstr.swift
@@ -67,6 +73,9 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ../macos/Syncstr.entitlements
         ENABLE_APP_SANDBOX: YES
         ENABLE_HARDENED_RUNTIME: YES
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: ../macos/Debug.entitlements
     info:
       path: ../macos/TestFlight-Info.plist
       properties:
@@ -185,6 +194,8 @@ targets:
   LocalMusicTests:
     type: bundle.unit-test
     platform: macOS
+    dependencies:
+      - package: ZIPFoundation
     sources:
       - path: ../macos/MusicFolder.swift
       - path: ../macos/Library.swift
@@ -233,6 +244,7 @@ targets:
       - path: ../macos/MusicFolder.swift
       - path: ../macos/LibraryCheck.swift
       - path: ../macos/Bandcamp/BandcampBrowser.swift
+      - path: ../macos/Bandcamp/BandcampRecord.swift
       - path: ../macos/Library.swift
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift

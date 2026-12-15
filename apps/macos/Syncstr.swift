@@ -181,6 +181,9 @@ struct LibraryView: View {
                     sidebarCaption("見つける").padding(.top, 16)
                     sidebarRow("Bandcamp", icon: "music") { bandcamp = BandcampRequest() }
                         .accessibilityIdentifier("bandcamp-open")
+                    sidebarRow("購入済みの作品", icon: "cloud-download") {
+                        bandcamp = BandcampRequest(section: .collection)
+                    }
 #endif
                     if let folder = library.musicFolder {
                         sidebarCaption("このMac").padding(.top, 16)
