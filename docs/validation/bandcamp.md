@@ -13,11 +13,12 @@ and [streaming limits](https://get.bandcamp.help/en/articles/15263360-what-are-s
 apply. The app does not extract a catalog or audio from the page. Account and checkout
 links can open in the browser after confirmation. The browser button opens the current public page.
 
-Opening the page leaves library playback alone. When WebKit reports playback,
-Syncstr pauses the library and keeps the track, position and queue. **元の曲を再開**
+Opening the page leaves library playback alone. WebKit can report playback while
+a page prepares audio. Syncstr also checks the browser's Media Session playback
+state before pausing the library. It keeps the track, position and queue. **元の曲を再開**
 stops the preview before resuming library playback. Leaving the page stops the
 preview and leaves the library paused. A track that was already paused stays paused.
-Detection uses WebKit playback state, so test the transition with real audio on each device.
+Test the transition with real audio on each device.
 
 Use the bookmark button on an artist's Bandcamp album or track page. **欲しいものリスト**
 stores canonical links on the device, with query strings and fragments removed.
@@ -84,7 +85,8 @@ the local credentials and leaves imported files and bookmarks in place.
 
 The [Mac tests](../../apps/macos/Tests/) and [Simulator tests](../../apps/ios/README.md#verification)
 use synthetic audio, fictional links and local responses. The shared preview test
-runs WebKit and a muted AVPlayer together. The UI test opens an offline fixture,
+runs WebKit and a muted AVPlayer together, covering both an audio element in the
+document and a player created with JavaScript. The UI test opens an offline fixture,
 saves a release, reopens it and removes it. No account is needed for the automated checks.
 
 Before distribution, verify the following with authorized content.

@@ -126,6 +126,15 @@ final class BandcampBrowser: NSObject, ObservableObject, WKNavigationDelegate {
 
     func pausePreview() { webView.pauseAllMediaPlayback() }
 
+    /// WebKit can report .playing for an idle audio element before its first play().
+    /// Confirm the browser's media session without reading the page or any track data.
+    func isPreviewPlaying() async -> Bool {
+        guard await webView.requestMediaPlaybackState() == .playing, !Task.isCancelled else { return false }
+        let active = try? await webView.evaluateJavaScript(
+            "navigator.mediaSession?.playbackState === 'playing'", contentWorld: .defaultClient)
+        return active as? Bool == true
+    }
+
     func detach() {
         if library?.bandcampBrowser === self { library?.bandcampBrowser = nil }
         library = nil
@@ -137,9 +146,9 @@ final class BandcampBrowser: NSObject, ObservableObject, WKNavigationDelegate {
     /// Only request state while the library could otherwise play over a preview.
     func watchPlayback() async {
         while !Task.isCancelled, let library, library.bandcampBrowser === self, library.hasPlaybackIntent {
-            let state = await webView.requestMediaPlaybackState()
+            let playing = await isPreviewPlaying()
             guard !Task.isCancelled, library.bandcampBrowser === self else { return }
-            if state == .playing {
+            if playing {
                 library.pauseForBandcamp()
                 return
             }

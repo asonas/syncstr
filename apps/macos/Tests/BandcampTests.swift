@@ -8,7 +8,8 @@ import WebKit
 #endif
 
 struct BandcampTests {
-    @Test @MainActor func webKitPreviewPausesLibraryOnlyAfterPlaybackAndStopsWhenLeaving() async throws {
+    @Test(.serialized, arguments: [false, true])
+    @MainActor func webKitPreviewPausesLibraryOnlyAfterPlaybackAndStopsWhenLeaving(detached: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = LocalMusicStore(root: root)
@@ -45,12 +46,20 @@ struct BandcampTests {
         view.navigationDelegate = nil
         let watcher = Task { await browser.watchPlayback() }
         defer { watcher.cancel(); browser.detach() }
-        view.loadHTMLString("<audio loop src='data:audio/wav;base64,\(wav.base64EncodedString())'></audio>", baseURL: nil)
+        let url = "data:audio/wav;base64,\(wav.base64EncodedString())"
+        let page = detached
+            ? "<script>window.preview = new Audio('\(url)'); preview.loop = true</script>"
+            : "<audio loop src='\(url)'></audio><script>window.preview = document.querySelector('audio')</script>"
+        view.loadHTMLString(page, baseURL: nil)
         for _ in 0..<200 where view.isLoading { try await Task.sleep(for: .milliseconds(25)) }
-        #expect(library.playing)
-        try await view.evaluateJavaScript("void document.querySelector('audio').play()")
+        // Check the loaded page explicitly, even if the background poll has not run yet.
+        let startedBeforePlay = await browser.isPreviewPlaying()
+        #expect(!startedBeforePlay)
+        let libraryStillPlaying = library.playing
+        #expect(libraryStillPlaying)
+        try await view.evaluateJavaScript("void preview.play()")
         for _ in 0..<200 where library.playing { try await Task.sleep(for: .milliseconds(25)) }
-        #expect(await view.requestMediaPlaybackState() == .playing)
+        #expect(await browser.isPreviewPlaying())
         let position = player.currentTime().seconds
         #expect(library.canResumeAfterPreview && player.rate == 0 && library.queue == [track])
         // A late end callback cannot advance the queue after a preview took over.
@@ -70,7 +79,7 @@ struct BandcampTests {
         }
         #expect(await view.requestMediaPlaybackState() != .playing)
         #expect(library.canResumeAfterPreview && player.rate == 0)
-        try await view.evaluateJavaScript("void document.querySelector('audio').play()")
+        try await view.evaluateJavaScript("void preview.play()")
         for _ in 0..<100 {
             if await view.requestMediaPlaybackState() == .playing { break }
             try await Task.sleep(for: .milliseconds(25))
@@ -82,7 +91,7 @@ struct BandcampTests {
         #expect(library.playing && players.count == 1 && player.currentTime().seconds >= position)
         #expect(library.queue == [track] && !library.canResumeAfterPreview)
         library.pause()
-        try await view.evaluateJavaScript("void document.querySelector('audio').play()")
+        try await view.evaluateJavaScript("void preview.play()")
         for _ in 0..<100 {
             if await view.requestMediaPlaybackState() == .playing { break }
             try await Task.sleep(for: .milliseconds(25))
