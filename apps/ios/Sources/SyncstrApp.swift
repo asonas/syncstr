@@ -64,11 +64,14 @@ private struct PhoneWindow: View {
     @ObservedObject var library: Library
     @State private var hostSetup: HostSetupRequest?
 
+    @State private var page = PhonePage()
     @State private var pendingLink: HostSetupRequest?
     @State private var presentationAnchor = UIView()
 
     var body: some View {
-        PhoneRoot(library: library, hostSetup: $hostSetup)
+        PhoneRoot(library: library, hostSetup: $hostSetup, page: $page)
+            .focusedSceneValue(\.showingNowPlaying, $page.showingNowPlaying)
+            .modifier(RestoreLibraryPage(library: library, page: $page))
             .onOpenURL { url in
                 if let hostSetup { hostSetup.input = .link(url) }
                 else { pendingLink = HostSetupRequest(input: .link(url)) }
@@ -79,7 +82,7 @@ private struct PhoneWindow: View {
                 while !Task.isCancelled {
                     if let root = presentationAnchor.window?.rootViewController {
                         if root.presentedViewController == nil,
-                           !library.showingNowPlaying {
+                           !page.showingNowPlaying {
                             hostSetup = request
                             pendingLink = nil
                             return

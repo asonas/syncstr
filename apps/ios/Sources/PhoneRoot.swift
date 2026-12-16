@@ -8,7 +8,7 @@ enum PhoneStyle {
     static let secondary = AppearanceColors.secondary
 }
 
-enum PhoneTab: Hashable { case library, search, settings }
+enum PhoneTab: Hashable, Codable { case library, search, settings }
 
 private struct PhonePlayerAccessory<Content: View>: View {
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -17,19 +17,7 @@ private struct PhonePlayerAccessory<Content: View>: View {
     var body: some View { content(placement == .inline) }
 }
 
-private struct PhoneArtistButton: View {
-    let name: String
-    let destination: () -> AnyView
-    @State private var showing = false
-
-    var body: some View {
-        Button(name) { showing = true }
-            .font(.body).foregroundStyle(PhoneStyle.signal).buttonStyle(.plain)
-            .navigationDestination(isPresented: $showing, destination: destination)
-    }
-}
-
-private enum TabletSection: String, CaseIterable, Identifiable {
+enum TabletSection: String, CaseIterable, Identifiable, Codable {
     case recent = "最近追加した項目", albums = "アルバム", artists = "アーティスト", songs = "曲"
     case hidden = "非表示にしたアルバム", search = "検索", settings = "設定"
     case playlists = "すべてのプレイリスト"
@@ -45,11 +33,97 @@ private enum TabletSection: String, CaseIterable, Identifiable {
     }
 }
 
+enum PhoneRoute: Hashable, Codable {
+    case category(TabletSection)
+    case album(String)
+    case artist(String, origin: String? = nil)
+    case playlist(String)
+}
+
+struct PhonePage: LibraryPage {
+    var tab = PhoneTab.library
+    var section = TabletSection.recent
+    var path: [PhoneRoute] = []
+    var showingNowPlaying = false
+
+    // Keep one typed stack in the split view's detail column. Replacing it with
+    // an unbound stack while a detail is pushed can crash when SwiftUI compares
+    // paths. Settings and Search hide the library path without discarding it.
+    var tabletPath: [PhoneRoute] {
+        get { tab == .library ? path : [] }
+        set { if tab == .library { path = newValue } }
+    }
+
+    var sidebarSelection: TabletSection? {
+        get {
+            switch tab {
+            case .library: section
+            case .search: .search
+            case .settings: .settings
+            }
+        }
+        set {
+            guard let newValue else { return }
+            switch newValue {
+            case .search: tab = .search
+            case .settings: tab = .settings
+            default:
+                if section != newValue { path = [] }
+                section = newValue
+                tab = .library
+            }
+        }
+    }
+
+    var needsPlaylists: Bool {
+        path.contains {
+            if case .playlist = $0 { return true }
+            return false
+        }
+    }
+
+    var albumBrowserOrigin: String? {
+        let detail: PhoneRoute?
+        if section == .albums || section == .hidden { detail = path.first }
+        else if path.first == .category(.albums) || path.first == .category(.hidden) { detail = path.dropFirst().first }
+        else { return nil }
+        guard case let .album(id) = detail else { return nil }
+        return id
+    }
+
+    @MainActor
+    func validated(in library: Library, restoring: Bool) -> Self {
+        var result = self
+        if library.current == nil { result.showingNowPlaying = false }
+        var hidden = section == .hidden || path.first == .category(.hidden)
+        result.path = []
+        for step in path {
+            let target: PhoneRoute?
+            switch step {
+            case .category: target = step
+            case let .album(id):
+                target = library.navigableAlbum(id, hidden: hidden).map(PhoneRoute.album)
+            case let .artist(name, origin):
+                // An artist always lists visible albums, even when opened from Hidden Albums.
+                hidden = false
+                target = library.albums(for: name).isEmpty ? nil :
+                    .artist(name, origin: origin.flatMap { library.navigableAlbum($0, hidden: false) })
+            case let .playlist(id):
+                target = library.playlists.contains { $0.id == id } ? step : nil
+            }
+            guard let target else { return restoring ? Self() : result }
+            result.path.append(target)
+        }
+        return result
+    }
+}
+
 struct PhoneRoot: View {
     @ObservedObject var library: Library
     @Binding var hostSetup: HostSetupRequest?
-    @State private var tab = PhoneTab.library
-    @State private var tabletSection: TabletSection? = .recent
+    @Binding var page: PhonePage
+    @State private var searchText = ""
+    @State private var openedAlbumID: String?
 #if DEBUG
     @State private var bandcamp: BandcampRequest?
 #endif
@@ -85,12 +159,12 @@ struct PhoneRoot: View {
             }
         }
         .background(PhoneStyle.graphite)
-        .modifier(OfflineSaveRemoval(library: library, enabled: !library.showingNowPlaying))
+        .modifier(OfflineSaveRemoval(library: library, enabled: !page.showingNowPlaying))
         .sheet(item: $hostSetup) { HostConnectionView(transfer: library.transfer, request: $0) }
 #if DEBUG
         .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
 #endif
-        .sheet(isPresented: $library.showingNowPlaying) {
+        .sheet(isPresented: $page.showingNowPlaying) {
             PhoneNowPlaying(library: library)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(PhoneStyle.graphite)
@@ -114,14 +188,18 @@ struct PhoneRoot: View {
                 .background(PhoneStyle.carbon)
             }
         }
-        .onChange(of: library.connected) { _, connected in
-            if connected { tab = .library; tabletSection = .recent }
+        .onChange(of: library.navigationID) {
+            searchText = ""
+            openedAlbumID = nil
+        }
+        .onChange(of: page.albumBrowserOrigin, initial: true) {
+            if let id = page.albumBrowserOrigin { openedAlbumID = id }
         }
     }
 
     private var tabletNavigation: some View {
         NavigationSplitView {
-            List(selection: $tabletSection) {
+            List(selection: $page.sidebarSelection) {
                 Section("ライブラリ") {
                     ForEach(TabletSection.allCases.filter { $0 != .playlists }) { section in
                         Label { Text(section.rawValue) } icon: { RegenIcon(name: section.icon) }.tag(section)
@@ -141,32 +219,55 @@ struct PhoneRoot: View {
             .navigationTitle("ライブラリ")
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 300)
         } detail: {
-            NavigationStack {
-                Group {
-                    switch tabletSection ?? .recent {
-                    case .recent:
-                        if library.connected { recentAlbums }
-                        else { catalog }
-                    case .albums:
-                        if library.connected { PhoneAlbumBrowser(library: library, detail: albumDetail) }
-                        else { catalog }
-                    case .hidden: PhoneAlbumBrowser(library: library, hidden: true, detail: albumDetail)
-                    case .artists: artistList
-                    case .songs: songList(library.catalogTracks).navigationTitle("曲")
-                    case .search: search
-                    case .settings: settings
-                    case .playlists: PlaylistBrowser(library: library)
-                    }
-                }.id(tabletSection)
+            NavigationStack(path: $page.tabletPath) {
+                category(page.sidebarSelection ?? .recent)
+                    .navigationDestination(for: PhoneRoute.self, destination: detail)
+            }
+        }
+        // Changing the sidebar selection pops the old detail. A returning tab
+        // needs a fresh split view whose first detail already has its saved path.
+        .id(page.tab)
+    }
+
+    @ViewBuilder
+    private func category(_ section: TabletSection) -> some View {
+        switch section {
+        case .recent:
+            if library.connected { recentAlbums } else { catalog }
+        case .albums:
+            if library.connected {
+                PhoneAlbumBrowser(library: library, path: $page.path, openedID: $openedAlbumID)
+            } else { catalog }
+        case .hidden: PhoneAlbumBrowser(library: library, path: $page.path, openedID: $openedAlbumID, hidden: true)
+        case .artists: artistList
+        case .songs: songList(library.catalogTracks).navigationTitle("曲")
+        case .playlists: PlaylistBrowser(library: library)
+        case .search: search
+        case .settings: settings
+        }
+    }
+
+    @ViewBuilder
+    private func detail(_ route: PhoneRoute) -> some View {
+        switch route {
+        case let .category(section): category(section)
+        case let .album(id):
+            if let album = library.album(id: id) { albumDetail(album) }
+        case let .artist(artist, origin): artistDetail(artist, origin: origin)
+        case let .playlist(id):
+            if let document = library.playlists.first(where: { $0.id == id }) {
+                if document.kind == "folder" {
+                    PlaylistBrowser(library: library, parent: id)
+                } else {
+                    PlaylistDetail(library: library, document: document)
+                }
             }
         }
     }
 
     private var artistList: some View {
         List(library.artistNames, id: \.self) { artist in
-            NavigationLink(artist) {
-                artistDetail(artist)
-            }
+            NavigationLink(artist, value: PhoneRoute.artist(artist))
         }
         .scrollContentBackground(.hidden)
         .background(PhoneStyle.graphite)
@@ -179,7 +280,7 @@ struct PhoneRoot: View {
                 ScrollView {
                     LazyVStack(spacing: 32) {
                         ForEach(library.albums(for: artist)) { album in
-                            NavigationLink { AnyView(albumDetail(album)) } label: {
+                            NavigationLink(value: PhoneRoute.album(album.id)) {
                                 HStack(spacing: 20) {
                                     PhoneArtwork(url: album.coverArt.flatMap { library.artworkURL(for: $0) })
                                         .frame(width: dynamicTypeSize.isAccessibilitySize ? 80 : 128)
@@ -216,8 +317,12 @@ struct PhoneRoot: View {
     }
 
     private var tabs: some View {
-        TabView(selection: $tab) {
-            Tab("ライブラリ", image: "regen-layers", value: PhoneTab.library) { NavigationStack { catalog } }
+        TabView(selection: $page.tab) {
+            Tab("ライブラリ", image: "regen-layers", value: PhoneTab.library) {
+                NavigationStack(path: $page.path) {
+                    catalog.navigationDestination(for: PhoneRoute.self, destination: detail)
+                }
+            }
             Tab("設定", image: "regen-settings", value: PhoneTab.settings) { NavigationStack { settings } }
             Tab(value: PhoneTab.search, role: .search) { NavigationStack { search } } label: {
                 Label("検索", image: "regen-search")
@@ -230,19 +335,11 @@ struct PhoneRoot: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("ライブラリ").font(.headline)
                 VStack(spacing: 0) {
-                    NavigationLink { recentAlbums } label: { categoryLabel("最近追加した項目", icon: "layers") }
-                    NavigationLink {
-                        artistList
-                    } label: { categoryLabel("アーティスト", icon: "users") }
-                    NavigationLink {
-                        PhoneAlbumBrowser(library: library, detail: albumDetail)
-                    } label: { categoryLabel("アルバム", icon: "layers") }
-                    NavigationLink {
-                        songList(library.catalogTracks).navigationTitle("曲")
-                    } label: { categoryLabel("曲", icon: "music") }
-                    NavigationLink {
-                        PhoneAlbumBrowser(library: library, hidden: true, detail: albumDetail)
-                    } label: { categoryLabel("非表示にしたアルバム", icon: "layers") }
+                    ForEach([TabletSection.recent, .artists, .albums, .songs, .hidden]) { section in
+                        NavigationLink(value: PhoneRoute.category(section)) {
+                            categoryLabel(section.rawValue, icon: section.icon)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
 #if DEBUG
@@ -253,7 +350,9 @@ struct PhoneRoot: View {
                 }
 #endif
                 Text("プレイリスト").font(.headline)
-                NavigationLink { PlaylistBrowser(library: library) } label: { categoryLabel("すべてのプレイリスト", icon: "music") }.buttonStyle(.plain)
+                NavigationLink(value: PhoneRoute.category(.playlists)) {
+                    categoryLabel("すべてのプレイリスト", icon: "music")
+                }.buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("最近追加した項目").font(.title3.bold())
                     if !library.connected && !library.transfer.usesHostCatalog {
@@ -320,7 +419,7 @@ struct PhoneRoot: View {
 
     private func albumGridItems(_ albums: [Album]) -> some View {
         ForEach(albums) { album in
-            NavigationLink { albumDetail(album) } label: {
+            NavigationLink(value: PhoneRoute.album(album.id)) {
                 VStack(alignment: .leading, spacing: 4) {
                     PhoneArtwork(url: album.coverArt.flatMap { library.artworkURL(for: $0) })
                     Text(album.title).font(.subheadline.bold()).foregroundStyle(AppearanceColors.primary)
@@ -347,7 +446,8 @@ struct PhoneRoot: View {
                         VStack(alignment: wide ? .leading : .center, spacing: 4) {
                             Text(album.title).font(.title3.bold())
                             if let artist = album.detailArtist, artist != "V.A.", !library.albums(for: artist).isEmpty {
-                                PhoneArtistButton(name: artist) { AnyView(artistDetail(artist, origin: album.id)) }
+                                Button(artist) { page.path.append(.artist(artist, origin: album.id)) }
+                                    .font(.body).foregroundStyle(PhoneStyle.signal).buttonStyle(.plain)
                             } else {
                                 Text(album.detailArtist ?? album.artist).font(.body).foregroundStyle(PhoneStyle.secondary)
                             }
@@ -431,20 +531,20 @@ struct PhoneRoot: View {
 
     private var search: some View {
         Group {
-            if library.search.isEmpty {
+            if searchText.isEmpty {
                 ContentUnavailableView {
                     Label { Text("音楽を検索") } icon: { RegenIcon(name: "search", size: 48) }
                 } description: {
                     Text("曲、アルバム、アーティストを検索できます。")
                 }
-            } else if library.visibleTracks.isEmpty {
-                ContentUnavailableView.search(text: library.search)
+            } else if library.tracks(matching: searchText).isEmpty {
+                ContentUnavailableView.search(text: searchText)
             } else {
-                songList(library.visibleTracks)
+                songList(library.tracks(matching: searchText))
             }
         }
         .navigationTitle("検索")
-        .searchable(text: $library.search, placement: searchPlacement, prompt: "曲、アルバム、アーティスト")
+        .searchable(text: $searchText, placement: searchPlacement, prompt: "曲、アルバム、アーティスト")
         .searchFocused($searchFocused)
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
@@ -523,7 +623,7 @@ struct PhoneRoot: View {
 
     private func miniPlayer(compact: Bool = false) -> some View {
         HStack(spacing: 8) {
-            Button { library.showingNowPlaying = true } label: {
+            Button { page.showingNowPlaying = true } label: {
                 HStack(spacing: 8) {
                     artwork(library.current?.coverArt, size: 28)
                     VStack(alignment: .leading, spacing: 0) {
@@ -571,7 +671,7 @@ struct PhoneRoot: View {
         .navigationTitle("設定")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("ライブラリへ戻る") { tab = .library; tabletSection = .albums }
+                Button("ライブラリへ戻る") { page.tab = .library }
             }
         }
     }

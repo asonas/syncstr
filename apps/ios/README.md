@@ -6,6 +6,8 @@ Debug builds open [Bandcamp Discover](../../docs/validation/bandcamp.md) from Li
 
 ## Library entry and offline saves
 
+Each window remembers the open library page, including the path to an album, artist or playlist. Use Back to retrace that path after a relaunch. A new library opens on Recently Added on iPad and the Library page with recent additions on iPhone.
+
 Choose **ホストに接続** then **サンプルライブラリを試す** to preview the public, read-only sample library. Confirm the displayed name to browse, play, and save music. Settings provides support and privacy links.
 
 Choose **Connect to host**, enter its address or scan its address QR code, and confirm the library. The app reads the host's `/api/v1`. After disconnecting, you can still browse the last host catalog and play saved audio.

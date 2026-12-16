@@ -1,15 +1,14 @@
 import SwiftUI
 
-struct PhoneAlbumBrowser<Detail: View>: View {
+struct PhoneAlbumBrowser: View {
     @ObservedObject var library: Library
+    @Binding var path: [PhoneRoute]
+    @Binding var openedID: String?
     var hidden = false
-    @ViewBuilder var detail: (Album) -> Detail
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var query = ""
     @State private var searching = false
-    @State private var openedID: String?
     @State private var returnQuery: String?
-    @State private var showingDetail = false
     @State private var scrollPosition = ScrollPosition(idType: String.self)
     @FocusState private var searchFocused: Bool
 
@@ -49,15 +48,15 @@ struct PhoneAlbumBrowser<Detail: View>: View {
         .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "アルバムを検索")
         .searchFocused($searchFocused)
         .toolbar { browserToolbar }
-        .navigationDestination(isPresented: $showingDetail) {
-            if let openedID, let album = library.album(id: openedID) { detail(album) }
-        }
-        .onChange(of: showingDetail) { _, visible in
-            searchFocused = false
-            if !visible {
-                if let returnQuery { query = returnQuery }
-                returnQuery = nil
-                if let openedID { scrollPosition.scrollTo(id: openedID, anchor: .center) }
+        .onAppear {
+            // A restored stack can mount this list behind a detail. Keep the
+            // scroll target until Back actually reveals the list.
+            guard path.isEmpty || path.last == .category(hidden ? .hidden : .albums) else { return }
+            if let returnQuery { query = returnQuery }
+            returnQuery = nil
+            if let openedID {
+                scrollPosition.scrollTo(id: openedID, anchor: .center)
+                self.openedID = nil
             }
         }
         .onKeyPress(.escape) {
@@ -108,7 +107,6 @@ struct PhoneAlbumBrowser<Detail: View>: View {
         // Ending native search clears its text; restore the filter on return.
         returnQuery = query
         searching = false
-        openedID = album.id
-        showingDetail = true
+        path.append(.album(album.id))
     }
 }

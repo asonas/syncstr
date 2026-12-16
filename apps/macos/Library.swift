@@ -21,7 +21,7 @@ struct RecentAlbumSection: Identifiable {
     var id: Date? { month }
 }
 
-enum LibraryDestination: String, CaseIterable {
+enum LibraryDestination: String, CaseIterable, Codable {
     case recentlyAdded = "最近追加した項目"
     case albums = "アルバム"
     case artists = "アーティスト"
@@ -58,12 +58,10 @@ final class Library: ObservableObject {
     @Published private(set) var playlists: [PlaylistDocument] = [] {
         didSet {
             playlistOutline = PlaylistOutline(playlists)
-            if let id = selectedPlaylist, !playlists.contains(where: { $0.id == id }) {
-                selectedPlaylist = nil
-                search = ""
-            }
+            playlistRevision = UUID()
         }
     }
+    private(set) var playlistRevision: UUID?
     private(set) var playlistOutline = PlaylistOutline([])
     @Published private(set) var playlistConflicts: Set<String> = []
     @Published var playlistMessage: String?
@@ -78,7 +76,11 @@ final class Library: ObservableObject {
             playlists = saved.documents
             playlistConflicts = saved.conflicts
             playlistMessage = nil
-        } catch { if generation == catalogGeneration { playlistMessage = error.localizedDescription } }
+        } catch {
+            guard generation == catalogGeneration else { return }
+            playlistRevision = UUID()
+            playlistMessage = error.localizedDescription
+        }
     }
 
     func refreshPlaylists() async {
@@ -124,15 +126,8 @@ final class Library: ObservableObject {
     @Published private(set) var shuffled = false
     @Published var repeatMode = PlaybackRepeat.off { didSet { persistPlayback() } }
     @Published private(set) var volume = 1.0
-    @Published var destination = LibraryDestination.albums
     @Published var albumSortField = AlbumSortField.title
     @Published var albumSortDescending = false
-    @Published var selectedAlbum: String?
-    @Published var selectedPlaylist: String?
-    @Published var selectedArtist: String?
-    @Published var search = ""
-    @Published var sidebarVisible = true
-    @Published var showingNowPlaying = false
     @Published var localCopiesToRemove: [Track] = []
     @Published private(set) var pendingLocalCopyRemovals: [Track] = []
     private var removalLibraryID: String?
@@ -148,6 +143,13 @@ final class Library: ObservableObject {
     @Published var showLibrarySettings = false
     private var folderTask: Task<Void, Never>?
 #endif
+    var navigationID: String? {
+#if os(macOS)
+        if let musicFolder { return "folder." + musicFolder.id }
+#endif
+        return localCatalog.map { "catalog." + $0.id }
+    }
+
     private var playbackLibraryID: String? {
 #if os(macOS)
         if let musicFolder { return musicFolder.id }
@@ -172,7 +174,7 @@ final class Library: ObservableObject {
     private var restoredLibrary = false
     private var restoreTask: Task<Void, Never>?
     private var restoreRequested = false
-    private var catalogGeneration = UUID()
+    private(set) var catalogGeneration = UUID()
     private(set) var inventoryTask: Task<Void, Never>?
     private var pendingLocalPlaybackTrack: (id: String, request: UUID)?
     private var orderedQueue: [Track] = []
@@ -350,26 +352,6 @@ final class Library: ObservableObject {
     func albums(for artist: String) -> [Album] { albumsByArtist[artist] ?? [] }
     func tracks(for artist: String) -> [Track] { tracksByArtist[artist] ?? [] }
 
-    var visibleRecentlyAddedSections: [RecentAlbumSection] {
-        recentlyAddedSections.compactMap { section in
-            let albums = section.albums.filter { search.isEmpty || $0.title.localizedStandardContains(search)
-                || $0.artist.localizedStandardContains(search) }
-            return albums.isEmpty ? nil : RecentAlbumSection(month: section.month, albums: albums)
-        }
-    }
-
-    var visibleAlbums: [Album] {
-        let albums: [Album]
-        switch destination {
-        case .recentlyAdded: albums = recentlyAddedAlbums
-        case .hiddenAlbums: albums = hiddenAlbums
-        default: albums = self.albums
-        }
-        let filtered = albums.filter { search.isEmpty || $0.title.localizedStandardContains(search)
-            || $0.artist.localizedStandardContains(search) }
-        return destination == .recentlyAdded ? filtered : sortedAlbums(filtered)
-    }
-
     func sortedAlbums(_ albums: [Album]) -> [Album] {
         albums.sorted { lhs, rhs in
             let primary = albumSortField == .title
@@ -384,24 +366,10 @@ final class Library: ObservableObject {
         }
     }
 
-    var artists: [String] {
-        guard !search.isEmpty else { return artistNames }
-        return artistNames.filter { $0.localizedStandardContains(search) }
-    }
-
-    var visibleTracks: [Track] {
-        let source: [Track]
-        if !search.isEmpty {
-            source = catalogTracks
-        } else if let selectedAlbum, let album = album(id: selectedAlbum) {
-            source = album.tracks
-        } else if let selectedArtist {
-            source = tracks(for: selectedArtist)
-        } else {
-            source = catalogTracks
-        }
-        return source.filter {
-            search.isEmpty || $0.title.localizedStandardContains(search)
+    func tracks(matching search: String) -> [Track] {
+        guard !search.isEmpty else { return catalogTracks }
+        return catalogTracks.filter {
+            $0.title.localizedStandardContains(search)
                 || ($0.artist?.localizedStandardContains(search) ?? false)
                 || ($0.album?.localizedStandardContains(search) ?? false)
         }
@@ -415,18 +383,6 @@ final class Library: ObservableObject {
     var canGoNext: Bool { currentIndex.map { $0 + 1 < queue.count || repeatMode == .all } ?? false }
     var canSeek: Bool { player?.currentItem?.status == .readyToPlay && !loading && duration > 0 }
     var playbackAction: String { loading ? "再生の準備をキャンセル" : playing || wantsPlayback ? "一時停止" : "再生" }
-    func navigate(_ destination: LibraryDestination) {
-        self.destination = destination
-        selectedAlbum = nil
-        selectedPlaylist = nil
-        selectedArtist = nil
-        showingNowPlaying = false
-    }
-
-    func openPlaylist(_ id: String) {
-        navigate(destination)
-        selectedPlaylist = id
-    }
 
     /// Whether the album shows a cover the listener chose, rather than one picked automatically.
     func hasChosenArtwork(_ album: String) -> Bool {
@@ -436,13 +392,6 @@ final class Library: ObservableObject {
     var canChooseArtwork: Bool {
         guard let host = transfer.hostConnection else { return false }
         return host.address != .samples
-    }
-
-    func openAlbum(_ id: String) {
-        selectedPlaylist = nil
-        selectedAlbum = id
-        search = ""
-        showingNowPlaying = false
     }
 
     /// Going to the background cancels a running restore. A call that arrives while one runs is
@@ -464,9 +413,13 @@ final class Library: ObservableObject {
     }
 
     private func runRestore() async {
-        defer { restoreTask = nil }
+        // An empty library builds a different navigation stack. Wait for the local
+        // catalog before showing it so the initial stack cannot pop a restored page.
+        defer {
+            restoringSession = false
+            restoreTask = nil
+        }
 #if os(macOS)
-        defer { restoringSession = false }
         let files = localStore
         let generation = catalogGeneration
         if let data = try? await CatalogStorage.shared.perform({ try files.database().musicFolderBookmark() }) {
@@ -485,9 +438,6 @@ final class Library: ObservableObject {
 #endif
         repeat {
             restoreRequested = false
-#if os(iOS)
-            restoringSession = false
-#endif
             let restored = await transfer.restoreHost()
             if transfer.usesHostCatalog {
                 if localCatalog?.source != .host { await openSavedLocalLibrary() }
@@ -572,11 +522,10 @@ final class Library: ObservableObject {
             restoredPlaybackLibrary = nil
         }
         if !sameFolder {
-            search = ""
             playbackFailure = nil
             failedDiagnosticID = nil
             localCopiesToRemove = []
-            navigate(.albums)
+            playlists = []
         }
         localCatalog = nil
         playlistTracksByIdentity = [:]
@@ -588,8 +537,6 @@ final class Library: ObservableObject {
         tracks = folder.tracks
         applyingPreparedCatalog = false
         applyAlbums(folder.albums)
-        if let selectedAlbum, album(id: selectedAlbum) == nil { self.selectedAlbum = nil }
-        if let selectedArtist, albums(for: selectedArtist).isEmpty { self.selectedArtist = nil }
         artworkURLs = folder.artwork
         connected = true
         restoredLibrary = true
@@ -611,6 +558,8 @@ final class Library: ObservableObject {
         let catalog = prepared.catalog
         let sameLibrary = localCatalog?.id == catalog.id
         if !sameLibrary {
+            playlists = []
+            playlistRevision = nil
             pendingLocalPlaybackTrack = nil
             transfer.cancelSavePreparations()
             transfer.stopSaveWorker()
@@ -621,7 +570,6 @@ final class Library: ObservableObject {
         }
 #if os(macOS)
         if musicFolder != nil {
-            search = ""
             restoredPlaybackLibrary = nil
             playbackFailure = nil
             failedDiagnosticID = nil
@@ -649,8 +597,6 @@ final class Library: ObservableObject {
         restoringSession = false
         refreshing = false
         message = nil
-        if !sameLibrary { navigate(.albums) }
-        else if let selectedAlbum { self.selectedAlbum = catalog.organization?.canonical(selectedAlbum) }
         var retained: [String: URL] = [:]
         if sameLibrary {
             for entry in catalog.entries {
@@ -1210,8 +1156,6 @@ final class Library: ObservableObject {
         orderedQueue = []
         artworkURLs = [:]
         connected = false
-        search = ""
-        navigate(.albums)
         message = nil
         refreshing = false
     }

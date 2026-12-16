@@ -13,11 +13,105 @@ private func playlistDocument(_ name: String, kind: String, parent: String? = ni
 
 @MainActor
 struct LibraryPresentationTests {
+#if os(macOS)
+    @Test
+    func relaunchReopensOnlyUnclosedWindowsOnceInFocusOrder() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = UUID(), second = UUID()
+        let windows = LibraryWindows(defaults: defaults)
+        #expect(windows.takeLaunchWindows().isEmpty)
+        windows.record(first, focused: true)
+        windows.record(second, focused: true)
+        windows.record(first, focused: true)
+        windows.record(second, focused: false)
+
+        let reopened = LibraryWindows(defaults: defaults)
+        #expect(reopened.takeLaunchWindows() == [second, first])
+        #expect(reopened.takeLaunchWindows().isEmpty)
+        defaults.set(Data([1]), forKey: first.uuidString)
+        defaults.set(Data([2]), forKey: second.uuidString)
+        reopened.close(second)
+        #expect(defaults.data(forKey: second.uuidString) == nil)
+        #expect(defaults.data(forKey: first.uuidString) == Data([1]))
+        let remaining = LibraryWindows(defaults: defaults)
+        #expect(remaining.takeLaunchWindows() == [first])
+        remaining.close(first)
+        #expect(LibraryWindows(defaults: defaults).takeLaunchWindows().isEmpty)
+    }
+#endif
+
+    @Test
+    func savedPagesAreScopedToTheLibraryAndTheWindow() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        typealias Saved = SavedLibraryPage<BrowserPage>
+        let album = BrowserPage(destination: .albums, selectedAlbum: "one")
+        let songs = BrowserPage(destination: .songs)
+        let scene = try #require(Saved(libraryID: "one", page: album).save(active: false, defaults: defaults))
+        _ = Saved(libraryID: "one", page: songs).save(active: true, defaults: defaults)
+        #expect(Saved.read("one", scene: scene, defaults: defaults) == album)
+        #expect(Saved.read("one", scene: nil, defaults: defaults) == songs)
+        #expect(Saved.read("two", scene: scene, defaults: defaults) == BrowserPage())
+        defaults.set(Data([0]), forKey: Saved.key("one"))
+        #expect(Saved.read("one", scene: Data([1]), defaults: defaults).destination == .recentlyAdded)
+    }
+
+    @Test
+    func windowsSharePlaybackButRestoreTheirOwnDetailAndReturnPage() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library(localStore: LocalMusicStore(root: root))
+        defer { library.closeLibrary() }
+        library.tracks = [Track(id: "song", title: "Song", artist: "Artist", album: "Album", albumId: "album")]
+        let first = LibraryBrowser(library: library)
+        let second = LibraryBrowser(library: library)
+        first.showArtist("Artist")
+        first.openAlbum("album")
+        second.navigate(.songs)
+        second.search = "temporary"
+        library.queue = library.tracks
+        library.current = library.tracks.first
+        first.page.showingNowPlaying = true
+        let restored = first.page.validated(in: library, restoring: true)
+        #expect(restored.showingNowPlaying && !library.playing)
+        #expect(restored.selectedAlbum == "album" && restored.selectedArtist == "Artist")
+        #expect(restored.destination == .artists && first.search.isEmpty)
+        #expect(second.page == BrowserPage(destination: .songs))
+        #expect(second.library.current == library.current && second.library.queue == library.tracks)
+
+        library.current = nil
+        #expect(!restored.validated(in: library, restoring: true).showingNowPlaying)
+        library.tracks = []
+        #expect(restored.validated(in: library, restoring: true) == BrowserPage())
+        #expect(restored.validated(in: library, restoring: false) == BrowserPage(destination: .artists))
+    }
+
+    @Test
+    func missingPlaylistFallsBackOnlyAfterThePlaylistInventoryArrives() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library(localStore: LocalMusicStore(root: root))
+        defer { library.closeLibrary() }
+        let playlist = playlistDocument("playlist", kind: "manual")
+        let page = BrowserPage(destination: .songs, selectedPlaylist: playlist.id)
+        #expect(page.needsPlaylists && library.playlistRevision == nil)
+        library.transfer.onHostPlaylists?([playlist], [])
+        #expect(library.playlistRevision != nil)
+        #expect(page.validated(in: library, restoring: true) == page)
+        library.transfer.onHostPlaylists?([], [])
+        #expect(page.validated(in: library, restoring: true) == BrowserPage())
+        #expect(page.validated(in: library, restoring: false) == BrowserPage(destination: .songs))
+    }
+
     @Test
     func recentSectionsSeparateMonthsAndKeepMissingDatesLast() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let library = Library(localStore: LocalMusicStore(root: root))
+        let browser = LibraryBrowser(library: library)
         defer { library.closeLibrary() }
         library.tracks = [
             Track(id: "older-member", title: "Older member", artist: nil, album: "Spring", albumId: "spring", addedAt: 1_736_942_400_000),
@@ -34,9 +128,9 @@ struct LibraryPresentationTests {
         #expect(sections[2].albums.map(\.id) == ["unknown"])
         #expect(Calendar.current.component(.month, from: try #require(sections[0].month)) == 1)
         #expect(Calendar.current.component(.year, from: try #require(sections[0].month)) == 2026)
-        library.search = "January"
-        #expect(library.visibleRecentlyAddedSections.count == 1)
-        #expect(library.visibleRecentlyAddedSections[0].albums.map(\.id) == ["january"])
+        browser.search = "January"
+        #expect(browser.visibleRecentlyAddedSections.count == 1)
+        #expect(browser.visibleRecentlyAddedSections[0].albums.map(\.id) == ["january"])
     }
 
     @Test
@@ -71,22 +165,23 @@ struct LibraryPresentationTests {
         }
         let catalog = LocalCatalog(id: "fixture", name: "Fixture", entries: entries)
         let library = Library(localStore: store)
+        let browser = LibraryBrowser(library: library)
         defer { library.closeLibrary() }
         try showHostCatalog(catalog, in: library)
         #expect(library.recentlyAddedAlbums.map(\.title) == ["A", "Z", "Legacy"])
-        library.navigate(.recentlyAdded)
-        #expect(library.visibleAlbums.map(\.title) == ["A", "Z", "Legacy"])
+        #expect(browser.page.destination == .recentlyAdded)
+        #expect(browser.visibleAlbums.map(\.title) == ["A", "Z", "Legacy"])
         library.albumSortDescending = true
         #expect(library.recentlyAddedAlbums.map(\.title) == ["A", "Z", "Legacy"])
-        #expect(library.visibleAlbums.map(\.title) == ["A", "Z", "Legacy"])
-        library.search = "Z"
-        #expect(library.visibleAlbums.map(\.title) == ["Z"])
-        library.search = "Artist"
-        #expect(library.visibleAlbums.map(\.title) == ["A", "Z", "Legacy"])
-        library.search = ""
-        library.navigate(.albums)
+        #expect(browser.visibleAlbums.map(\.title) == ["A", "Z", "Legacy"])
+        browser.search = "Z"
+        #expect(browser.visibleAlbums.map(\.title) == ["Z"])
+        browser.search = "Artist"
+        #expect(browser.visibleAlbums.map(\.title) == ["A", "Z", "Legacy"])
+        browser.search = ""
+        browser.navigate(.albums)
         #expect(library.albumSortDescending)
-        #expect(library.visibleAlbums.map(\.title) == ["Z", "Legacy", "A"])
+        #expect(browser.visibleAlbums.map(\.title) == ["Z", "Legacy", "A"])
         let reopened = Library(localStore: store)
         defer { reopened.closeLibrary() }
         try showStoredCatalog(in: reopened)
@@ -123,6 +218,7 @@ struct LibraryPresentationTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let library = Library(localStore: LocalMusicStore(root: root))
+        let browser = LibraryBrowser(library: library)
         defer { library.closeLibrary() }
         library.tracks = [
             Track(id: "ten", title: "Song", artist: "B", album: "Album 10"),
@@ -131,15 +227,16 @@ struct LibraryPresentationTests {
             Track(id: "one-b", title: "Song", artist: "B", album: "Album 1")
         ]
         library.queue = library.tracks
-        #expect(library.visibleAlbums.map { $0.tracks[0].id } == ["one-b", "two-a", "two-b", "ten"])
+        browser.navigate(.albums)
+        #expect(browser.visibleAlbums.map { $0.tracks[0].id } == ["one-b", "two-a", "two-b", "ten"])
         library.albumSortField = .artist
-        #expect(library.visibleAlbums.map { $0.tracks[0].id } == ["two-a", "one-b", "two-b", "ten"])
+        #expect(browser.visibleAlbums.map { $0.tracks[0].id } == ["two-a", "one-b", "two-b", "ten"])
         library.albumSortDescending = true
-        #expect(library.visibleAlbums.map { $0.tracks[0].id } == ["ten", "two-b", "one-b", "two-a"])
+        #expect(browser.visibleAlbums.map { $0.tracks[0].id } == ["ten", "two-b", "one-b", "two-a"])
         library.albumSortField = .title
-        #expect(library.visibleAlbums.map { $0.tracks[0].id } == ["ten", "two-b", "two-a", "one-b"])
-        library.search = "Album 2"
-        #expect(library.visibleAlbums.map { $0.tracks[0].id } == ["two-b", "two-a"])
+        #expect(browser.visibleAlbums.map { $0.tracks[0].id } == ["ten", "two-b", "two-a", "one-b"])
+        browser.search = "Album 2"
+        #expect(browser.visibleAlbums.map { $0.tracks[0].id } == ["two-b", "two-a"])
         #expect(library.queue.map(\.id) == ["ten", "two-b", "two-a", "one-b"])
     }
 
@@ -161,6 +258,7 @@ struct LibraryPresentationTests {
         try catalog.organization?.captureArtwork(blue, track: "one", source: "music", context: first.sha256)
         try catalog.organization?.captureArtwork(red, track: "two", source: "embedded", context: second.sha256)
         let library = Library(localStore: LocalMusicStore(root: root))
+        let browser = LibraryBrowser(library: library)
         try showHostCatalog(catalog, in: library)
         let album = try #require(library.albums.first)
         #expect(library.albums.count == 1)
@@ -186,13 +284,13 @@ struct LibraryPresentationTests {
         #expect(library.albums.count == 1)
         #expect(library.albums.first?.title == "Renamed album")
         #expect(library.albums.first?.artist == "Album artist")
-        #expect(library.artists == ["C"])
+        #expect(browser.artists == ["C"])
         #expect(library.albums(for: "B").isEmpty)
         #expect(library.tracks(for: "A").isEmpty)
         #expect(library.album(id: album.id) == nil)
         library.closeLibrary()
         #expect(library.albums.isEmpty)
-        #expect(library.artists.isEmpty)
+        #expect(browser.artists.isEmpty)
         #expect(library.tracks(for: "C").isEmpty)
     }
 
@@ -216,14 +314,15 @@ struct LibraryPresentationTests {
             organization.artwork?.candidates.append(ArtworkCandidate(id: id, track: id, source: "embedded", context: "file", asset: images.blue, parents: []))
         }
         let library = Library(localStore: LocalMusicStore(root: root))
+        let browser = LibraryBrowser(library: library)
         try showHostCatalog(LocalCatalog(id: "fixture", name: "Fixture", entries: entries, organization: organization), in: library)
         let start = ProcessInfo.processInfo.systemUptime
         for number in 0..<3 {
-            library.selectedAlbum = "album-\(number)"
+            browser.page.selectedAlbum = "album-\(number)"
             library.position = Double(number)
             #expect(library.albums.count == 200)
-            #expect(library.visibleTracks.count == 10)
-            #expect(library.artists.count == 200)
+            #expect(browser.visibleTracks.count == 10)
+            #expect(browser.artists.count == 200)
             #expect(library.albums.first?.coverArt == images.blue)
         }
         #expect(ProcessInfo.processInfo.systemUptime - start < 0.2,
@@ -236,30 +335,33 @@ struct LibraryPresentationTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let library = Library(localStore: LocalMusicStore(root: root))
+        let browser = LibraryBrowser(library: library)
         defer { library.closeLibrary() }
         let folder = playlistDocument("folder", kind: "folder")
         let playlist = playlistDocument("playlist", kind: "manual", parent: "folder")
         library.transfer.onHostPlaylists?([folder, playlist], [])
-        library.navigate(.songs)
-        library.selectedAlbum = "album"
-        library.showingNowPlaying = true
-        library.openPlaylist(playlist.id)
-        #expect(library.selectedPlaylist == playlist.id)
-        #expect(library.selectedAlbum == nil && !library.showingNowPlaying)
+        browser.navigate(.songs)
+        browser.page.selectedAlbum = "album"
+        browser.page.showingNowPlaying = true
+        browser.openPlaylist(playlist.id)
+        #expect(browser.page.selectedPlaylist == playlist.id)
+        #expect(browser.page.selectedAlbum == nil && !browser.page.showingNowPlaying)
         library.transfer.onHostPlaylists?([folder, playlist], [])
-        #expect(library.selectedPlaylist == playlist.id)
+        #expect(browser.page.selectedPlaylist == playlist.id)
         library.transfer.onHostPlaylists?([folder], [])
-        #expect(library.selectedPlaylist == nil)
-        #expect(library.destination == .songs)
+        browser.page = browser.page.validated(in: library, restoring: false)
+        #expect(browser.page.selectedPlaylist == nil)
+        #expect(browser.page.destination == .songs)
         library.transfer.onHostPlaylists?([folder, playlist], [])
-        library.openPlaylist(playlist.id)
-        library.search = "only in the playlist"
+        browser.openPlaylist(playlist.id)
+        browser.search = "only in the playlist"
         library.transfer.onHostPlaylists?([folder], [])
-        #expect(library.search.isEmpty, "A removed playlist's search must not filter the screen behind it")
+        browser.page = browser.page.validated(in: library, restoring: false)
+        #expect(browser.search.isEmpty, "A removed playlist's search must not filter the screen behind it")
         library.transfer.onHostPlaylists?([folder, playlist], [])
-        library.openPlaylist(playlist.id)
-        library.navigate(.albums)
-        #expect(library.selectedPlaylist == nil)
+        browser.openPlaylist(playlist.id)
+        browser.navigate(.albums)
+        #expect(browser.page.selectedPlaylist == nil)
     }
 
     @Test
@@ -267,16 +369,17 @@ struct LibraryPresentationTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let library = Library(localStore: LocalMusicStore(root: root))
+        let browser = LibraryBrowser(library: library)
         defer { library.closeLibrary() }
         let playlist = playlistDocument("playlist", kind: "manual")
         library.transfer.onHostPlaylists?([playlist], [])
-        library.openPlaylist(playlist.id)
-        library.search = "query"
-        library.showingNowPlaying = true
-        library.openAlbum("album")
-        #expect(library.selectedAlbum == "album")
-        #expect(library.selectedPlaylist == nil)
-        #expect(library.search.isEmpty && !library.showingNowPlaying)
+        browser.openPlaylist(playlist.id)
+        browser.search = "query"
+        browser.page.showingNowPlaying = true
+        browser.openAlbum("album")
+        #expect(browser.page.selectedAlbum == "album")
+        #expect(browser.page.selectedPlaylist == nil)
+        #expect(browser.search.isEmpty && !browser.page.showingNowPlaying)
     }
 
     @Test

@@ -89,8 +89,9 @@ final class PlayerInteractionTests: XCTestCase {
         let source = library.tracks
         library.play(source[1], in: source)
         library.pause()
-        library.search = "Track 5"
-        library.navigate(.artists)
+        let browser = LibraryBrowser(library: library)
+        browser.search = "Track 5"
+        browser.navigate(.artists)
         XCTAssertEqual(library.queue.map(\.id), source.map(\.id))
         library.position = 3
         library.previous()
