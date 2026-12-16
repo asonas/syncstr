@@ -8,7 +8,7 @@ enum PhoneStyle {
     static let secondary = AppearanceColors.secondary
 }
 
-enum PhoneTab: Hashable { case library, search, settings }
+enum PhoneTab: Hashable, Codable { case library, search, settings }
 
 private struct PhonePlayerAccessory<Content: View>: View {
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -29,7 +29,7 @@ private struct PhoneArtistButton: View {
     }
 }
 
-private enum TabletSection: String, CaseIterable, Identifiable {
+enum TabletSection: String, CaseIterable, Identifiable, Codable {
     case recent = "最近追加した項目", albums = "アルバム", artists = "アーティスト", songs = "曲"
     case hidden = "非表示にしたアルバム", search = "検索", settings = "設定"
     case playlists = "すべてのプレイリスト"
@@ -42,6 +42,91 @@ private enum TabletSection: String, CaseIterable, Identifiable {
         case .search: "search"
         case .settings: "settings"
         }
+    }
+}
+
+enum PhoneRoute: Hashable, Codable {
+    case category(TabletSection)
+    case album(String)
+    case artist(String, origin: String? = nil)
+    case playlist(String)
+}
+
+struct PhonePage: LibraryPage {
+    var tab = PhoneTab.library
+    var section = TabletSection.recent
+    var path: [PhoneRoute] = []
+    var showingNowPlaying = false
+
+    // Keep one typed stack in the split view's detail column. Replacing it with
+    // an unbound stack while a detail is pushed can crash when SwiftUI compares
+    // paths. Settings and Search hide the library path without discarding it.
+    var tabletPath: [PhoneRoute] {
+        get { tab == .library ? path : [] }
+        set { if tab == .library { path = newValue } }
+    }
+
+    var sidebarSelection: TabletSection? {
+        get {
+            switch tab {
+            case .library: section
+            case .search: .search
+            case .settings: .settings
+            }
+        }
+        set {
+            guard let newValue else { return }
+            switch newValue {
+            case .search: tab = .search
+            case .settings: tab = .settings
+            default:
+                if section != newValue { path = [] }
+                section = newValue
+                tab = .library
+            }
+        }
+    }
+
+    var needsPlaylists: Bool {
+        path.contains {
+            if case .playlist = $0 { return true }
+            return false
+        }
+    }
+
+    var albumBrowserOrigin: String? {
+        let detail: PhoneRoute?
+        if section == .albums || section == .hidden { detail = path.first }
+        else if path.first == .category(.albums) || path.first == .category(.hidden) { detail = path.dropFirst().first }
+        else { return nil }
+        guard case let .album(id) = detail else { return nil }
+        return id
+    }
+
+    @MainActor
+    func validated(in library: Library, restoring: Bool) -> Self {
+        var result = self
+        if library.current == nil { result.showingNowPlaying = false }
+        var hidden = section == .hidden || path.first == .category(.hidden)
+        result.path = []
+        for step in path {
+            let target: PhoneRoute?
+            switch step {
+            case .category: target = step
+            case let .album(id):
+                target = library.navigableAlbum(id, hidden: hidden).map(PhoneRoute.album)
+            case let .artist(name, origin):
+                // An artist always lists visible albums, even when opened from Hidden Albums.
+                hidden = false
+                target = library.albums(for: name).isEmpty ? nil :
+                    .artist(name, origin: origin.flatMap { library.navigableAlbum($0, hidden: false) })
+            case let .playlist(id):
+                target = library.playlists.contains { $0.id == id } ? step : nil
+            }
+            guard let target else { return restoring ? Self() : result }
+            result.path.append(target)
+        }
+        return result
     }
 }
 

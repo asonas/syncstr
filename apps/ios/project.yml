@@ -38,6 +38,7 @@ targets:
       - path: ../macos/HostConnectionView.swift
       - path: ../macos/LocalSetup.swift
       - path: ../macos/Library.swift
+      - path: ../macos/LibraryNavigation.swift
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift
       - path: ../macos/OfflineSaves.swift
@@ -111,6 +112,7 @@ targets:
       - path: ../macos/SettingsSections.swift
       - path: ../macos/LocalSetup.swift
       - path: ../macos/Library.swift
+      - path: ../macos/LibraryNavigation.swift
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift
       - path: ../macos/OfflineSaves.swift
@@ -199,6 +201,7 @@ targets:
     sources:
       - path: ../macos/MusicFolder.swift
       - path: ../macos/Library.swift
+      - path: ../macos/LibraryNavigation.swift
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift
       - path: ../macos/OfflineSaves.swift
@@ -246,6 +249,7 @@ targets:
       - path: ../macos/Bandcamp/BandcampBrowser.swift
       - path: ../macos/Bandcamp/BandcampRecord.swift
       - path: ../macos/Library.swift
+      - path: ../macos/LibraryNavigation.swift
       - path: ../macos/PlaybackCache.swift
       - path: ../macos/PlaybackDiagnostics.swift
       - path: ../macos/OfflineSaves.swift

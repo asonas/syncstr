@@ -13,6 +13,52 @@ private func playlistDocument(_ name: String, kind: String, parent: String? = ni
 
 @MainActor
 struct LibraryPresentationTests {
+#if os(macOS)
+    @Test
+    func relaunchReopensOnlyUnclosedWindowsOnceInFocusOrder() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = UUID(), second = UUID()
+        let windows = LibraryWindows(defaults: defaults)
+        #expect(windows.takeLaunchWindows().isEmpty)
+        windows.record(first, focused: true)
+        windows.record(second, focused: true)
+        windows.record(first, focused: true)
+        windows.record(second, focused: false)
+
+        let reopened = LibraryWindows(defaults: defaults)
+        #expect(reopened.takeLaunchWindows() == [second, first])
+        #expect(reopened.takeLaunchWindows().isEmpty)
+        defaults.set(Data([1]), forKey: first.uuidString)
+        defaults.set(Data([2]), forKey: second.uuidString)
+        reopened.close(second)
+        #expect(defaults.data(forKey: second.uuidString) == nil)
+        #expect(defaults.data(forKey: first.uuidString) == Data([1]))
+        let remaining = LibraryWindows(defaults: defaults)
+        #expect(remaining.takeLaunchWindows() == [first])
+        remaining.close(first)
+        #expect(LibraryWindows(defaults: defaults).takeLaunchWindows().isEmpty)
+    }
+#endif
+
+    @Test
+    func savedPagesAreScopedToTheLibraryAndTheWindow() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        typealias Saved = SavedLibraryPage<BrowserPage>
+        let album = BrowserPage(destination: .albums, selectedAlbum: "one")
+        let songs = BrowserPage(destination: .songs)
+        let scene = try #require(Saved(libraryID: "one", page: album).save(active: false, defaults: defaults))
+        _ = Saved(libraryID: "one", page: songs).save(active: true, defaults: defaults)
+        #expect(Saved.read("one", scene: scene, defaults: defaults) == album)
+        #expect(Saved.read("one", scene: nil, defaults: defaults) == songs)
+        #expect(Saved.read("two", scene: scene, defaults: defaults) == BrowserPage())
+        defaults.set(Data([0]), forKey: Saved.key("one"))
+        #expect(Saved.read("one", scene: Data([1]), defaults: defaults).destination == .recentlyAdded)
+    }
+
     @Test
     func recentSectionsSeparateMonthsAndKeepMissingDatesLast() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

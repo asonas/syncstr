@@ -5,6 +5,38 @@ import XCTest
 
 final class LocalLibraryTests: XCTestCase {
     @MainActor
+    func testRestoredLibraryPathSurvivesSettingsAndDropsUnavailableDetails() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library(localStore: LocalMusicStore(root: root))
+        defer { library.closeLibrary() }
+        library.tracks = [Track(id: "one", title: "Track", artist: "Artist", album: "Title", albumId: "album")]
+        var tablet = PhonePage()
+        tablet.sidebarSelection = .albums
+        tablet.path = [.album("album"), .artist("Artist", origin: "album")]
+        let stack = tablet.path
+        tablet.sidebarSelection = .search
+        XCTAssertTrue(tablet.tabletPath.isEmpty)
+        tablet.tabletPath = []
+        tablet.sidebarSelection = .settings
+        XCTAssertTrue(tablet.tabletPath.isEmpty)
+        tablet.tabletPath = []
+        let data = try JSONEncoder().encode(tablet)
+        var restored = try JSONDecoder().decode(PhonePage.self, from: data).validated(in: library, restoring: true)
+        restored.tab = .library
+        XCTAssertEqual(restored.sidebarSelection, .albums)
+        XCTAssertEqual(restored.tabletPath, stack)
+        XCTAssertEqual(restored.albumBrowserOrigin, "album")
+        let phone = PhonePage(path: [.category(.albums)] + restored.path)
+        XCTAssertEqual(phone.albumBrowserOrigin, "album")
+        restored.sidebarSelection = .songs
+        XCTAssertTrue(restored.path.isEmpty)
+        library.tracks = []
+        XCTAssertEqual(phone.validated(in: library, restoring: true), PhonePage())
+        XCTAssertEqual(phone.validated(in: library, restoring: false).path, [.category(.albums)])
+    }
+
+    @MainActor
     func testFirstLaunchHasNoLibraryAndUnsavedAudioCannotPlay() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

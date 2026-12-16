@@ -21,7 +21,7 @@ struct RecentAlbumSection: Identifiable {
     var id: Date? { month }
 }
 
-enum LibraryDestination: String, CaseIterable {
+enum LibraryDestination: String, CaseIterable, Codable {
     case recentlyAdded = "最近追加した項目"
     case albums = "アルバム"
     case artists = "アーティスト"
