@@ -2,6 +2,29 @@ import XCTest
 
 final class AppearanceFlowTests: XCTestCase {
     @MainActor
+    func testRelaunchInSettingsKeepsTheAlbumUnderneath() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-fixture"]
+        app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
+        app.launch()
+        let album = app.buttons.containing(.staticText, identifier: "Album 1").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 10))
+        album.tap()
+        XCTAssertTrue(app.buttons["album-play"].firstMatch.waitForExistence(timeout: 5))
+        openSettings(app)
+        let back = app.buttons["ライブラリへ戻る"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+        XCTAssertTrue(app.buttons["album-play"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Album 1"].firstMatch.exists)
+    }
+
+    @MainActor
     func testLightLibraryAndPlayerUnderSystemAppearance() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -80,7 +103,14 @@ final class AppearanceFlowTests: XCTestCase {
     @MainActor
     private func showAlbum(_ app: XCUIApplication) {
         app.buttons["ライブラリへ戻る"].tap()
-        if !app.buttons["並び替え"].exists { app.buttons["アルバム"].firstMatch.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["最近追加した項目"].firstMatch.waitForExistence(timeout: 5))
+        let albums = app.descendants(matching: .any)["アルバム"].firstMatch
+        if !albums.exists, app.navigationBars.buttons["ライブラリ"].exists {
+            app.navigationBars.buttons["ライブラリ"].tap()
+        }
+        XCTAssertTrue(albums.waitForExistence(timeout: 5))
+        albums.tap()
+        XCTAssertTrue(app.buttons["並び替え"].waitForExistence(timeout: 5))
         let album = app.buttons.containing(.staticText, identifier: "Album 1").firstMatch
         XCTAssertTrue(album.waitForExistence(timeout: 5))
         album.tap()

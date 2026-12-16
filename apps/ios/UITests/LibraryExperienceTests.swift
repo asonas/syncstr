@@ -38,6 +38,95 @@ final class LibraryExperienceTests: XCTestCase {
     }
 
     @MainActor
+    func testRelaunchRestoresArtistAlbumAndBackPath() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-fixture"]
+        app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
+        app.launch()
+        let albums = app.descendants(matching: .any)["アルバム"].firstMatch
+        if !albums.exists, app.navigationBars.buttons["ライブラリ"].exists {
+            app.navigationBars.buttons["ライブラリ"].tap()
+        }
+        XCTAssertTrue(albums.waitForExistence(timeout: 10))
+        albums.tap()
+        let target = app.buttons.containing(.staticText, identifier: "Album 15").firstMatch
+        XCTAssertTrue(app.buttons["並び替え"].waitForExistence(timeout: 5))
+        for _ in 0..<10 where !target.isHittable { app.swipeUp() }
+        XCTAssertTrue(target.isHittable)
+        target.tap()
+        let artist = app.buttons["Fixture Ensemble"].firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: 5))
+        artist.tap()
+        let title = app.navigationBars["Fixture Ensemble"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        capture(app, "Restored artist")
+        title.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["album-play"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Album 15"].exists)
+        app.navigationBars.buttons["アルバム"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["並び替え"].waitForExistence(timeout: 5))
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        XCTAssertTrue(target.isHittable)
+        let viewport = app.scrollViews.firstMatch.frame
+        XCTAssertLessThan(abs(target.frame.midY - viewport.midY), target.frame.height / 2 + 80)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        capture(app, "Restored album list")
+    }
+
+    @MainActor
+    func testRelaunchOpensThePlayerPausedWithoutRepeatingPlayback() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-fixture"]
+        app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
+        app.launch()
+        let album = app.buttons.containing(.staticText, identifier: "Album 1").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 10))
+        album.tap()
+        app.buttons["album-play"].firstMatch.tap()
+        app.buttons["mini-player-open"].firstMatch.tap()
+        let toggle = app.buttons["player-toggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.label, "再生")
+        XCTAssertTrue(toggle.isEnabled)
+        XCTAssertFalse(app.buttons["診断ログをコピー"].exists)
+        capture(app, "Restored paused player")
+    }
+
+    @MainActor
+    func testRelaunchRestoresNestedPlaylistAfterCatalogLoads() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-fixture"]
+        app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
+        app.launch()
+        let browse = app.staticTexts["すべてのプレイリスト"].firstMatch
+        XCTAssertTrue(browse.waitForExistence(timeout: 10))
+        browse.tap()
+        app.staticTexts["Mix Folder"].firstMatch.tap()
+        app.staticTexts["Live Set"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Live Set"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+
+        XCTAssertTrue(app.navigationBars["Live Set"].waitForExistence(timeout: 10))
+        capture(app, "Restored playlist")
+        app.navigationBars.buttons["Mix Folder"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["beta set"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testPlaylistNameOrderAtRootAndInsideFolder() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -79,13 +79,15 @@ struct LibraryCheck {
             Track(id: "a", title: "First", artist: "Artist A", album: "Unknown Album", albumId: "album-a")
         ]
         library.tracks = tracks
-        let initialOrder = library.visibleAlbums.map(\.id)
+        let browser = LibraryBrowser(library: library)
+        browser.navigate(.albums)
+        let initialOrder = browser.visibleAlbums.map(\.id)
         for tick in 0..<128 {
             library.position = Double(tick)
             library.playing = tick.isMultiple(of: 2)
             library.current = tracks[tick % tracks.count]
             if tick == 64 { library.tracks.reverse() }
-            let order = library.visibleAlbums.map(\.id)
+            let order = browser.visibleAlbums.map(\.id)
             guard order == initialOrder else {
                 throw CheckFailure(message: "Same-title album order changed at playback tick \(tick): \(order)")
             }
@@ -122,23 +124,24 @@ struct LibraryCheck {
         try require(library.transfer.retainsHostCatalog)
         print("PASS: a saved host catalog restores without a connection")
 
-        try require(library.destination == .albums)
+        let browser = LibraryBrowser(library: library)
+        try require(browser.page.destination == .recentlyAdded)
         try require(library.albums.map(\.title) == ["Album A", "Album B"])
-        library.search = "Album B"
-        try require(library.visibleAlbums.map(\.title) == ["Album B"])
-        library.search = "Artist A"
-        try require(library.visibleAlbums.map(\.title) == ["Album A"])
-        try require(library.artists == ["Artist A"])
-        library.search = "Third"
-        try require(library.visibleAlbums.isEmpty)
-        try require(library.artists.isEmpty)
-        library.search = ""
+        browser.search = "Album B"
+        try require(browser.visibleAlbums.map(\.title) == ["Album B"])
+        browser.search = "Artist A"
+        try require(browser.visibleAlbums.map(\.title) == ["Album A"])
+        try require(browser.artists == ["Artist A"])
+        browser.search = "Third"
+        try require(browser.visibleAlbums.isEmpty)
+        try require(browser.artists.isEmpty)
+        browser.search = ""
         let albumTracks = library.albums[0].tracks
         try require(albumTracks.map(\.title) == ["First", "Second"])
-        library.selectedAlbum = library.albums[0].id
-        library.search = "Third"
-        try require(library.visibleTracks.map(\.title) == ["Third"])
-        library.search = ""
+        browser.page.selectedAlbum = library.albums[0].id
+        browser.search = "Third"
+        try require(browser.visibleTracks.map(\.title) == ["Third"])
+        browser.search = ""
         library.togglePlayback(in: [])
         try require(library.current == nil)
         library.togglePlayback(in: library.albums[1].tracks)
@@ -163,7 +166,7 @@ struct LibraryCheck {
         print("PASS: preview pause holds the current player, queue, and position until explicit resume")
 #endif
         try require(library.canGoPrevious && library.canGoNext)
-        library.navigate(.artists)
+        browser.navigate(.artists)
         library.next()
         try require(library.current?.title == "Second")
         try require(library.canGoPrevious && !library.canGoNext)
@@ -248,9 +251,23 @@ struct LibraryCheck {
         try await wait("Folder resume failed") { library.playing && library.position > paused }
         try require(mediaPlayers.last === localPlayer)
         library.pause()
+        let suite = UUID().uuidString
+        guard let id = library.navigationID, let defaults = UserDefaults(suiteName: suite) else {
+            throw CheckFailure(message: "Missing folder identity or temporary preferences")
+        }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        browser.navigate(.recentlyAdded)
+        browser.openAlbum(localAlbum.id)
+        browser.page.showingNowPlaying = true
+        let saved = SavedLibraryPage(libraryID: id, page: browser.page)
+        _ = saved.save(active: true, defaults: defaults)
         let restored = Library(localStore: localFiles)
         await restored.restoreLibrary()
         try require(!restored.playing && restored.current?.id == library.current?.id && restored.position == library.position)
+        try require(restored.navigationID == id)
+        let page = SavedLibraryPage<BrowserPage>.read(id, scene: nil, defaults: defaults)
+        try require(page.validated(in: restored, restoring: true) == browser.page)
+        print("PASS: a reopened folder restores Now Playing over its album and Recently Added")
         try require(try LocalMusicStore.digest(file: original) == digest)
         print("PASS: folder playback uses the original file and restores the paused queue after relaunch")
         restored.closeLibrary()

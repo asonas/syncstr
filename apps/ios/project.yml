@@ -23,6 +23,7 @@ targets:
     sources:
       - path: Sources/PhonePlayback.swift
       - path: ../macos/Syncstr.swift
+      - path: ../macos/LibraryWindow.swift
       - path: ../macos/Onboarding.swift
       - path: ../macos/MusicFolder.swift
       - path: ../desktop/assets/logo.svg

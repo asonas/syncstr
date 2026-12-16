@@ -12,6 +12,8 @@ The macOS, iPhone, Windows GPUI and Android apps read a host's `/api/v1` over HT
 - **Offline listening on Apple platforms:** The last host catalog and saved audio remain available after disconnect. Pending saves survive restarts. Settings groups the library connection, saved music, and the playback cache; see [Settings](DESIGN.md#settings).
 - **Earlier local libraries on Apple platforms:** When upgrading from an earlier folder or import library, both apps remove that catalog and any imported audio that no host entry or saved track shares. Installs that still kept only the older `catalog.json` keep their imported audio files. **Delete all saved music** in Settings removes them along with saved music; it is available once at least one track is saved. On Mac, select a folder again to listen to its originals.
 
+Each Apple window remembers its place in the current library. After a refresh or relaunch, Back returns to the list that opened a detail. A new library or a missing page opens on Recently Added (the Library landing page on iPhone). Playback resumes only on request. Search text, setup prompts, web sheets and confirmations are temporary.
+
 Start with the [macOS guide](apps/macos/README.md) or [iPhone guide](apps/ios/README.md) for build and verification steps. [Issue #11](https://github.com/asonas/syncstr/issues/11) records implementation milestones; the [Syncstr project in Linear](docs/agents/issue-tracker.md) tracks follow-up work. Record local builds, distribution, and device verification separately.
 
 ## Hidden albums
@@ -26,7 +28,7 @@ The earlier Win32 cluster client uses its own visibility controls.
 | Task | Start here |
 |---|---|
 | One primary host over a private network | [Overview](docs/private-network-architecture.md), [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md), [host read API](docs/host-api-design.md), [mirrors and the primary switch](docs/mirrors-and-primary-switch.md), [onboarding and connection states](docs/onboarding-and-connection-states.md), [migration plan](docs/private-network-migration-plan.md), [Tailscale setup](docs/tailscale-setup.md), [TestFlight QA](docs/validation/tailscale-testflight-qa.md). The NAS serves the read API. Both Apple apps read it. |
-| macOS UI and launch | [Syncstr.swift](apps/macos/Syncstr.swift), [macOS guide](apps/macos/README.md) |
+| macOS UI and launch | [Syncstr.swift](apps/macos/Syncstr.swift), [library windows](apps/macos/LibraryWindow.swift), [page restoration](apps/macos/LibraryNavigation.swift), [macOS guide](apps/macos/README.md) |
 | Local catalog and host connections | [LocalCatalog.swift](apps/macos/LocalCatalog.swift), [CatalogDatabase.swift](apps/macos/CatalogDatabase.swift), [HostAPIClient.swift](apps/macos/HostAPIClient.swift), [connection controls](apps/macos/HostConnectionView.swift) |
 | Compilation album organization | [Retention policy](docs/compilation-data-design.md), [revised membership and artwork policy](docs/compilation-policy-review.md), [revision implementation plan](docs/compilation-revision-implementation-plan.md), [earlier implementation](docs/compilation-implementation-spec.md), [verification](docs/validation/compilation-albums.md), [glossary](GLOSSARY.md), [metadata preservation decision](docs/adr/0001-preserve-imported-metadata-and-user-choices.md) |
 | Shared Apple playback | [Library.swift](apps/macos/Library.swift), [Track.swift](apps/macos/Track.swift), [host audio source](apps/macos/HostLibrarySource.swift) |
@@ -35,7 +37,7 @@ The earlier Win32 cluster client uses its own visibility controls.
 | Playback failure diagnostics | [Specification](docs/playback-diagnostics-spec.md), [recorder and copy UI](apps/macos/PlaybackDiagnostics.swift), [validation and observation limits](docs/validation/playback-diagnostics.md) |
 | Connection and playback responsiveness | [Execution and cancellation design](docs/playback-responsiveness.md), [regression and app verification](docs/validation/playback-responsiveness.md) |
 | Offline-save lifecycle and Apple library entry | [Shared save queue and controls](apps/macos/OfflineSaves.swift), [host API tests](apps/macos/Tests/HostAPITests.swift) |
-| iPhone UI and device features | [Sources](apps/ios/Sources/), [iPhone guide](apps/ios/README.md) |
+| iPhone UI and device features | [Sources](apps/ios/Sources/), [iPhone and iPad navigation](apps/ios/Sources/PhoneRoot.swift), [iPhone guide](apps/ios/README.md) |
 | Settings | [Mac window](apps/macos/SettingsView.swift), [shared sections](apps/macos/SettingsSections.swift), [design](DESIGN.md#settings) |
 | Headless NAS node and CLI | [Headless guide](headless/README.md), [HTTPS API](headless/src/api.rs), [node catalog](headless/src/store.rs) |
 | Music/iTunes owned-library migration | [Existing inventory/prepare/import/resume CLI](tools/music-migration/README.md), [Windows-to-NAS plan](docs/music-library-migration-plan.md), [source metadata precedence](docs/adr/0004-preserve-source-library-metadata-during-migration.md); v5 correspondence integration is replaced by ADR 0008, and ASO-41 rewrites it for the new store |

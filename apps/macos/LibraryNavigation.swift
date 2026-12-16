@@ -66,6 +66,60 @@ final class LibraryWindows {
 }
 #endif
 
+struct RestoreLibraryPage<Page: LibraryPage>: ViewModifier {
+    @ObservedObject var library: Library
+    @Binding var page: Page
+    var windowID: UUID?
+    @SceneStorage("libraryPage.v1") private var scene: Data?
+    @Environment(\.appearsActive) private var active
+    @State private var restoredID: String?
+
+    func body(content: Content) -> some View {
+        Group {
+            // Create the stack with its restored root and path together. Replacing
+            // a visible root during launch can pop the newly restored detail.
+            if library.navigationID == restoredID {
+                content
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onChange(of: library.catalogGeneration, initial: true) { reconcile() }
+        .onChange(of: library.playlistRevision) { reconcile() }
+        .onChange(of: page) { save() }
+        .onChange(of: active) { if active { save() } }
+    }
+
+    private func reconcile() {
+        guard let id = library.navigationID else {
+            if restoredID != nil {
+                restoredID = nil
+                page = Page()
+            }
+            return
+        }
+        let restoring = id != restoredID
+        var candidate = page
+        if restoring {
+            let saved = windowID.flatMap { UserDefaults.standard.data(forKey: $0.uuidString) } ?? scene
+            candidate = SavedLibraryPage<Page>.read(id, scene: saved)
+        }
+        // A host can deliver the catalog and its playlists in two separate steps.
+        guard !candidate.needsPlaylists || library.playlistRevision != nil else { return }
+        let validated = candidate.validated(in: library, restoring: restoring)
+        restoredID = id
+        if validated != page { page = validated }
+        else if restoring { save() }
+    }
+
+    private func save() {
+        guard let id = restoredID, id == library.navigationID else { return }
+        let data = SavedLibraryPage(libraryID: id, page: page).save(active: active)
+        if let windowID { UserDefaults.standard.set(data, forKey: windowID.uuidString) }
+        else { scene = data }
+    }
+}
+
 extension Library {
     func navigableAlbum(_ id: String, hidden: Bool) -> String? {
         let canonical = localCatalog?.organization?.canonical(id) ?? id
@@ -100,5 +154,69 @@ struct BrowserPage: LibraryPage {
         }
         if library.current == nil { result.showingNowPlaying = false }
         return result
+    }
+}
+
+/// Each window browses the same catalog and controls the same player independently.
+@MainActor
+final class LibraryBrowser: ObservableObject {
+    let library: Library
+    @Published var page = BrowserPage() {
+        didSet { if oldValue.selectedPlaylist != page.selectedPlaylist { search = "" } }
+    }
+    @Published var search = ""
+
+    init(library: Library) { self.library = library }
+
+    func navigate(_ destination: LibraryDestination) {
+        page = BrowserPage(destination: destination)
+        search = ""
+    }
+
+    func openPlaylist(_ id: String) {
+        page = BrowserPage(destination: page.destination, selectedPlaylist: id)
+        search = ""
+    }
+
+    func openAlbum(_ id: String) {
+        page = BrowserPage(destination: page.destination, selectedAlbum: id, selectedArtist: page.selectedArtist)
+        search = ""
+    }
+
+    func showArtist(_ artist: String) {
+        page = BrowserPage(destination: .artists, selectedArtist: artist)
+        search = ""
+    }
+
+    var visibleRecentlyAddedSections: [RecentAlbumSection] {
+        library.recentlyAddedSections.compactMap { section in
+            let albums = section.albums.filter { search.isEmpty || $0.title.localizedStandardContains(search)
+                || $0.artist.localizedStandardContains(search) }
+            return albums.isEmpty ? nil : RecentAlbumSection(month: section.month, albums: albums)
+        }
+    }
+
+    var visibleAlbums: [Album] {
+        let albums: [Album]
+        switch page.destination {
+        case .recentlyAdded: albums = library.recentlyAddedAlbums
+        case .hiddenAlbums: albums = library.hiddenAlbums
+        default: albums = library.albums
+        }
+        let filtered = albums.filter { search.isEmpty || $0.title.localizedStandardContains(search)
+            || $0.artist.localizedStandardContains(search) }
+        return page.destination == .recentlyAdded ? filtered : library.sortedAlbums(filtered)
+    }
+
+    var artists: [String] {
+        guard !search.isEmpty else { return library.artistNames }
+        return library.artistNames.filter { $0.localizedStandardContains(search) }
+    }
+
+    var visibleTracks: [Track] {
+        if !search.isEmpty { return library.tracks(matching: search) }
+        if let id = page.selectedAlbum, let album = library.album(id: id) { return album.tracks }
+        if let artist = page.selectedArtist { return library.tracks(for: artist) }
+        return library.catalogTracks
     }
 }

@@ -62,13 +62,7 @@ struct PlaylistBrowser: View {
         if !documents.isEmpty {
             Section(title) {
                 ForEach(documents) { document in
-                    NavigationLink {
-                        if document.kind == "folder" {
-                            AnyView(PlaylistBrowser(library: library, parent: document.id).navigationTitle(document.name))
-                        } else {
-                            AnyView(PlaylistDetail(library: library, document: document))
-                        }
-                    } label: {
+                    NavigationLink(value: PhoneRoute.playlist(document.id)) {
                         HStack(spacing: 16) {
                             PlaylistArtwork(library: library, document: document).frame(width: 48, height: 48)
                             VStack(alignment: .leading, spacing: 4) {
@@ -110,7 +104,7 @@ private struct PlaylistArtwork: View {
     }
 }
 
-private struct PlaylistDetail: View {
+struct PlaylistDetail: View {
     @ObservedObject var library: Library
     let document: PlaylistDocument
     @State private var search = ""

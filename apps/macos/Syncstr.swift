@@ -33,6 +33,15 @@ struct StudioButton: ButtonStyle {
 
 struct LibraryView: View {
     @ObservedObject var library: Library
+    let windowID: UUID
+    @StateObject private var browser: LibraryBrowser
+
+    init(library: Library, windowID: UUID) {
+        self.library = library
+        self.windowID = windowID
+        _browser = StateObject(wrappedValue: LibraryBrowser(library: library))
+    }
+
     @Environment(\.openSettings) private var openSettings
     @State private var hostSetup: HostSetupRequest?
     @State private var artworkAlbum: Album?
@@ -90,10 +99,19 @@ struct LibraryView: View {
         .frame(minWidth: 640, minHeight: 560)
         .syncstrTooltips()
         .navigationTitle("")
+        .environmentObject(browser)
         .focusedSceneObject(library)
+        .focusedSceneValue(\.showingNowPlaying, $browser.page.showingNowPlaying)
+        .modifier(RestoreLibraryPage(library: library, page: $browser.page, windowID: windowID))
+        .onChange(of: library.navigationID) {
+            browser.search = ""
+            expandedFolders = []
+            queueSearch = ""
+            albumScrollPosition = ScrollPosition(idType: String.self)
+        }
         .toolbarBackground(.hidden, for: .windowToolbar)
         .task { await library.restoreLibrary() }
-        .onChange(of: library.showingNowPlaying) { queueSearch = "" }
+        .onChange(of: browser.page.showingNowPlaying) { queueSearch = "" }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await library.restoreLibrary() }
             if library.transfer.hasHostActivity { library.transfer.refreshConnection() }
@@ -119,20 +137,20 @@ struct LibraryView: View {
     private var rule: some View { Rectangle().fill(Studio.iron).frame(height: 1) }
 
     private var headerBack: (label: String, action: () -> Void)? {
-        if library.showingNowPlaying {
-            return ("ライブラリへ戻る", { library.showingNowPlaying = false })
+        if browser.page.showingNowPlaying {
+            return ("ライブラリへ戻る", { browser.page.showingNowPlaying = false })
         }
-        if library.search.isEmpty, let albumID = library.selectedAlbum {
+        if browser.search.isEmpty, let albumID = browser.page.selectedAlbum {
             return ("アルバムへ戻る", {
                 albumScrollPosition = ScrollPosition(id: albumID, anchor: .center)
-                library.selectedAlbum = nil
+                browser.page.selectedAlbum = nil
             })
         }
         return nil
     }
 
     private var searchPlaceholder: String {
-        library.showingNowPlaying || library.selectedPlaylist != nil ? "曲を検索" : "\(library.destination.rawValue)を検索"
+        browser.page.showingNowPlaying || browser.page.selectedPlaylist != nil ? "曲を検索" : "\(browser.page.destination.rawValue)を検索"
     }
 
     private var contentHeader: some View {
@@ -145,7 +163,7 @@ struct LibraryView: View {
                     .buttonBorderShape(.circle)
                     .syncstrHelp(back.label)
                     .accessibilityLabel(back.label)
-                } else if let host = library.transfer.hostConnection, library.destination == .albums {
+                } else if let host = library.transfer.hostConnection, browser.page.destination == .albums {
                     HStack(spacing: 8) {
                         MacIcon("layers").foregroundStyle(Studio.signal)
                         Text(host.name).lineLimit(1).syncstrHelp(host.name)
@@ -153,9 +171,9 @@ struct LibraryView: View {
                 }
                 Spacer(minLength: 0)
                 if showingAlbumGrid {
-                    if library.destination != .recentlyAdded { albumSortMenu }
+                    if browser.page.destination != .recentlyAdded { albumSortMenu }
                 }
-                LibrarySearchField(text: library.showingNowPlaying ? $queueSearch : $library.search,
+                LibrarySearchField(text: browser.page.showingNowPlaying ? $queueSearch : $browser.search,
                                    placeholder: searchPlaceholder)
                     .frame(minWidth: 120, idealWidth: 240, maxWidth: 240)
                     .layoutPriority(-1)
@@ -172,9 +190,8 @@ struct LibraryView: View {
                     sidebarCaption("ライブラリ")
                     ForEach(LibraryDestination.allCases, id: \.self) { destination in
                         sidebarRow(destination.rawValue, icon: destination.icon,
-                                   selected: library.destination == destination && library.selectedPlaylist == nil && !library.showingNowPlaying) {
-                            library.navigate(destination)
-                            library.search = ""
+                                   selected: browser.page.destination == destination && browser.page.selectedPlaylist == nil && !browser.page.showingNowPlaying) {
+                            browser.navigate(destination)
                         }
                     }
 #if DEBUG
@@ -214,7 +231,7 @@ struct LibraryView: View {
         .frame(width: 208)
         .background(Studio.carbon)
         .task { if library.musicFolder == nil { await library.refreshPlaylists() } }
-        .onChange(of: library.selectedPlaylist, initial: true) { _, id in
+        .onChange(of: browser.page.selectedPlaylist, initial: true) { _, id in
             if let id { expandedFolders.formUnion(library.playlists.ancestors(of: id)) }
         }
     }
@@ -240,9 +257,8 @@ struct LibraryView: View {
                     .accessibilityAction(named: Text(expanded ? "折りたたむ" : "展開する"), toggle)
             } else {
                 sidebarRow(document.name, icon: "list", depth: row.depth,
-                           selected: library.selectedPlaylist == document.id && !library.showingNowPlaying) {
-                    library.openPlaylist(document.id)
-                    library.search = ""
+                           selected: browser.page.selectedPlaylist == document.id && !browser.page.showingNowPlaying) {
+                    browser.openPlaylist(document.id)
                 }
                 .syncstrHelp(document.name)
             }
@@ -289,23 +305,23 @@ struct LibraryView: View {
             contentHeader
             ZStack {
                 libraryContent
-                    .opacity(library.showingNowPlaying ? 0 : 1)
-                    .allowsHitTesting(!library.showingNowPlaying)
-                    .accessibilityHidden(library.showingNowPlaying)
-                if library.showingNowPlaying { nowPlaying }
+                    .opacity(browser.page.showingNowPlaying ? 0 : 1)
+                    .allowsHitTesting(!browser.page.showingNowPlaying)
+                    .accessibilityHidden(browser.page.showingNowPlaying)
+                if browser.page.showingNowPlaying { nowPlaying }
             }
         }
     }
 
     @ViewBuilder
     private var libraryContent: some View {
-        if library.search.isEmpty, let albumID = library.selectedAlbum,
+        if browser.search.isEmpty, let albumID = browser.page.selectedAlbum,
                   let album = library.album(id: albumID) {
             albumDetail(album)
         } else if let playlist = openPlaylist {
             playlistDetail(playlist).id(playlist.id)
         } else {
-            switch library.destination {
+            switch browser.page.destination {
             case .recentlyAdded, .albums, .hiddenAlbums: albums
             case .artists: artists
             case .songs: songs
@@ -318,8 +334,8 @@ struct LibraryView: View {
     private var albums: some View {
         ScrollView {
             LazyVGrid(columns: Self.gridColumns, alignment: .leading, spacing: 32) {
-                if library.destination == .recentlyAdded {
-                    ForEach(library.visibleRecentlyAddedSections) { section in
+                if browser.page.destination == .recentlyAdded {
+                    ForEach(browser.visibleRecentlyAddedSections) { section in
                         Section {
                             albumGridItems(section.albums)
                         } header: {
@@ -328,10 +344,10 @@ struct LibraryView: View {
                             } else { gridHeader(Text("追加日不明")) }
                         }
                     }
-                } else { albumGridItems(library.visibleAlbums) }
+                } else { albumGridItems(browser.visibleAlbums) }
             }.scrollTargetLayout().padding(32)
-            if library.visibleAlbums.isEmpty {
-                Text(library.search.isEmpty ? "アルバムがありません。" : "一致するアルバムがありません。")
+            if browser.visibleAlbums.isEmpty {
+                Text(browser.search.isEmpty ? "アルバムがありません。" : "一致するアルバムがありません。")
                     .foregroundStyle(Studio.fog).padding(32)
             }
         }
@@ -342,7 +358,7 @@ struct LibraryView: View {
     private func albumGridItems(_ albums: [Album]) -> some View {
         ForEach(albums) { album in
             gridCard(title: album.title, subtitle: album.artist, openLabel: "アルバムを開く",
-                     open: { library.openAlbum(album.id) }, menu: { artworkMenu(album) }) { Artwork(url: artworkURL(album.coverArt)) }
+                     open: { browser.openAlbum(album.id) }, menu: { artworkMenu(album) }) { Artwork(url: artworkURL(album.coverArt)) }
                 .id(album.id)
         }
     }
@@ -396,9 +412,9 @@ struct LibraryView: View {
     }
 
     private var showingAlbumGrid: Bool {
-        !library.showingNowPlaying && library.selectedPlaylist == nil
-            && (library.destination == .recentlyAdded || library.destination == .albums || library.destination == .hiddenAlbums)
-            && (library.selectedAlbum == nil || !library.search.isEmpty)
+        !browser.page.showingNowPlaying && browser.page.selectedPlaylist == nil
+            && (browser.page.destination == .recentlyAdded || browser.page.destination == .albums || browser.page.destination == .hiddenAlbums)
+            && (browser.page.selectedAlbum == nil || !browser.search.isEmpty)
     }
 
     private var albumSortMenu: some View {
@@ -426,7 +442,7 @@ struct LibraryView: View {
     }
 
     private var openPlaylist: PlaylistDocument? {
-        library.selectedPlaylist.flatMap { id in library.playlists.first { $0.id == id } }
+        browser.page.selectedPlaylist.flatMap { id in library.playlists.first { $0.id == id } }
     }
 
     private func playlistRows(_ document: PlaylistDocument) -> [PlaylistRow] {
@@ -466,10 +482,10 @@ struct LibraryView: View {
     }
 
     private func playlistTrackList(_ rows: [PlaylistRow], playable: [Track], blocked: Bool, showArtist: Bool) -> some View {
-        let shown = library.search.isEmpty ? rows : rows.filter { row in
+        let shown = browser.search.isEmpty ? rows : rows.filter { row in
             let artist = (row.track != nil ? row.track?.artist : row.item.artist) ?? "アーティスト不明"
-            return (row.track?.title ?? row.item.title).localizedStandardContains(library.search)
-                || artist.localizedStandardContains(library.search)
+            return (row.track?.title ?? row.item.title).localizedStandardContains(browser.search)
+                || artist.localizedStandardContains(browser.search)
         }
         return VStack(alignment: .leading, spacing: 0) {
             LazyVStack(spacing: 0) {
@@ -521,7 +537,7 @@ struct LibraryView: View {
             if album.detailArtist == "V.A." && library.musicFolder == nil {
                 Text("V.A.").font(.system(size: 20)).foregroundStyle(Studio.fog)
             } else {
-                Button { library.showArtist(album.artist) } label: {
+                Button { browser.showArtist(album.artist) } label: {
                     Text(album.detailArtist ?? album.artist).font(.system(size: 20)).foregroundStyle(Studio.signal)
                 }.buttonStyle(.plain)
             }
@@ -579,8 +595,8 @@ struct LibraryView: View {
             HStack(spacing: 0) {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(library.artists, id: \.self) { artist in
-                            Button { library.selectedArtist = artist } label: {
+                        ForEach(browser.artists, id: \.self) { artist in
+                            Button { browser.page.selectedArtist = artist } label: {
                                 HStack(spacing: 8) {
                                     MacIcon("users").foregroundStyle(Studio.fog)
                                         .frame(width: 32, height: 32).background(Studio.control, in: Circle())
@@ -588,12 +604,12 @@ struct LibraryView: View {
                                     Spacer(minLength: 0)
                                 }
                                 .padding(.horizontal, 8).frame(height: 48)
-                                .background(library.selectedArtist == artist ? Studio.button : Color.clear,
+                                .background(browser.page.selectedArtist == artist ? Studio.button : Color.clear,
                                             in: RoundedRectangle(cornerRadius: 8))
                                 .contentShape(Rectangle())
-                                .foregroundStyle(library.selectedArtist == artist ? Color.white : AppearanceColors.primary)
+                                .foregroundStyle(browser.page.selectedArtist == artist ? Color.white : AppearanceColors.primary)
                             }.buttonStyle(.plain)
-                                .accessibilityAddTraits(library.selectedArtist == artist ? .isSelected : [])
+                                .accessibilityAddTraits(browser.page.selectedArtist == artist ? .isSelected : [])
                                 .syncstrHelp(artist)
                         }
                     }.padding(8)
@@ -601,7 +617,7 @@ struct LibraryView: View {
                 .frame(width: geometry.size.width >= 800 ? 300 : 180)
                 .safeAreaPadding(.bottom, 120)
                 Rectangle().fill(Studio.iron).frame(width: 1)
-                if let artist = library.selectedArtist {
+                if let artist = browser.page.selectedArtist {
                     artistDetail(artist)
                 } else {
                     Text("アーティストを選択").font(.system(size: 20, weight: .semibold))
@@ -666,7 +682,7 @@ struct LibraryView: View {
     }
 
     private func artistAlbumTitle(_ album: Album) -> some View {
-        Button { library.openAlbum(album.id) } label: {
+        Button { browser.openAlbum(album.id) } label: {
             Text(album.title).font(.system(size: 20, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
         }.buttonStyle(.plain)
@@ -675,7 +691,7 @@ struct LibraryView: View {
     private var songs: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 640
-            let tracks = library.visibleTracks
+            let tracks = browser.visibleTracks
             ScrollView {
                 LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
                     Section {
@@ -840,7 +856,7 @@ struct LibraryView: View {
     }
 
     private var playbackTitle: some View {
-        Button { library.showingNowPlaying = true } label: {
+        Button { browser.page.showingNowPlaying = true } label: {
             HStack(spacing: 8) {
                 Artwork(url: artworkURL(library.current?.coverArt)).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 4) {
@@ -896,14 +912,6 @@ private func playbackTime(_ seconds: Double) -> String {
     return String(format: "%d:%02d", value / 60, value % 60)
 }
 
-private extension Library {
-    func showArtist(_ artist: String) {
-        navigate(.artists)
-        selectedArtist = artist
-        search = ""
-    }
-}
-
 // Read hover state only in the two decorations, outside the track's content and menu.
 private struct TrackHoverDecoration<Content: View>: View {
     @Binding var hovered: Bool
@@ -916,6 +924,7 @@ private struct MacTrackRow: View {
     static let saveStatusColumnWidth: CGFloat = 56
 
     @ObservedObject var library: Library
+    @EnvironmentObject private var browser: LibraryBrowser
     let track: Track
     let index: Int
     let play: () -> Void
@@ -988,8 +997,8 @@ private struct MacTrackRow: View {
                         Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }.disabled(library.transfer.busy)
                     }
                 }
-                Button("アルバムを表示") { library.openAlbum(track.albumKey) }
-                Button("アーティストを表示") { library.showArtist(track.artist ?? "アーティスト不明") }
+                Button("アルバムを表示") { browser.openAlbum(track.albumKey) }
+                Button("アーティストを表示") { browser.showArtist(track.artist ?? "アーティスト不明") }
             } label: { Text("\(track.title)のその他の操作").hidden().frame(width: 32, height: 32) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 32, height: 32)
             .overlay { MacIcon("dots").foregroundStyle(secondary).allowsHitTesting(false) }
@@ -1185,12 +1194,14 @@ struct SyncstrApp: App {
         _playback = StateObject(wrappedValue: PhonePlayback(library: library))
     }
     var body: some Scene {
-        WindowGroup("Syncstr") {
-            LibraryView(library: library).onAppear { _ = playback }
+        WindowGroup("Syncstr", for: UUID.self) { $id in
+            LibraryWindow(library: library, id: $id).onAppear { _ = playback }
                 .handlesExternalEvents(preferring: ["syncstr://"], allowing: ["syncstr://"])
                 .modifier(AppAppearance())
         }
             .handlesExternalEvents(matching: ["syncstr://"])
+            .restorationBehavior(.disabled)
+            .defaultLaunchBehavior(.presented)
             .defaultSize(width: 1080, height: 740)
             .windowStyle(.hiddenTitleBar)
             .windowToolbarStyle(.unifiedCompact)

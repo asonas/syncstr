@@ -3,7 +3,12 @@ import SwiftUI
 import AppKit
 #endif
 
+extension FocusedValues {
+    @Entry var showingNowPlaying: Binding<Bool>?
+}
+
 struct PlaybackCommands: Commands {
+    @FocusedBinding(\.showingNowPlaying) private var showingNowPlaying
     @FocusedObject private var library: Library?
 
     var body: some Commands {
@@ -28,7 +33,7 @@ struct PlaybackCommands: Commands {
 #if os(macOS)
                 NSApp.keyWindow?.makeFirstResponder(nil)
 #endif
-                library?.showingNowPlaying = true
+                showingNowPlaying = true
             }
             .keyboardShortcut("l", modifiers: .command)
             .disabled(library?.current == nil)
@@ -69,10 +74,10 @@ struct PlaybackCommands: Commands {
 #if os(macOS)
                 NSApp.keyWindow?.makeFirstResponder(nil)
 #endif
-                library?.showingNowPlaying = false
+                showingNowPlaying = false
             }
                 .keyboardShortcut("[", modifiers: .command)
-                .disabled(library?.showingNowPlaying != true)
+                .disabled(showingNowPlaying != true)
         }
     }
 }

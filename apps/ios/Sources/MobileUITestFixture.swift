@@ -19,8 +19,12 @@
         }
 
         static func makeLibrary() throws -> Library {
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("ui-fixture-" + UUID().uuidString)
+            // A relaunch test reopens the same catalog, including its generated album IDs.
+            let id = ProcessInfo.processInfo.environment["SYNCSTR_UI_LIBRARY_ID"]
+                .flatMap(UUID.init(uuidString:))?.uuidString ?? UUID().uuidString
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("ui-fixture-" + id)
             let library = Library(localStore: LocalMusicStore(root: root))
+            if library.localStore.hasCatalog { return library }
             let entries = (0..<281).map { index in
                 LocalEntry(
                     track: Track(
@@ -30,7 +34,7 @@
                         addedAt: 1_700_000_000_000 - Int64(index)),
                     sha256: String(repeating: "a", count: 64), artwork: nil)
             }
-            var catalog = LocalCatalog(id: "ui-fixture", name: "UI Fixture", entries: entries, source: .host)
+            var catalog = LocalCatalog(id: id, name: "UI Fixture", entries: entries, source: .host)
             catalog.organize()
             let database = try library.localStore.database()
             let host = try HostConnection(address: HostAddress("https://music.example.test"), library: catalog.id,

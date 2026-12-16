@@ -97,7 +97,11 @@ final class LocalLibraryTests: XCTestCase {
             player = value
             return value
         }, localStore: files)
+        restored.transfer.beforeRestoringHost = { [weak restored] in
+            XCTAssertEqual(restored?.restoringSession, true, "Do not build an empty navigation stack during launch")
+        }
         await restored.restoreLibrary()
+        XCTAssertFalse(restored.restoringSession)
         XCTAssertTrue(restored.connected)
         XCTAssertTrue(restored.transfer.retainsHostCatalog)
         XCTAssertEqual(restored.albums.first?.title, "Fixture Album")

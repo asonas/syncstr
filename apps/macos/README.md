@@ -37,7 +37,11 @@ A per-user lock prevents concurrent launches through the script. If an abnormal 
 
 ## Playback
 
-The library opens on albums. Use the sidebar to switch between Recently Added,
+The library opens on Recently Added the first time. Subsequent launches reopen
+the library windows with their previous positions, sizes, and pages. Each window
+browses independently while sharing the player. If a saved album, artist, or
+playlist is no longer available, the window opens on Recently Added.
+Use the sidebar to switch between Recently Added,
 albums, artists, tracks, and hidden albums, or to refresh the library. The
 sidebar also lists the host's playlists in their folders; click a folder to
 expand it and a playlist to open it. Recently Added displays
