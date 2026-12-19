@@ -1,0 +1,819 @@
+import "design/tokens/headless.elyx" as c
+import "design/components/headless.elyx" as ui
+import "design/assets/headless/mac.svg" as mac
+import "design/assets/headless/shield.svg" as shield
+import "design/assets/headless/power.svg" as power
+import "apps/macos/Assets.xcassets/regen-clock.imageset/icon.svg" as clock
+import "design/assets/headless/server.svg" as server
+import "design/assets/headless/home.svg" as home
+import "design/assets/headless/disk.svg" as disk
+import "apps/macos/Assets.xcassets/regen-folder.imageset/icon.svg" as folder
+import "apps/macos/Assets.xcassets/regen-settings.imageset/icon.svg" as settings
+import "apps/macos/Assets.xcassets/regen-activity.imageset/icon.svg" as activity
+import "apps/macos/Assets.xcassets/regen-refresh.imageset/icon.svg" as refresh
+import "design/assets/headless/sync.png" as sync
+import "apps/ios/Sources/Assets.xcassets/regen-circle-alert.imageset/icon.svg" as alert
+
+export panel = frame {
+  left: 0px,
+  top: 0px,
+  width: 556px,
+  layout: {stack: {direction: .column, item-gap: 16px}},
+  fill: .white,
+  border: c.palette.line,
+  corner-radius: 16px,
+  padding: 28px,
+  children: [header, intro],
+
+  header = frame {
+    layout: {stack: {align-items: .center, item-gap: 12px}},
+    children: [glyph, title],
+
+    glyph = asset {
+      width: 26px,
+      height: 26px,
+      fill: c.palette.blue,
+      contents: mac
+    }
+
+    title = text : ui.label {
+      contents: "このMacから音楽を配信しますか？",
+      font-size: 20
+    }
+  }
+
+  intro = text : ui.body {
+    width: 100%,
+    contents: "同じTailscaleネットワークで接続を許可した端末から、「Music」の曲を聴けるようになります。"
+  }
+}
+
+export offer = frame : panel {
+  left: 0px,
+  top: 250px,
+  overrides: [
+    insert(route, after = panel.intro),
+    insert(features, after = route),
+    insert(hint, after = features),
+    insert(buttons, after = hint)
+  ],
+
+  route = frame : ui.route {}
+
+  features = frame {
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    children: [background, sleep],
+
+    background = frame : ui.item {
+      height: 44px,
+
+      glyph {
+        contents: power
+      }
+
+      copy {
+        title {
+          contents: "このMacが最初の配信元になります"
+        }
+
+        detail {
+          contents: "アプリのウィンドウを閉じても、バックグラウンドで配信します。"
+        }
+      }
+    }
+
+    sleep = frame : ui.item {
+      height: 44px,
+
+      glyph {
+        contents: clock
+      }
+
+      copy {
+        title {
+          contents: "このMacがスリープ中は配信を休みます"
+        }
+
+        detail {
+          contents: "ほかの端末に保存した曲は、そのまま聴けます。"
+        }
+      }
+    }
+  }
+
+  hint = text : ui.body {
+    contents: "配信を始める前に、接続先とフォルダを確認します。",
+    font-size: 12
+  }
+
+  buttons = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .end}},
+    padding-top: 4px,
+    children: actions,
+
+    actions = frame : ui.actions {
+      cancel {
+        caption {
+          contents: "今はしない"
+        }
+      }
+
+      confirm {
+        caption {
+          contents: "配信の準備を確認…"
+        }
+      }
+    }
+  }
+}
+
+export ready = frame : panel {
+  left: 700px,
+  top: 250px,
+  overrides: [
+    insert(checks, after = panel.intro),
+    insert(hint, after = checks),
+    insert(buttons, after = hint)
+  ],
+
+  header {
+    glyph {
+      contents: shield
+    }
+
+    title {
+      contents: "配信の準備ができました"
+    }
+  }
+
+  intro {
+    contents: "このMacを「自宅のライブラリ」の最初の配信元にします。"
+  }
+
+  checks = frame {
+    width: 100%,
+    layout: {stack: {direction: .column}},
+    fill: c.palette.panel,
+    corner-radius: 12px,
+    padding: [4px, 16px],
+    children: [network, music, service],
+
+    network = frame : ui.item {
+      width: 100%,
+      border[0].color: c.palette.line,
+      border[0].sides: .bottom
+    }
+
+    music = frame : ui.item {
+      width: 100%,
+      border[0].color: c.palette.line,
+      border[0].sides: .bottom,
+
+      copy {
+        detail {
+          contents: "Music ・ 7,122曲 ・ 84.6 GB"
+        }
+
+        title {
+          contents: "音楽フォルダを読み取れます"
+        }
+      }
+    }
+
+    service = frame : ui.item {
+      width: 100%,
+
+      copy {
+        title {
+          contents: "バックグラウンドで実行できます"
+        }
+
+        detail {
+          contents: "このMacにログインしている間、配信できます。"
+        }
+      }
+    }
+  }
+
+  hint = text : ui.body {
+    contents: "Tailscaleで接続を許可された端末は、曲の一覧を開いて音源を取得できます。",
+    font-size: 12
+  }
+
+  buttons = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .end}},
+    padding-top: 4px,
+    children: actions,
+
+    actions = frame : ui.actions {}
+  }
+}
+
+export tab = frame {
+  left: 740px,
+  top: 0px,
+  layout: {stack: {direction: .column, align-items: .center, item-gap: 2px}},
+  padding: [6px, 10px],
+  children: [glyph, caption],
+
+  glyph = asset {
+    width: 20px,
+    height: 20px,
+    fill: c.palette.muted,
+    contents: settings
+  }
+
+  caption = text : ui.body {
+    contents: "一般",
+    font-size: 11
+  }
+}
+
+export toolbar = frame {
+  left: 0px,
+  top: 800px,
+  width: 556px,
+  height: 86px,
+  border: {color: c.palette.line, sides: .bottom},
+  children: [lights, title, tabs],
+
+  lights = frame {
+    left: 16px,
+    top: 9px,
+    layout: {stack: {item-gap: 8px}},
+    children: [close, minimize, zoom],
+
+    close = shape {
+      width: 13px,
+      height: 13px,
+      fill: rgb(100%, 37.2549%, 34.1176%),
+      type: .ellipse
+    }
+
+    minimize = shape {
+      width: 13px,
+      height: 13px,
+      fill: c.palette.canvas,
+      border: c.palette.line,
+      type: .ellipse
+    }
+
+    zoom = shape {
+      width: 13px,
+      height: 13px,
+      fill: c.palette.canvas,
+      border: c.palette.line,
+      type: .ellipse
+    }
+  }
+
+  title = text : ui.label {
+    left: 0px,
+    top: 6px,
+    width: 100%,
+    font-size: 13,
+    align: .center,
+    fill[0].color: c.palette.muted
+  }
+
+  tabs = frame {
+    left: 0px,
+    top: 32px,
+    width: 100%,
+    layout: {stack: {justify-content: .center, item-gap: 10px}},
+    children: [general, library, storage, advanced],
+
+    general = frame : tab {}
+
+    library = frame : tab {
+      corner-radius: 9px,
+      border[0].color: c.palette.line,
+      fill[0].color: c.palette.panel,
+
+      caption {
+        fill[0].color: c.palette.blue,
+        contents: "ライブラリ"
+      }
+
+      glyph {
+        fill[0].color: c.palette.blue,
+        contents: home
+      }
+    }
+
+    storage = frame : tab {
+      glyph {
+        contents: disk
+      }
+
+      caption {
+        contents: "保存と容量"
+      }
+    }
+
+    advanced = frame : tab {
+      glyph {
+        contents: activity
+      }
+
+      caption {
+        contents: "詳細"
+      }
+    }
+  }
+}
+
+export local = frame {
+  left: 700px,
+  top: 800px,
+  width: 556px,
+  layout: {stack: {direction: .column}},
+  fill: .white,
+  border: c.palette.line,
+  corner-radius: 16px,
+  children: [bar, content],
+
+  bar = frame : toolbar {}
+
+  content = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, item-gap: 12px}},
+    padding: 20px,
+    children: [title, source, toggle, remote],
+
+    title = text : ui.label {
+      contents: "このMacの音楽フォルダ",
+      font-size: 13
+    }
+
+    source = frame {
+      width: 100%,
+      layout: {stack: {direction: .column}},
+      fill: c.palette.panel,
+      corner-radius: 12px,
+      padding: [0px, 12px],
+      children: [path, count],
+
+      path = frame {
+        width: 100%,
+        height: 54px,
+        layout: {stack: {align-items: .center, item-gap: 8px}},
+        border: {color: c.palette.line, sides: .bottom},
+        children: [glyph, name, choose],
+
+        glyph = asset {
+          width: 20px,
+          height: 20px,
+          fill: c.palette.blue,
+          contents: folder
+        }
+
+        name = text : ui.body {
+          width: 100%,
+          contents: "Music",
+          fill[0].color: c.palette.ink
+        }
+
+        choose = frame : ui.button {
+          caption {
+            contents: "別のフォルダを選ぶ…"
+          }
+        }
+      }
+
+      count = frame {
+        width: 100%,
+        height: 46px,
+        layout: {stack: {justify-content: .space-between, align-items: .center}},
+        children: [caption, value],
+
+        caption = text : ui.body {
+          contents: "曲数",
+          font-size: 13,
+          fill[0].color: c.palette.ink
+        }
+
+        value = text : ui.body {
+          contents: "7,122",
+          font-size: 13,
+          fill[0].color: c.palette.ink
+        }
+      }
+    }
+
+    toggle = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      fill: c.palette.panel,
+      corner-radius: 12px,
+      padding: 12px,
+      children: [row, detail, action],
+
+      row = frame {
+        layout: {stack: {align-items: .center, item-gap: 12px}},
+        children: [box, caption],
+
+        box = frame {
+          width: 16px,
+          height: 16px,
+          border: {color: c.palette.muted, width: 1.5px},
+          corner-radius: 2px
+        }
+
+        caption = text : ui.label {
+          contents: "このMacから音楽を配信する",
+          font-size: 13
+        }
+      }
+
+      detail = text : ui.body {
+        contents: "　　 ほかの端末で聴くには、Tailscaleを設定してください。",
+        font-size: 12
+      }
+
+      action = frame {
+        width: 100%,
+        layout: {stack: {justify-content: .end}},
+        padding-top: 6px,
+        children: setup,
+
+        setup = frame : ui.button {
+          caption {
+            contents: "設定方法を見る…"
+          }
+        }
+      }
+    }
+
+    remote = frame {
+      width: 100%,
+      height: 54px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      fill: c.palette.panel,
+      corner-radius: 12px,
+      padding: [0px, 12px],
+      children: [glyph, caption, connect],
+
+      glyph = asset {
+        width: 18px,
+        height: 18px,
+        fill: c.palette.blue,
+        contents: server
+      }
+
+      caption = text : ui.label {
+        width: 100%,
+        contents: "別の端末のライブラリ",
+        font-size: 13
+      }
+
+      connect = frame : ui.button {
+        caption {
+          contents: "別の端末に接続…"
+        }
+      }
+    }
+  }
+}
+
+export diagram = frame {
+  left: 0px,
+  top: 1020px,
+  width: 508px,
+  layout: {stack: {direction: .column, item-gap: 10px}},
+  fill: c.palette.panel,
+  corner-radius: 16px,
+  padding: 20px,
+  children: [title, route, detail],
+
+  title = text : ui.label {
+    contents: "別の端末でも聴く",
+    font-size: 16
+  }
+
+  route = frame : ui.route {
+    width: 100%,
+    height: 84px,
+
+    origin {
+      width: 196px,
+
+      title {
+        contents: "自宅のMac"
+      }
+
+      detail {
+        contents: "最初の配信元"
+      }
+    }
+
+    destination {
+      width: 196px,
+
+      title {
+        contents: "iPhone"
+      }
+    }
+
+    link {
+      caption {
+        contents: "聴きたい曲"
+      }
+    }
+  }
+
+  detail = text : ui.body {
+    width: 100%,
+    contents: "許可した端末から接続できます。聴くだけの端末は、全曲分の容量を使いません。",
+    font-size: 13
+  }
+}
+
+export notes = frame {
+  left: 0px,
+  top: 1360px,
+  width: 1764px,
+  layout: {stack: {justify-content: .space-between}},
+  fill: .white,
+  corner-radius: 16px,
+  padding: [20px, 24px],
+  children: [first, second, third],
+
+  first = frame : ui.note {}
+
+  second = frame : ui.note {
+    title {
+      contents: "配信できないとき"
+    }
+
+    detail {
+      contents: "接続や権限を確認できなければ、ローカルのまま使えます。ネットワークに参加するだけで自動的に共有されることはありません。"
+    }
+  }
+
+  third = frame : ui.note {
+    title {
+      contents: "「Headless」の見せ方"
+    }
+
+    detail {
+      contents: "画面上では「配信元」と呼びます。配信をやめる操作は、ライブラリから切断する操作と分けます。"
+    }
+  }
+}
+
+export status = frame {
+  left: 0px,
+  top: 1580px,
+  width: 406px,
+  layout: {stack: {direction: .column, item-gap: 10px}},
+  fill: .white,
+  corner-radius: 16px,
+  padding: [20px, 24px],
+  children: [header, info, track, detail, buttons],
+
+  header = frame {
+    width: 100%,
+    height: 44px,
+    layout: {stack: {align-items: .center, item-gap: 10px}},
+    border: {color: c.palette.line, sides: .bottom},
+    padding-bottom: 12px,
+    children: [glyph, title, device],
+
+    glyph = asset {
+      width: 24px,
+      height: 24px,
+      fill: c.palette.blue,
+      contents: refresh
+    }
+
+    title = text : ui.label {
+      width: 100%,
+      contents: "Syncstr",
+      font-size: 20
+    }
+
+    device = text : ui.body {
+      contents: "書斎のMac"
+    }
+  }
+
+  info = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .space-between}},
+    padding-top: 4px,
+    children: [state, count],
+
+    state = text : ui.label {
+      contents: "音源を同期中"
+    }
+
+    count = text : ui.label {
+      contents: "5,341 / 7,122曲",
+      fill[0].color: c.palette.blue
+    }
+  }
+
+  track = frame {
+    width: 100%,
+    height: 6px,
+    fill: c.palette.line,
+    corner-radius: 3px,
+    children: progress,
+
+    progress = frame {
+      left: 0px,
+      top: 0px,
+      width: 75%,
+      height: 6px,
+      fill: c.palette.blue,
+      corner-radius: 3px
+    }
+  }
+
+  detail = text : ui.body {
+    width: 100%,
+    contents: "自宅のMacから受け取っています。全曲を確認すると、このMacからも配信します。"
+  }
+
+  buttons = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .end, item-gap: 8px}},
+    padding-top: 8px,
+    children: [toggle, open],
+
+    toggle = frame : ui.button {
+      height: 32px,
+
+      caption {
+        contents: "一時停止"
+      }
+    }
+
+    open = frame : ui.button {
+      height: 32px,
+
+      caption {
+        contents: "ライブラリ設定を開く…"
+      }
+    }
+  }
+}
+
+export sample = frame {
+  left: 620px,
+  top: 1580px,
+  width: 556px,
+  layout: {stack: {direction: .column, align-items: .center}},
+  children: [step, menu],
+
+  step = frame : ui.step {
+    height: 108px,
+
+    row {
+      title {
+        contents: "初めての同期"
+      }
+    }
+
+    detail {
+      contents: "設定画面を閉じても同期は続きます。受け取った曲数を確認したいときだけ、メニューバーの「Syncstr」を開きます。"
+    }
+  }
+
+  menu = frame : status {}
+}
+
+export scenario = frame {
+  left: 1300px,
+  top: 1580px,
+  width: 556px,
+  layout: {stack: {direction: .column}},
+  children: [step, preview, caption],
+
+  step = frame : ui.step {
+    detail {
+      contents: "設定を閉じても同期は続きます。進み具合はメニューバーで確認できます。"
+    }
+
+    row {
+      title {
+        contents: "初めての同期"
+      }
+    }
+  }
+
+  preview = frame {
+    width: 556px,
+    height: 405px,
+    fill: {image: {ref: sync, sizing: .stretch}},
+    corner-radius: 16px
+  }
+
+  caption = text : ui.body {
+    width: 100%,
+    contents: "\n通信が切れると自動で待機し、再接続時に残りを同期します。自分で一時停止した場合は「再開」を押すまで同期しません。",
+    font-size: 13
+  }
+}
+
+export peer = frame {
+  left: 0px,
+  top: 2270px,
+  width: 468px,
+  layout: {stack: {direction: .column, item-gap: 10px}},
+  fill: c.palette.panel,
+  corner-radius: 14px,
+  padding: 20px,
+  children: [device, found, missing],
+
+  device = frame : ui.item {
+    width: 100%,
+    height: 58px,
+    padding-bottom: 12px,
+    border[0].color: c.palette.line,
+    border[0].sides: .bottom,
+
+    glyph {
+      width: 36px,
+      height: 36px,
+      contents: mac
+    }
+
+    copy {
+      detail {
+        contents: "最初の配信元 ・ 7,121 / 7,122曲",
+        font-size: 13
+      }
+
+      title {
+        contents: "自宅のMac",
+        font-size: 18
+      }
+    }
+  }
+
+  found = frame : ui.item {
+    height: 22px,
+
+    copy {
+      detail {
+        display: .none
+      }
+
+      title {
+        contents: "「夜の輪郭」があります"
+      }
+    }
+  }
+
+  missing = frame : ui.item {
+    height: 22px,
+
+    glyph {
+      fill[0].color: rgb(71.7647%, 29.8039%, 0%),
+      contents: alert
+    }
+
+    copy {
+      detail {
+        display: .none
+      }
+
+      title {
+        contents: "「遠い夏」が見つかりません"
+      }
+    }
+  }
+}
+
+export sequence = frame {
+  left: 700px,
+  top: 2270px,
+  width: 556px,
+  layout: {stack: {direction: .column}},
+  children: [step, preview],
+
+  step = frame : ui.step {
+    height: 108px,
+
+    row {
+      title {
+        contents: "初めての同期"
+      }
+    }
+
+    detail {
+      contents: "設定を閉じても同期は続きます。進み具合はメニューバーで確認できます。"
+    }
+  }
+
+  preview = frame {
+    width: 556px,
+    height: 405px,
+    fill: {image: {ref: sync, sizing: .stretch}},
+    corner-radius: 16px
+  }
+}

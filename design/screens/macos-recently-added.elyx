@@ -1,0 +1,163 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/recent.elyx" as r
+import "design/components/ios-album.elyx" as ui
+
+export recentlyAdded = frame {
+  meta: {code: "apps/macos/LibraryWindow.swift#LibraryWindow"},
+  left: 0px,
+  top: 0px,
+  width: 1132px,
+  height: 852px,
+  fill: c.colors.SurfaceContent,
+  corner-radius: 16px,
+  overflow: .clip,
+  children: [sidebar, search, albums, player],
+
+  sidebar = frame {
+    meta: {code: "apps/macos/Syncstr.swift#LibraryView.sidebar"},
+    left: 0px,
+    top: 0px,
+    width: 208px,
+    height: 100%,
+    fill: c.colors.SurfaceSidebar,
+    border: {color: c.colors.SubtleSeparator, sides: .right},
+    children: [lights, menu, rule, refresh],
+
+    lights = frame {
+      left: 20px,
+      top: 18px,
+      layout: {stack: {item-gap: 8px}},
+      children: [red, yellow, green],
+
+      red = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(100%, 37.2549%, 34.1176%),
+        type: .ellipse
+      }
+
+      yellow = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(99.6078%, 73.7255%, 18.0392%),
+        type: .ellipse
+      }
+
+      green = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(15.6863%, 78.4314%, 25.098%),
+        type: .ellipse
+      }
+    }
+
+    menu = frame {
+      left: 8px,
+      top: 56px,
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [caption, selected, other, lists],
+
+      caption = frame {
+        layout: {stack: {}},
+        padding: [0px, 8px],
+        children: label,
+
+        label = text : ui.japanese {
+          contents: "ライブラリ",
+          font-size: 12,
+          fill[0].color: c.colors.SecondaryText
+        }
+      }
+
+      selected = frame : r.navRow {
+        fill[0].color: c.colors.SurfaceContent,
+
+        label {
+          fill[0].color: c.colors.AccentColor
+        }
+
+        glyph {
+          fill[0].color: c.colors.AccentColor
+        }
+      }
+
+      other = frame : r.categories {}
+
+      lists = frame : r.playlists {
+        padding-top: 16px,
+
+        caption {
+          contents: "  プレイリスト"
+        }
+      }
+    }
+
+    rule = frame {
+      left: 8px,
+      bottom: 48px,
+      width: 192px,
+      height: 1px,
+      fill: c.colors.SubtleSeparator
+    }
+
+    refresh = frame : r.refresh {
+      left: 8px,
+      bottom: 8px
+    }
+  }
+
+  search = frame : r.search {
+    top: 8px,
+    right: 8px,
+
+    hint {
+      contents: "最近追加した項目を検索"
+    }
+  }
+
+  albums = frame {
+    meta: {code: "apps/macos/Syncstr.swift#LibraryView.albums"},
+    left: 240px,
+    top: 84px,
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    children: [month, newest, previousMonth, older],
+
+    month = text : ui.japanese {
+      contents: "2026年12月",
+      font-size: 14,
+      font-style: "W6"
+    }
+
+    newest = frame : r.december {
+      height: 268px
+    }
+
+    previousMonth = text : ui.japanese {
+      contents: "2026年11月",
+      font-size: 14,
+      font-style: "W6"
+    }
+
+    older = frame : r.november {
+      height: 268px
+    }
+  }
+
+  player = frame : r.desktopPlayer {
+    meta: {code: "apps/macos/Syncstr.swift#LibraryView.playbackBar"},
+    left: 318px,
+    bottom: 20px,
+
+    seek {
+      rail {
+        thumb {
+          fill[0].color: c.colors.PrimaryText
+        }
+
+        played {
+          fill[0].color: c.colors.PrimaryText
+        }
+      }
+    }
+  }
+}

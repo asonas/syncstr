@@ -1,0 +1,303 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/phone-setup.elyx" as s
+
+export settings = frame : s.settingsPage {
+  left: 0px,
+  top: 0px,
+
+  scroll {
+    overrides: [insert(library, after = .nil), insert(saved, after = library)]
+  }
+
+  library = frame : s.section {
+    meta: {code: "apps/macos/SettingsSections.swift#LibrarySettingsSection"},
+
+    panel {
+      overrides: [
+        insert(host, after = .nil),
+        insert(tracks, after = host),
+        insert(updated, after = tracks),
+        insert(refresh, after = updated),
+        insert(change, after = refresh),
+        insert(disconnect, after = change)
+      ]
+    }
+  }
+
+  saved = frame : s.section {
+    meta: {code: "apps/macos/SettingsSections.swift#SavedMusicSettingsSection"},
+
+    panel {
+      overrides: [
+        insert(cellular, after = .nil),
+        insert(usage, after = cellular),
+        insert(clear, after = usage)
+      ]
+    }
+
+    caption {
+      contents: "保存した音楽"
+    }
+  }
+
+  host = frame : s.identity {
+    border[0].color: c.colors.SubtleSeparator,
+    border[0].sides: .bottom,
+    border[0].width: 0.5px
+  }
+
+  tracks = frame : s.row {
+    label {
+      contents: "曲数"
+    }
+
+    value {
+      contents: "1,248曲"
+    }
+  }
+
+  updated = frame : s.row {
+    label {
+      contents: "最終更新"
+    }
+
+    value {
+      contents: "5分前"
+    }
+  }
+
+  refresh = frame : s.action {}
+
+  change = frame : s.action {
+    label {
+      contents: "ホストを変更"
+    }
+  }
+
+  disconnect = frame : s.danger {}
+
+  cellular = frame : s.row {
+    overrides: [insert(toggle, after = s.row.value)],
+
+    value {
+      display: .none
+    }
+
+    label {
+      contents: "モバイル通信でも自動転送する",
+      font-size: 15
+    }
+  }
+
+  usage = frame : s.row {
+    value {
+      contents: "6.8 GB"
+    }
+  }
+
+  clear = frame : s.danger {
+    label {
+      contents: "保存した音楽をすべて削除"
+    }
+  }
+
+  toggle = frame {
+    width: 50px,
+    height: 30px,
+    fill: c.colors.SubtleSeparator,
+    corner-radius: 15px,
+    children: knob,
+
+    knob = shape {
+      left: 2px,
+      width: 26px,
+      height: 26px,
+      fill: .white,
+      type: .ellipse
+    }
+  }
+}
+
+export scrolled = frame : s.settingsPage {
+  left: 490px,
+  top: 0px,
+
+  scroll {
+    overrides: [
+      insert(cache, after = .nil),
+      insert(appearance, after = cache),
+      insert(support, after = appearance),
+      insert(about, after = support)
+    ]
+  }
+
+  cache = frame : s.section {
+    meta: {
+      code: "apps/macos/SettingsSections.swift#PlaybackCacheSettingsSection"
+    },
+
+    panel {
+      overrides: [
+        insert(limit, after = .nil),
+        insert(usage, after = limit),
+        insert(clear, after = usage)
+      ]
+    }
+
+    caption {
+      contents: "再生キャッシュ"
+    }
+  }
+
+  appearance = frame : s.section {
+    panel {
+      overrides: [insert(theme, after = .nil)]
+    }
+
+    caption {
+      display: .none
+    }
+  }
+
+  support = frame : s.section {
+    panel {
+      overrides: [insert(help, after = .nil), insert(privacy, after = help)]
+    }
+
+    caption {
+      contents: "サポート"
+    }
+  }
+
+  about = frame : s.section {
+    panel {
+      overrides: [
+        insert(diagnostics, after = .nil),
+        insert(version, after = diagnostics)
+      ]
+    }
+
+    caption {
+      contents: "アプリ情報"
+    }
+  }
+
+  limit = frame : s.row {
+    height: 56px,
+    overrides: [insert(adjust, after = s.row.value)],
+
+    value {
+      display: .none
+    }
+
+    label {
+      contents: "上限"
+    }
+  }
+
+  usage = frame : s.row {
+    value {
+      contents: "1.2 GB"
+    }
+  }
+
+  clear = frame : s.action {
+    border[0].color: c.colors.SurfaceSidebar,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    label {
+      contents: "キャッシュを消去"
+    }
+  }
+
+  adjust = frame {
+    layout: {stack: {align-items: .center, item-gap: 16px}},
+    children: [size, stepper],
+
+    size = text {
+      fill: c.colors.SecondaryText,
+      contents: "4 GB",
+      font-size: 16
+    }
+
+    stepper = frame {
+      width: 100px,
+      height: 34px,
+      layout: {stack: {justify-content: .space-evenly, align-items: .center}},
+      fill: c.colors.SurfaceControl,
+      corner-radius: 18px,
+      children: [less, line, more],
+
+      less = text {
+        fill: c.colors.PrimaryText,
+        contents: "−",
+        font-size: 22
+      }
+
+      line = frame {
+        width: 1px,
+        height: 16px,
+        fill: c.colors.SubtleSeparator
+      }
+
+      more = text {
+        fill: c.colors.PrimaryText,
+        contents: "+",
+        font-size: 22
+      }
+    }
+  }
+
+  theme = frame : s.disclosure {
+    height: 54px,
+    border[0].color: c.colors.SurfaceSidebar,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+    layout.stack.item-gap: 8px,
+
+    label {
+      width: 100%,
+      contents: "外観"
+    }
+
+    value {
+      contents: "システムに合わせる",
+      display: .visible
+    }
+  }
+
+  help = frame : s.disclosure {
+    label {
+      fill[0].color: c.colors.AccentColor,
+      contents: "サポート・お問い合わせ"
+    }
+  }
+
+  privacy = frame : s.disclosure {
+    border[0].color: c.colors.SurfaceSidebar,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    label {
+      fill[0].color: c.colors.AccentColor,
+      contents: "プライバシーポリシー"
+    }
+  }
+
+  diagnostics = frame : s.disclosure {}
+
+  version = frame : s.row {
+    border[0].color: c.colors.SurfaceSidebar,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    value {
+      contents: "1.0 (42)"
+    }
+
+    label {
+      contents: "バージョン"
+    }
+  }
+}

@@ -1,0 +1,204 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/recent.elyx" as r
+import "design/components/ios-album.elyx" as ui
+import "apps/macos/Assets.xcassets/regen-chevron-left.imageset/icon.svg" as backArt
+import "design/tokens/recent.elyx" as p
+import "design/components/windows-shell.elyx" as windows-shell
+
+export recentlyAdded = frame {
+  meta: {code: "apps/desktop/src/reader/shell.rs#Reader.render"},
+  left: 0px,
+  top: 0px,
+  width: 1132px,
+  height: 884px,
+  fill: p.platform.windowsSurface,
+  corner-radius: 8px,
+  overflow: .clip,
+  children: [titlebar, sidebar, toolbar, library, player],
+
+  toolbar = frame {
+    meta: {code: "apps/desktop/src/reader/shell.rs#Reader.toolbar"},
+    left: 208px,
+    top: 32px,
+    width: 924px,
+    height: 52px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    padding: [0px, 8px, 0px, 16px],
+    children: [back, search],
+
+    back = asset {
+      width: 20px,
+      height: 20px,
+      fill: c.colors.PrimaryText,
+      contents: backArt
+    }
+
+    search = frame : r.search {
+      border[0].color: p.platform.windowsBorder,
+      border[0].width: 1,
+
+      hint {
+        font-size: 14
+      }
+    }
+  }
+
+  library = frame {
+    meta: {code: "apps/desktop/src/reader/browse.rs#Reader.row"},
+    left: 240px,
+    top: 104px,
+    layout: {stack: {direction: .column, item-gap: 16px}},
+    children: [month, newest, previousMonth, older],
+
+    month = text : ui.japanese {
+      contents: "2026年12月",
+      font-size: 24,
+      font-style: "W6",
+      line-height: 1.3333
+    }
+
+    newest = frame : r.december {
+      height: 288px,
+
+      glowCard {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+
+      current {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+
+      relay {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+
+      still {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+    }
+
+    previousMonth = text : ui.japanese {
+      contents: "2026年11月",
+      font-size: 24,
+      font-style: "W6",
+      line-height: 1.3333
+    }
+
+    older = frame : r.november {
+      orbit {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+
+      pool {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+
+      fold {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+
+      bloom {
+        art {
+          corner-radius: 6px
+        }
+
+        credit {
+          title {
+            font-style: "Medium"
+          }
+        }
+      }
+    }
+  }
+
+  player = frame : r.desktopPlayer {
+    meta: {code: "apps/desktop/src/reader/player.rs#Reader.mini"},
+    left: 318px,
+    bottom: 20px,
+    border[0].color: p.platform.windowsBorder,
+    shadow[0].drop-shadow.blur-radius: 9px,
+    shadow[0].drop-shadow.color: rgb(0%, 0%, 0%, 10.1961%),
+    shadow[0].drop-shadow.offset: [0px, 4px],
+
+    seek {
+      rail {
+        fill[0].color: c.colors.SurfaceControl,
+
+        played {
+          fill[0].color: p.platform.windowsAccent
+        }
+
+        thumb {
+          display: .none
+        }
+      }
+    }
+  }
+
+  titlebar = frame : windows-shell.titlebar {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  sidebar = frame : windows-shell.sidebar {
+    left: 0px,
+    top: 32px
+  }
+}

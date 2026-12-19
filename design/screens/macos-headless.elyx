@@ -1,0 +1,1860 @@
+import "design/tokens/headless.elyx" as c
+import "design/components/headless.elyx" as ui
+import "design/assets/headless/mac.svg" as mac
+import "design/assets/headless/arrow.svg" as arrow
+import "apps/ios/Sources/Assets.xcassets/regen-circle-check.imageset/icon.svg" as check
+import "design/blocks/headless.elyx" as b
+import "design/assets/headless/shield.svg" as shield
+import "design/assets/headless/power.svg" as power
+import "apps/macos/Assets.xcassets/regen-clock.imageset/icon.svg" as clock
+import "design/assets/headless/server.svg" as server
+import "design/assets/headless/disk.svg" as disk
+import "apps/macos/Assets.xcassets/regen-folder.imageset/icon.svg" as folder
+import "design/assets/headless/swap.svg" as swap
+import "design/assets/headless/hosting.png" as hosting
+import "design/assets/headless/pause.png" as paused
+import "design/assets/headless/choose.png" as choice
+import "design/assets/headless/permissions.png" as permissions
+import "design/assets/headless/stop.png" as stop
+import "design/assets/headless/transfer.png" as transfer
+import "design/assets/headless/handoff.png" as handoff
+import "design/assets/headless/latest.png" as latest
+import "design/assets/headless/accept.png" as accept
+import "design/assets/headless/resume.png" as resume
+import "design/assets/headless/cancel.png" as cancel
+import "design/assets/headless/unavailable.png" as unavailable
+import "design/assets/headless/compare.png" as compare
+import "design/assets/headless/recover.png" as recover
+import "design/assets/headless/restored.png" as restored
+import "design/assets/headless/rejoin.png" as rejoin
+import "design/assets/headless/preserved.png" as preserved
+import "design/assets/headless/laptop.svg" as laptop
+import "apps/macos/Assets.xcassets/regen-music.imageset/icon.svg" as music
+
+firstMac = frame {
+  left: 0px,
+  top: 0px,
+  width: 1860px,
+  layout: {stack: {direction: .column, item-gap: 32px}},
+  fill: c.palette.canvas,
+  corner-radius: 24px,
+  padding: 48px,
+  children: [heading, overview, steps, notes],
+
+  heading = frame : ui.heading {}
+
+  overview = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    fill: .white,
+    corner-radius: 20px,
+    padding: 24px,
+    children: [local, next, listen, more, mirror],
+
+    local = frame : b.diagram {
+      route {
+        origin {
+          glyph {
+            contents: folder
+          }
+
+          title {
+            contents: "Music"
+          }
+
+          detail {
+            contents: "音楽フォルダ"
+          }
+        }
+
+        destination {
+          glyph {
+            contents: mac
+          }
+
+          title {
+            contents: "自宅のMac"
+          }
+
+          detail {
+            contents: "このMacで再生"
+          }
+        }
+
+        link {
+          caption {
+            contents: "読み込む"
+          }
+        }
+      }
+
+      title {
+        contents: "このMacで聴く"
+      }
+
+      detail {
+        contents: "Tailscaleの設定は不要です。元の音源は選んだフォルダに残ります。"
+      }
+    }
+
+    next = asset {
+      width: 24px,
+      height: 24px,
+      fill: c.palette.muted,
+      contents: arrow
+    }
+
+    listen = frame : b.diagram {}
+
+    more = asset {
+      width: 24px,
+      height: 24px,
+      fill: c.palette.muted,
+      contents: arrow
+    }
+
+    mirror = frame : b.diagram {
+      route {
+        link {
+          glyph {
+            contents: swap
+          }
+
+          caption {
+            contents: "不足した音源"
+          }
+        }
+
+        destination {
+          glyph {
+            contents: server
+          }
+
+          title {
+            contents: "自宅のNAS"
+          }
+
+          detail {
+            contents: "追加の配信元"
+          }
+        }
+      }
+
+      title {
+        contents: "配信元を増やす"
+      }
+
+      detail {
+        contents: "配信元は全曲を持ちます。オンラインのときに互いの音源を照合し、不足分を補います。"
+      }
+    }
+  }
+
+  steps = frame {
+    width: 100%,
+    layout: {stack: {item-gap: 48px}},
+    children: [local, offer, ready],
+
+    local = frame {
+      width: 556px,
+      layout: {stack: {direction: .column}},
+      children: [step, window, hint],
+
+      step = frame : ui.step {}
+
+      window = frame : b.local {}
+
+      hint = text : ui.body {
+        width: 100%,
+        contents: "\nTailscaleがなくても音楽を聴けます。後から設定の「ライブラリ」で配信を選べます。",
+        font-size: 13
+      }
+    }
+
+    offer = frame {
+      width: 556px,
+      layout: {stack: {direction: .column}},
+      children: [step, window, hint],
+
+      step = frame : ui.step {
+        row {
+          badge {
+            num {
+              contents: "2"
+            }
+          }
+
+          title {
+            contents: "Tailscaleを初めて設定したとき"
+          }
+        }
+
+        detail {
+          contents: "手元のライブラリを配信したいか、一度だけ確認します。"
+        }
+      }
+
+      window = frame : b.offer {}
+
+      hint = text : ui.body {
+        width: 100%,
+        contents: "\n「今はしない」を選んでも聴き方は変わりません。既存の配信元がある場合は、そのライブラリへの参加を案内します。",
+        font-size: 13
+      }
+    }
+
+    ready = frame {
+      width: 556px,
+      layout: {stack: {direction: .column}},
+      children: [step, window, hint],
+
+      step = frame : ui.step {
+        row {
+          badge {
+            num {
+              contents: "3"
+            }
+          }
+
+          title {
+            contents: "配信できるか確認する"
+          }
+        }
+
+        detail {
+          contents: "確認が通り、本人が開始を選んだときに限って配信します。"
+        }
+      }
+
+      window = frame : b.ready {}
+
+      hint = text : ui.body {
+        width: 100%,
+        contents: "\n配信の開始に必要な権限がない場合は、原因と確認方法を表示します。音楽フォルダへの書き込みは許可しません。",
+        font-size: 13
+      }
+    }
+  }
+
+  notes = frame : b.notes {}
+}
+
+menuBar = frame {
+  left: 0px,
+  top: 8238px,
+  width: 1860px,
+  layout: {stack: {direction: .column, item-gap: 34px}},
+  fill: c.palette.canvas,
+  corner-radius: 24px,
+  padding: 48px,
+  children: [heading, initial, routine, notes],
+
+  heading = frame : ui.heading {
+    category {
+      contents: "提案   /   Headless   /   メニューバーの「Syncstr」"
+    }
+
+    title {
+      contents: "ウィンドウを閉じても同期は続く"
+    }
+
+    detail {
+      contents: "配信元にしたMacでは、音楽を聴いたりほかの作業をしたりしている間に音源を同期します。進み具合はメニューバーと「設定」の「ライブラリ」で確認できます。"
+    }
+  }
+
+  initial = frame {
+    height: 374px,
+    layout: {stack: {item-gap: 48px}},
+    children: [sync, waiting, paused],
+
+    sync = frame : b.sample {}
+
+    waiting = frame : b.sample {
+      menu {
+        info {
+          count {
+            fill[0].color: c.palette.muted,
+            contents: "残り1,781曲"
+          }
+
+          state {
+            contents: "自宅のMacの接続待ち"
+          }
+        }
+
+        buttons {
+          display: .none
+        }
+
+        track {
+          display: .none
+        }
+
+        header {
+          glyph {
+            contents: clock
+          }
+        }
+
+        detail {
+          contents: "5,341曲を確認済みです。接続が戻ると、自動で同期を再開します。"
+        }
+      }
+
+      step {
+        detail {
+          contents: "スリープや通信の切断で相手が見えなくなったら待機します。接続が戻ると、まだ確認していない曲から再開します。"
+        }
+
+        row {
+          title {
+            contents: "接続が切れたとき"
+          }
+
+          badge {
+            num {
+              contents: "2"
+            }
+          }
+        }
+      }
+    }
+
+    paused = frame : b.sample {
+      menu {
+        track {
+          progress {
+            fill[0].color: c.palette.muted
+          }
+        }
+
+        info {
+          count {
+            fill[0].color: c.palette.muted
+          }
+
+          state {
+            contents: "同期を一時停止中"
+          }
+        }
+
+        header {
+          glyph {
+            contents: clock
+          }
+        }
+
+        buttons {
+          toggle {
+            caption {
+              contents: "再開"
+            }
+          }
+        }
+
+        detail {
+          contents: "再開すると、残りの1,781曲を受け取ります。"
+        }
+      }
+
+      step {
+        detail {
+          contents: "一時停止を選んだ場合は、接続が戻っても同期しません。「再開」を押すまでそのままです。"
+        }
+
+        row {
+          title {
+            contents: "自分で一時停止したとき"
+          }
+
+          badge {
+            num {
+              contents: "3"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  routine = frame {
+    height: 374px,
+    layout: {stack: {item-gap: 48px}},
+    children: [normal, handoff, restored],
+
+    normal = frame : b.sample {
+      menu {
+        track {
+          display: .none
+        }
+
+        buttons {
+          toggle {
+            display: .none
+          }
+
+          open {
+            caption {
+              contents: "曲の内訳を見る…"
+            }
+          }
+        }
+
+        info {
+          state {
+            contents: "自宅のMacと同期中"
+          }
+
+          count {
+            contents: "送信1曲・受信1曲"
+          }
+        }
+
+        detail {
+          contents: "「遠い夏」を送っています。\n「夜の輪郭」を受け取っています。"
+        }
+      }
+
+      step {
+        row {
+          badge {
+            num {
+              contents: "4"
+            }
+          }
+
+          title {
+            contents: "普段の同期"
+          }
+        }
+
+        detail {
+          contents: "配信元どうしがオンラインになると、足りない音源だけを補います。曲の一覧から削除した作品は戻しません。"
+        }
+      }
+    }
+
+    handoff = frame : b.sample {
+      menu {
+        track {
+          display: .none
+        }
+
+        buttons {
+          display: .none
+        }
+
+        header {
+          glyph {
+            contents: shield
+          }
+
+          device {
+            contents: "自宅のMac"
+          }
+        }
+
+        info {
+          state {
+            contents: "引き継ぎの確認待ち"
+          }
+
+          count {
+            contents: "7,122曲を同期済み"
+          }
+        }
+
+        detail {
+          contents: "管理元はまだ自宅のMacです。新しいMacの「ライブラリ」で引き継ぎを確定してください。"
+        }
+      }
+
+      step {
+        row {
+          badge {
+            num {
+              contents: "5"
+            }
+          }
+
+          title {
+            contents: "買い替えのとき"
+          }
+        }
+
+        detail {
+          contents: "同期が済んでも、管理元はまだ自宅のMacです。新しいMacで引き継ぎを確定するまで、再生は続けられますが編集はできません。"
+        }
+      }
+    }
+
+    restored = frame : b.sample {
+      menu {
+        track {
+          display: .none
+        }
+
+        buttons {
+          toggle {
+            display: .none
+          }
+        }
+
+        header {
+          glyph {
+            contents: check
+          }
+
+          device {
+            contents: "自宅のMac"
+          }
+        }
+
+        info {
+          state {
+            contents: "配信中"
+          }
+
+          count {
+            contents: "7,121曲"
+          }
+        }
+
+        detail {
+          contents: "管理元は書斎のMacです。自宅のMacだけにあった変更は、2件とも別に保管しています。"
+        }
+      }
+
+      step {
+        row {
+          badge {
+            num {
+              contents: "6"
+            }
+          }
+
+          title {
+            contents: "故障したMacが復帰したとき"
+          }
+        }
+
+        detail {
+          contents: "配信元として再参加を選ぶと、同期後に配信を再開します。以前の管理元だけに残った変更は別に保管します。"
+        }
+      }
+    }
+  }
+
+  notes = frame : b.notes {
+    first {
+      title {
+        contents: "同期する端末"
+      }
+
+      detail {
+        contents: "本人が配信元として使うことを許可した端末で同期します。聴くだけのMacやiPhone、iPadは対象に含めません。"
+      }
+    }
+
+    second {
+      title {
+        contents: "同期を続けられる条件"
+      }
+
+      detail {
+        contents: "Macにログインし、バックグラウンド実行とTailscaleの接続が有効な間に同期します。Macのスリープ設定は変えません。"
+      }
+    }
+
+    third {
+      title {
+        contents: "自動で変わるもの"
+      }
+
+      detail {
+        contents: "全曲を確認できたら、許可済みの端末から配信を始めます。曲やプレイリストを編集する管理元の変更は本人が確定します。"
+      }
+    }
+  }
+}
+
+synchronize = frame {
+  left: 0px,
+  top: 2452px,
+  width: 1860px,
+  layout: {stack: {direction: .column, item-gap: 32px}},
+  fill: c.palette.canvas,
+  corner-radius: 24px,
+  padding: 48px,
+  children: [heading, overview, steps, notes],
+
+  heading = frame : ui.heading {
+    category {
+      contents: "提案   /   Headless   /   同期と復旧"
+    }
+
+    title {
+      contents: "配信元どうしで不足を補う"
+    }
+
+    detail {
+      contents: "同じライブラリの配信元がオンラインになると、ウィンドウを閉じたままでも音源を照合し、足りない曲だけを受け取ります。"
+    }
+  }
+
+  overview = frame {
+    width: 100%,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    fill: .white,
+    corner-radius: 16px,
+    padding: [24px, 28px],
+    children: [home, directions, study],
+
+    home = frame : b.peer {}
+
+    directions = frame {
+      layout: {
+        stack: {direction: .column, align-items: .center, item-gap: 14px}
+      },
+      children: [title, send, receive, detail],
+
+      title = text : ui.label {
+        contents: "両方の端末がオンライン",
+        font-size: 16
+      }
+
+      send = frame : ui.button {
+        width: 590px,
+        height: 44px,
+        corner-radius: 12px,
+        fill[0].color: c.palette.panel,
+        layout.stack.justify-content: .center,
+
+        caption {
+          contents: "「夜の輪郭」を書斎のMacへ　 →",
+          font-size: 14
+        }
+      }
+
+      receive = frame : ui.button {
+        width: 590px,
+        height: 44px,
+        corner-radius: 12px,
+        fill[0].color: c.palette.panel,
+        layout.stack.justify-content: .center,
+
+        caption {
+          contents: "←　「遠い夏」を自宅のMacへ",
+          font-size: 14
+        }
+      }
+
+      detail = text : ui.body {
+        contents: "照合後は両方に 7,122 曲がそろいます。"
+      }
+    }
+
+    study = frame : b.peer {
+      device {
+        copy {
+          title {
+            contents: "書斎のMac"
+          }
+
+          detail {
+            contents: "追加の配信元 ・ 7,121 / 7,122曲"
+          }
+        }
+      }
+
+      found {
+        copy {
+          title {
+            contents: "「遠い夏」があります"
+          }
+        }
+      }
+
+      missing {
+        copy {
+          title {
+            contents: "「夜の輪郭」が見つかりません"
+          }
+        }
+      }
+    }
+  }
+
+  steps = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [initial, verify, fail],
+
+    initial = frame : b.scenario {
+      step {
+        row {
+          title {
+            contents: "はじめての同期"
+          }
+        }
+      }
+    }
+
+    verify = frame : b.scenario {
+      preview {
+        fill[0].image.ref: hosting,
+        height: 438px
+      }
+
+      caption {
+        contents: "\n自宅のMacが眠っている間も、書斎のMacから聴けます。配信できる端末が増えても、編集の権限は移りません。"
+      }
+
+      step {
+        detail {
+          contents: "このMacの配信状態と、ほかの配信元の状況がわかります。"
+        }
+
+        row {
+          title {
+            contents: "同期後も不足を確認する"
+          }
+
+          badge {
+            num {
+              contents: "2"
+            }
+          }
+        }
+      }
+    }
+
+    fail = frame : b.scenario {
+      preview {
+        fill[0].image.ref: paused,
+        height: 411px
+      }
+
+      caption {
+        contents: "\n音源のある端末が見つからなければ待機します。元のファイルを上書きしたり、破損したファイルを配信したりしません。"
+      }
+
+      step {
+        detail {
+          contents: "原因に応じて次の操作を選べます。下の2つは別々の例です。"
+        }
+
+        row {
+          title {
+            contents: "同期できないとき"
+          }
+
+          badge {
+            num {
+              contents: "3"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  notes = frame : b.notes {
+    first {
+      title {
+        contents: "削除と欠落を区別する"
+      }
+
+      detail {
+        contents: "最新の曲一覧に登録が残る音源だけが補完の対象です。明示的に削除した曲は復活させません。削除かどうか不明なら保留します。"
+      }
+    }
+
+    second {
+      title {
+        contents: "照合するもの"
+      }
+
+      detail {
+        contents: "同じライブラリと確認した上で、曲の登録とファイルの内容を分けて照合します。音源が同一でも、別の登録や曲順はまとめません。"
+      }
+    }
+
+    third {
+      title {
+        contents: "編集の権限は別に扱う"
+      }
+
+      detail {
+        contents: "この案では最初の配信元で曲を追加・削除します。追加の配信元にも編集を許可する場合は、変更が競合したときの扱いを別途決めます。"
+      }
+    }
+  }
+}
+
+requirements = frame {
+  left: 0px,
+  top: 3756px,
+  width: 1860px,
+  layout: {stack: {direction: .column, item-gap: 32px}},
+  fill: c.palette.canvas,
+  corner-radius: 24px,
+  padding: 48px,
+  children: [heading, steps, notes],
+
+  heading = frame : ui.heading {
+    category {
+      contents: "提案   /   Headless   /   配信する前とやめるとき"
+    }
+
+    title {
+      contents: "このMacを配信元にできるか確かめる"
+    }
+
+    detail {
+      contents: "Tailscaleを使い始めても、すぐには共有しません。既存の配信元、必要な権限、配信を止めたときの影響を確認します。"
+    }
+  }
+
+  steps = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [existing, blocked, last],
+
+    existing = frame : b.scenario {
+      preview {
+        fill[0].image.ref: choice,
+        height: 377px
+      }
+
+      caption {
+        contents: "\n接続できない配信元があっても、このMacを自動で最初の配信元にしません。既存のライブラリの名前とアドレスを確認してから参加します。"
+      }
+
+      step {
+        detail {
+          contents: "最初に、聴きたいライブラリがどこにあるかを選びます。"
+        }
+
+        row {
+          title {
+            contents: "配信元がすでにあるとき"
+          }
+        }
+      }
+    }
+
+    blocked = frame : b.scenario {
+      preview {
+        fill[0].image.ref: permissions,
+        height: 482px
+      }
+
+      caption {
+        contents: "\nローカルの曲を聴くだけなら追加の権限は不要です。電源やスリープ設定を自動では変更しません。"
+      }
+
+      step {
+        detail {
+          contents: "解決できていない項目だけに、次の操作を示します。"
+        }
+
+        row {
+          title {
+            contents: "配信の準備ができないとき"
+          }
+
+          badge {
+            num {
+              contents: "2"
+            }
+          }
+        }
+      }
+    }
+
+    last = frame : b.scenario {
+      preview {
+        fill[0].image.ref: stop,
+        height: 397px
+      }
+
+      caption {
+        contents: "\n別の配信元が復帰しても編集の権限は移しません。最初の配信元を変更する場合は、別の操作で確認します。"
+      }
+
+      step {
+        detail {
+          contents: "配信をやめることと、保存した音源を消すことを分けます。"
+        }
+
+        row {
+          title {
+            contents: "最後の配信元を止めるとき"
+          }
+
+          badge {
+            num {
+              contents: "3"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  notes = frame : b.notes {
+    first {
+      title {
+        contents: "Tailscaleを認識できない場合"
+      }
+
+      detail {
+        contents: "設定の「ライブラリ」から手動で準備状況を確認できます。自動検出だけには依存しません。"
+      }
+    }
+
+    second {
+      title {
+        contents: "自分の端末かどうか"
+      }
+
+      detail {
+        contents: "ネットワーク内のすべての端末が自動的に配信元になることはありません。配信する端末で明示的に許可し、対象ライブラリを確認します。"
+      }
+    }
+
+    third {
+      title {
+        contents: "未確定の実装条件"
+      }
+
+      detail {
+        contents: "バックグラウンド実行、フォルダへの継続的なアクセス、他の配信元を識別する方法は実機で検証が必要です。"
+      }
+    }
+  }
+}
+
+migration = frame {
+  left: 0px,
+  top: 4850px,
+  width: 1860px,
+  layout: {stack: {direction: .column, item-gap: 34px}},
+  fill: c.palette.canvas,
+  corner-radius: 24px,
+  padding: 48px,
+  children: [heading, prepare, finish, notes],
+
+  heading = frame : ui.heading {
+    category {
+      contents: "提案   /   Headless   /   管理元の切り替え   /   買い替え"
+    }
+
+    title {
+      contents: "管理元を新しいMacに移す"
+    }
+
+    detail {
+      contents: "自宅のMacがまだ動く場合。今の管理元で編集を止め、残りの変更を同期してから、新しいMacで引き継ぎます。"
+    }
+  }
+
+  prepare = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [original, decision, update],
+
+    original = frame : b.sequence {
+      preview {
+        fill[0].image.ref: transfer,
+        fill[0].image.sizing: .fill,
+        height: 456px
+      }
+
+      step {
+        detail {
+          contents: "新しいMacを同じライブラリの配信元にしておきます。"
+        }
+
+        row {
+          title {
+            contents: "元のMacで設定を開く"
+          }
+        }
+      }
+    }
+
+    decision = frame : b.sequence {
+      preview {
+        fill[0].image.ref: handoff,
+        fill[0].image.sizing: .fill,
+        height: 336px
+      }
+
+      step {
+        detail {
+          contents: "自宅のMacでも配信を続けるなら、チェックを入れます。"
+        }
+
+        row {
+          title {
+            contents: "引き継ぎ先と旧Macの扱いを選ぶ"
+          }
+
+          badge {
+            num {
+              contents: "2"
+            }
+          }
+        }
+      }
+    }
+
+    update = frame : b.sequence {
+      preview {
+        fill[0].image.ref: latest,
+        fill[0].image.sizing: .fill,
+        height: 526px
+      }
+
+      step {
+        detail {
+          contents: "ウィンドウを閉じても同期は続きます。メニューバーの「Syncstr」で進み具合を確認できます。"
+        }
+
+        row {
+          title {
+            contents: "最後に追加した曲まで同期する"
+          }
+
+          badge {
+            num {
+              contents: "3"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  finish = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [confirm, restart, abort],
+
+    confirm = frame : b.sequence {
+      preview {
+        fill[0].image.ref: accept,
+        fill[0].image.sizing: .fill,
+        height: 440px
+      }
+
+      step {
+        detail {
+          contents: "自宅のMacの最後の変更まで確認できたら、管理元を移せます。"
+        }
+
+        row {
+          title {
+            contents: "新しいMacで確定する"
+          }
+
+          badge {
+            num {
+              contents: "4"
+            }
+          }
+        }
+      }
+    }
+
+    restart = frame : b.sequence {
+      preview {
+        fill[0].image.ref: resume,
+        fill[0].image.sizing: .fill,
+        height: 453px
+      }
+
+      step {
+        detail {
+          contents: "自宅のMacの配信を終了しても、元の音楽フォルダは残ります。"
+        }
+
+        row {
+          title {
+            contents: "新しいMacで編集を再開する"
+          }
+
+          badge {
+            num {
+              contents: "5"
+            }
+          }
+        }
+      }
+    }
+
+    abort = frame : b.sequence {
+      preview {
+        fill[0].image.ref: cancel,
+        fill[0].image.sizing: .fill,
+        height: 352px
+      }
+
+      step {
+        row {
+          badge {
+            fill[0].color: .white,
+            width: 64px,
+
+            num {
+              fill[0].color: c.palette.blue,
+              contents: "分岐",
+              font-size: 13
+            }
+          }
+
+          title {
+            contents: "途中で中止したいとき"
+          }
+        }
+
+        detail {
+          contents: "確定前に限り、元のMacで引き継ぎを中止できます。"
+        }
+      }
+    }
+  }
+
+  notes = frame : b.notes {
+    first {
+      title {
+        contents: "手元に残す場合"
+      }
+
+      detail {
+        contents: "旧Macでも配信を続ける場合は、同期後も全曲を保持します。曲やプレイリストを編集できるのは新しいMacです。"
+      }
+    }
+
+    second {
+      title {
+        contents: "通信が切れた場合"
+      }
+
+      detail {
+        contents: "再接続時に管理元を確認し、残りの同期を自動で再開します。どちらが管理元か分からない間は、確定も中止もできません。"
+      }
+    }
+
+    third {
+      title {
+        contents: "操作と読み上げ"
+      }
+
+      detail {
+        contents: "端末名と役割を一緒に読み上げます。新しいMacの「あとで」は確認を保留します。Escでも確定せずに戻れます。"
+      }
+    }
+  }
+}
+
+recovery = frame {
+  left: 0px,
+  top: 6554px,
+  width: 1860px,
+  layout: {stack: {direction: .column, item-gap: 34px}},
+  fill: c.palette.canvas,
+  corner-radius: 24px,
+  padding: 48px,
+  children: [heading, prepare, finish, notes],
+
+  heading = frame : ui.heading {
+    category {
+      contents: "提案   /   Headless   /   管理元の切り替え   /   故障"
+    }
+
+    title {
+      contents: "同期済みのMacでライブラリを復旧する"
+    }
+
+    detail {
+      contents: "自宅のMacが起動できない場合。残った配信元のコピーを比べ、引き継げない変更を確認してから、書斎のMacで管理を再開します。"
+    }
+  }
+
+  prepare = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [problem, copies, loss],
+
+    problem = frame : b.sequence {
+      preview {
+        fill[0].image.ref: unavailable,
+        fill[0].image.sizing: .fill,
+        height: 475px
+      }
+
+      step {
+        detail {
+          contents: "スリープや一時的な切断であれば、管理元を変えずに待ちます。"
+        }
+
+        row {
+          title {
+            contents: "通信の問題か確認する"
+          }
+        }
+      }
+    }
+
+    copies = frame : b.sequence {
+      preview {
+        fill[0].image.ref: compare,
+        fill[0].image.sizing: .fill,
+        height: 440px
+      }
+
+      step {
+        detail {
+          contents: "書斎のMacが14:20、自宅のNASが13:50までのコピーを持っています。"
+        }
+
+        row {
+          title {
+            contents: "同期が完了した時点を比べる"
+          }
+
+          badge {
+            num {
+              contents: "2"
+            }
+          }
+        }
+      }
+    }
+
+    loss = frame : b.sequence {
+      preview {
+        fill[0].image.ref: recover,
+        fill[0].image.sizing: .fill,
+        height: 399px
+      }
+
+      step {
+        detail {
+          contents: "未同期分を確認するまでは、管理元を変更できません。"
+        }
+
+        row {
+          title {
+            contents: "引き継げない変更を確認する"
+          }
+
+          badge {
+            num {
+              contents: "3"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  finish = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [restart, original, review],
+
+    restart = frame : b.sequence {
+      preview {
+        fill[0].image.ref: restored,
+        fill[0].image.sizing: .fill,
+        height: 484px
+      }
+
+      step {
+        detail {
+          contents: "最後に同期が完了した14:20の状態を引き継ぎます。"
+        }
+
+        row {
+          title {
+            contents: "書斎のMacで編集を再開する"
+          }
+
+          badge {
+            num {
+              contents: "4"
+            }
+          }
+        }
+      }
+    }
+
+    original = frame : b.sequence {
+      preview {
+        fill[0].image.ref: rejoin,
+        fill[0].image.sizing: .fill,
+        height: 403px
+      }
+
+      step {
+        detail {
+          contents: "新しい管理元を確認した時点で、以前のMacは編集と配信を止めます。"
+        }
+
+        row {
+          title {
+            contents: "元のMacが復帰したら"
+          }
+
+          badge {
+            num {
+              contents: "5"
+            }
+          }
+        }
+      }
+    }
+
+    review = frame : b.sequence {
+      preview {
+        fill[0].image.ref: preserved,
+        fill[0].image.sizing: .fill,
+        height: 372px
+      }
+
+      step {
+        row {
+          badge {
+            fill[0].color: .white,
+            width: 64px,
+
+            num {
+              fill[0].color: c.palette.blue,
+              contents: "確認",
+              font-size: 13
+            }
+          }
+
+          title {
+            contents: "保管された変更を見比べる"
+          }
+        }
+
+        detail {
+          contents: "必要な変更は手動で反映します。再参加後の同期はバックグラウンドで進みます。"
+        }
+      }
+    }
+  }
+
+  notes = frame : b.notes {
+    first {
+      title {
+        contents: "時刻と件数の読み方"
+      }
+
+      detail {
+        contents: "14:20が最後の同期です。14:24の接続時点で未同期の変更が2件あり、それ以降の件数はわかりません。"
+      }
+    }
+
+    second {
+      title {
+        contents: "切り替えを止める条件"
+      }
+
+      detail {
+        contents: "元のMacが応答したら通常の同期に戻ります。初回の同期が未完了のMacは、復旧に使えません。"
+      }
+    }
+
+    third {
+      title {
+        contents: "確認と取り消し"
+      }
+
+      detail {
+        contents: "同期時刻、未同期件数、確認欄の状態を読み上げます。確定前はキャンセルできます。元のMacの変更は自動で混ぜません。"
+      }
+    }
+  }
+}
+
+join = frame {
+  left: 0px,
+  top: 1368px,
+  width: 1860px,
+  layout: {stack: {direction: .column, item-gap: 32px}},
+  fill: c.palette.canvas,
+  corner-radius: 24px,
+  padding: 48px,
+  children: [heading, steps, notes],
+
+  heading = frame : ui.heading {
+    category {
+      contents: "提案   /   Headless   /   2台目以降"
+    }
+
+    title {
+      contents: "ほかの端末から参加する"
+    }
+
+    detail {
+      contents: "まず最初の配信元からライブラリを開きます。このMacにも全曲を置くかは、後からでも選べます。"
+    }
+  }
+
+  steps = frame {
+    layout: {stack: {item-gap: 48px}},
+    children: [library, role, confirm],
+
+    library = frame {
+      width: 556px,
+      layout: {stack: {direction: .column}},
+      children: [step, window, hint],
+
+      step = frame : ui.step {
+        row {
+          title {
+            contents: "最初の配信元を確認する"
+          }
+        }
+
+        detail {
+          contents: "アドレスからライブラリ名と配信元を確かめます。"
+        }
+      }
+
+      window = frame : b.offer {
+        overrides: [move(b.offer.features, after = b.panel.intro)],
+
+        features {
+          fill[0].color: c.palette.panel,
+          width: 100%,
+
+          background {
+            glyph {
+              width: 24px,
+              height: 24px,
+              contents: music
+            }
+
+            height: 76px,
+
+            copy {
+              detail {
+                contents: "music.example.ts.net   ・   7,122曲",
+                font-size: 13
+              }
+
+              title {
+                contents: "自宅のライブラリ",
+                font-size: 14
+              }
+            }
+          }
+
+          sleep {
+            display: .none
+          }
+
+          corner-radius: 12px,
+          padding-top: 0px,
+          padding-left: 16px,
+          padding-bottom: 0px,
+          padding-right: 16px
+        }
+
+        route {
+          destination {
+            glyph {
+              contents: laptop
+            }
+
+            title {
+              contents: "このMac"
+            }
+          }
+
+          link {
+            caption {
+              contents: "曲の一覧"
+            }
+          }
+
+          origin {
+            detail {
+              contents: "最初の配信元"
+            }
+
+            title {
+              contents: "自宅のMac"
+            }
+          }
+        }
+
+        header {
+          glyph {
+            contents: server
+          }
+
+          title {
+            contents: "このライブラリを開きますか？"
+          }
+        }
+
+        buttons {
+          actions {
+            confirm {
+              caption {
+                contents: "ライブラリを開く"
+              }
+            }
+
+            cancel {
+              caption {
+                contents: "戻る"
+              }
+            }
+          }
+        }
+
+        hint {
+          contents: "曲を再生するか保存すると、その音源をこのMacにダウンロードします。"
+        }
+
+        intro {
+          contents: "Tailscale経由で、自宅のMacに接続できました。"
+        }
+      }
+
+      hint = text : ui.body {
+        width: 100%,
+        contents: "\n接続先が見つからない場合はアドレスを修正して再試行します。手元のフォルダとは自動で混ぜません。",
+        font-size: 13
+      }
+    }
+
+    role = frame {
+      width: 556px,
+      layout: {stack: {direction: .column}},
+      children: [step, window, hint],
+
+      step = frame : ui.step {
+        row {
+          badge {
+            num {
+              contents: "2"
+            }
+          }
+
+          title {
+            contents: "このMacの役割を選ぶ"
+          }
+        }
+
+        detail {
+          contents: "「聴くだけ」が初期状態。配信もする場合だけチェックを入れます。"
+        }
+      }
+
+      window = frame : b.local {
+        content {
+          remote {
+            overrides: [
+              insert(disconnect, after = b.local.content.remote.connect)
+            ],
+
+            caption {
+              display: .none
+            }
+
+            glyph {
+              display: .none
+            }
+
+            layout.stack.justify-content: .space-between,
+
+            connect {
+              caption {
+                contents: "接続先を変える…"
+              }
+            }
+          }
+
+          toggle {
+            action {
+              overrides: [
+                insert(amount, after = b.local.content.toggle.action.setup)
+              ],
+              border[0].color: c.palette.line,
+
+              setup {
+                fill[0].color: c.palette.panel,
+
+                caption {
+                  fill[0].color: c.palette.ink,
+                  contents: "全曲分の容量"
+                }
+
+                padding-left: 0px,
+                padding-right: 0px
+              }
+
+              border[0].sides: .top,
+              layout.stack.justify-content: .space-between,
+              layout.stack.align-items: .center,
+              padding-top: 12px
+            }
+
+            detail {
+              contents: "　　 全曲をこのMacに保存し、ほかの配信元と不足した音源を補い合います。"
+            }
+
+            row {
+              caption {
+                contents: "このMacも配信元にする"
+              }
+            }
+          }
+
+          source {
+            overrides: [insert(updated, after = b.local.content.source.count)],
+
+            count {
+              border[0].color: c.palette.line,
+              border[0].sides: .bottom,
+              height: 37px
+            }
+
+            path {
+              height: 56px,
+
+              glyph {
+                display: .none
+              }
+
+              choose {
+                caption {
+                  contents: "ライブラリを更新"
+                }
+              }
+
+              name {
+                contents: "自宅のライブラリ\nmusic.example.ts.net",
+                font-size: 13
+              }
+            }
+          }
+
+          title {
+            contents: "ライブラリ"
+          }
+        }
+
+        updated = frame {
+          width: 100%,
+          height: 37px,
+          layout: {
+            stack: {justify-content: .space-between, align-items: .center}
+          },
+          children: [caption, value],
+
+          caption = text : ui.body {
+            contents: "最終更新",
+            font-size: 13,
+            fill[0].color: c.palette.ink
+          }
+
+          value = text : ui.body {
+            contents: "4 秒前",
+            font-size: 13,
+            fill[0].color: c.palette.ink
+          }
+        }
+
+        amount = text : ui.body {
+          contents: "84.6 GB",
+          font-size: 13,
+          fill[0].color: c.palette.ink
+        }
+
+        disconnect = frame : ui.button {
+          caption {
+            fill[0].color: rgb(76.8627%, 16.0784%, 13.7255%),
+            contents: "接続を解除…"
+          }
+        }
+      }
+
+      hint = text : ui.body {
+        width: 100%,
+        contents: "\niPhoneとiPadは再生用です。Macでも聴くだけならフォルダの選択や、配信用の設定は不要です。",
+        font-size: 13
+      }
+    }
+
+    confirm = frame {
+      width: 556px,
+      layout: {stack: {direction: .column}},
+      children: [step, window, hint],
+
+      step = frame : ui.step {
+        row {
+          badge {
+            num {
+              contents: "3"
+            }
+          }
+
+          title {
+            contents: "全曲を受け取る前に確認する"
+          }
+        }
+
+        detail {
+          contents: "2台目の配信元も、本人が許可するまで配信を始めません。"
+        }
+      }
+
+      window = frame : b.offer {
+        header {
+          glyph {
+            contents: laptop
+          }
+
+          title {
+            contents: "このMacも配信元にしますか？"
+          }
+        }
+
+        route {
+          destination {
+            glyph {
+              contents: laptop
+            }
+
+            title {
+              contents: "このMac"
+            }
+
+            detail {
+              contents: "空き 128 GB"
+            }
+          }
+
+          origin {
+            title {
+              contents: "自宅のMac"
+            }
+
+            detail {
+              contents: "7,122曲"
+            }
+          }
+
+          link {
+            caption {
+              contents: "全曲 ・ 84.6 GB"
+            }
+          }
+        }
+
+        features {
+          background {
+            glyph {
+              contents: disk
+            }
+
+            copy {
+              title {
+                contents: "全曲を保存する空き容量があります"
+              }
+
+              detail {
+                contents: "必要な容量は、すでにこのMacにある音源と照合して計算します。"
+              }
+            }
+          }
+
+          sleep {
+            glyph {
+              contents: power
+            }
+
+            copy {
+              title {
+                contents: "バックグラウンドで同期します"
+              }
+
+              detail {
+                contents: "設定を閉じても、両方のMacがオンラインの間は同期が続きます。"
+              }
+            }
+          }
+        }
+
+        intro {
+          contents: "自宅のMacから全曲を受け取ります。受け取った曲はこのMacのSyncstrが管理します。"
+        }
+
+        hint {
+          contents: "このライブラリへの接続を許可された端末に、確認できた音源を配信します。"
+        }
+
+        buttons {
+          actions {
+            cancel {
+              caption {
+                contents: "キャンセル"
+              }
+            }
+
+            confirm {
+              caption {
+                contents: "同期を始める"
+              }
+            }
+          }
+        }
+      }
+
+      hint = text : ui.body {
+        width: 100%,
+        contents: "\nキャンセルすると聴くだけの状態に戻ります。確認のために選ぶフォルダはありません。",
+        font-size: 13
+      }
+    }
+  }
+
+  notes = frame : b.notes {
+    first {
+      title {
+        contents: "配信に必要な条件"
+      }
+
+      detail {
+        contents: "Tailscaleで相手に接続でき、元の音源を読み取れ、バックグラウンドで配信できることを確認します。追加の配信元では全曲分の容量も確認します。"
+      }
+    }
+
+    second {
+      title {
+        contents: "すでに音楽が入っている場合"
+      }
+
+      detail {
+        contents: "別のライブラリは置き換えません。同じライブラリでも自分の音楽フォルダへファイルを書き戻さず、Syncstrの管理領域で補います。"
+      }
+    }
+
+    third {
+      title {
+        contents: "いつでも変更できること"
+      }
+
+      detail {
+        contents: "設定で配信をオフにすると、新しい配信と同期を止めます。保存した曲を消す操作は分け、最後の配信元を止める前には影響を知らせます。"
+      }
+    }
+  }
+}

@@ -27,6 +27,7 @@ The earlier Win32 cluster client uses its own visibility controls.
 
 | Task | Start here |
 |---|---|
+| Elyx UI implementation | [Coding-agent handoff](design/README.md), [screen and state index](design/screens/README.md), [design status](docs/design-status.md) |
 | One primary host over a private network | [Overview](docs/private-network-architecture.md), [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md), [host read API](docs/host-api-design.md), [mirrors and the primary switch](docs/mirrors-and-primary-switch.md), [onboarding and connection states](docs/onboarding-and-connection-states.md), [migration plan](docs/private-network-migration-plan.md), [Tailscale setup](docs/tailscale-setup.md), [TestFlight QA](docs/validation/tailscale-testflight-qa.md). The NAS serves the read API. Both Apple apps read it. |
 | macOS UI and launch | [Syncstr.swift](apps/macos/Syncstr.swift), [library windows](apps/macos/LibraryWindow.swift), [page restoration](apps/macos/LibraryNavigation.swift), [macOS guide](apps/macos/README.md) |
 | Local catalog and host connections | [LocalCatalog.swift](apps/macos/LocalCatalog.swift), [CatalogDatabase.swift](apps/macos/CatalogDatabase.swift), [HostAPIClient.swift](apps/macos/HostAPIClient.swift), [connection controls](apps/macos/HostConnectionView.swift) |

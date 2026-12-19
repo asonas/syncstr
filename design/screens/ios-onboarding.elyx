@@ -1,0 +1,312 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "design/components/phone-setup.elyx" as s
+import "apps/ios/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" as logo
+import "design/assets/headless/server.svg" as server
+import "design/assets/headless/phone.svg" as phone
+import "apps/ios/Sources/Assets.xcassets/regen-circle-check.imageset/icon.svg" as check
+import "design/components/sleeves.elyx" as sleeves
+
+export welcome = frame : s.sheet {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot"},
+  left: 0px,
+  top: 0px,
+  overrides: [
+    insert(brand, after = s.sheet.home),
+    insert(collection, after = brand),
+    insert(headline, after = collection),
+    insert(intro, after = headline),
+    insert(start, after = intro),
+    insert(sample, after = start)
+  ],
+
+  nav {
+    back {
+      display: .none
+    }
+  }
+
+  brand = frame {
+    top: 89px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [mark, name],
+
+    mark = shape {
+      width: 36px,
+      height: 36px,
+      fill: {image: {ref: logo}},
+      type: .rect,
+      corner-radius: 9px
+    }
+
+    name = text {
+      fill: c.colors.PrimaryText,
+      contents: "Syncstr",
+      font-size: 24,
+      font-style: "Bold",
+      letter-spacing: -3%
+    }
+  }
+
+  headline = text : s.heading {
+    left: 20px,
+    top: 467px,
+    contents: "いつもの音楽を、\nこのiPhoneでも。",
+    font-size: 32,
+    align: .center
+  }
+
+  intro = text : s.bodyCopy {
+    left: 20px,
+    top: 572px,
+    contents: "自分のライブラリから好きな曲を再生。\n保存した曲はオフラインでも聴けます。",
+    font-size: 15,
+    align: .center
+  }
+
+  start = frame : s.primary {
+    left: 20px,
+    top: 682px,
+    connections[0].target: address
+  }
+
+  sample = frame : s.secondary {
+    left: 20px,
+    top: 754px
+  }
+
+  collection = frame : sleeves.collection {
+    left: 0px,
+    top: 189px
+  }
+}
+
+export address = frame : s.sheet {
+  meta: {code: "apps/macos/HostConnectionView.swift#HostConnectionView"},
+  left: 490px,
+  top: 0px,
+  overrides: [
+    insert(headline, after = s.sheet.home),
+    insert(intro, after = headline),
+    insert(diagram, after = intro),
+    insert(scan, after = diagram),
+    insert(fieldLabel, after = scan),
+    insert(field, after = fieldLabel),
+    insert(hint, after = field),
+    insert(read, after = hint)
+  ],
+
+  nav {
+    back {
+      connections[0].target: welcome
+    }
+  }
+
+  headline = text : s.heading {
+    left: 20px,
+    top: 132px,
+    contents: "ホストに接続"
+  }
+
+  intro = text : s.bodyCopy {
+    left: 20px,
+    top: 188px,
+    contents: "音楽を管理している端末のQRコードを読み取るか、ホストのアドレスを入力してください。"
+  }
+
+  diagram = frame {
+    top: 303px,
+    width: 246px,
+    height: 88px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [host, a, b, d, mobile],
+
+    host = frame {
+      width: 88px,
+      height: 88px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.colors.SurfaceSidebar,
+      corner-radius: 26px,
+      children: glyph,
+
+      glyph = asset {
+        width: 42px,
+        height: 42px,
+        fill: c.colors.AccentColor,
+        contents: server
+      }
+    }
+
+    a = shape {
+      width: 6px,
+      height: 6px,
+      fill: c.colors.AccentColor,
+      type: .ellipse
+    }
+
+    b = shape {
+      width: 6px,
+      height: 6px,
+      fill: c.colors.AccentColor,
+      type: .ellipse
+    }
+
+    d = shape {
+      width: 6px,
+      height: 6px,
+      fill: c.colors.AccentColor,
+      type: .ellipse
+    }
+
+    mobile = frame {
+      width: 88px,
+      height: 88px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.colors.SurfaceSidebar,
+      corner-radius: 26px,
+      children: glyph,
+
+      glyph = asset {
+        width: 48px,
+        height: 48px,
+        fill: c.colors.AccentColor,
+        contents: phone
+      }
+    }
+  }
+
+  scan = frame : s.secondary {
+    left: 20px,
+    top: 439px,
+
+    label {
+      contents: "QRコードを読み取る"
+    }
+  }
+
+  fieldLabel = text : ui.japanese {
+    left: 20px,
+    top: 543px,
+    contents: "ホストのアドレス",
+    font-size: 15,
+    font-style: "W6"
+  }
+
+  field = frame {
+    left: 20px,
+    top: 573px,
+    width: 362px,
+    height: 54px,
+    layout: {stack: {align-items: .center}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 14px,
+    padding: [0px, 16px],
+    children: value,
+
+    value = text {
+      fill: c.colors.PrimaryText,
+      contents: "music.example.ts.net",
+      font-size: 17
+    }
+  }
+
+  hint = text : s.bodyCopy {
+    left: 20px,
+    top: 643px,
+    contents: "Tailscaleを使う場合は、このiPhoneでも\nTailscaleをオンにしてください。",
+    font-size: 14
+  }
+
+  read = frame : s.primary {
+    left: 20px,
+    top: 754px,
+    connections[0].target: confirm,
+
+    label {
+      contents: "ライブラリを確認"
+    }
+  }
+}
+
+export confirm = frame : s.sheet {
+  meta: {code: "apps/macos/HostConnectionView.swift#HostConnectionView"},
+  left: 980px,
+  top: 0px,
+  overrides: [
+    insert(badge, after = s.sheet.home),
+    insert(headline, after = badge),
+    insert(card, after = headline),
+    insert(hint, after = card),
+    insert(connect, after = hint),
+    insert(edit, after = connect)
+  ],
+
+  nav {
+    back {
+      connections[0].target: address
+    }
+  }
+
+  badge = frame {
+    top: 184px,
+    width: 100px,
+    height: 100px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 50px,
+    children: glyph,
+
+    glyph = asset {
+      width: 60px,
+      height: 60px,
+      fill: c.colors.AccentColor,
+      contents: check
+    }
+  }
+
+  headline = text : s.heading {
+    left: 20px,
+    top: 324px,
+    contents: "このライブラリに\n接続しますか？",
+    align: .center
+  }
+
+  card = frame {
+    left: 20px,
+    top: 446px,
+    layout: {stack: {}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 18px,
+    padding: [8px, 16px],
+    children: library,
+
+    library = frame : s.identity {}
+  }
+
+  hint = text : s.bodyCopy {
+    left: 20px,
+    top: 570px,
+    contents: "名前とアドレスを確認してください。\n接続後に曲とプレイリストを読み込みます。",
+    font-size: 15,
+    align: .center
+  }
+
+  connect = frame : s.primary {
+    left: 20px,
+    top: 682px,
+
+    label {
+      contents: "接続"
+    }
+  }
+
+  edit = frame : s.secondary {
+    left: 20px,
+    top: 754px,
+    connections[0].target: address,
+
+    label {
+      contents: "アドレスを編集"
+    }
+  }
+}

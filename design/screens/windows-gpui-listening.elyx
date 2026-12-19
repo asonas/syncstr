@@ -1,0 +1,237 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "design/screens/macos-now-playing.elyx" as mac
+import "design/screens/windows-gpui-recently-added.elyx" as win
+import "design/blocks/desktop-library.elyx" as b
+import "design/components/windows-shell.elyx" as shell
+
+player = frame : mac.nowPlaying {
+  meta: {code: "apps/desktop/src/reader/player.rs#Reader.full_controls"},
+  left: 2760px,
+  top: 0px,
+  height: 884px,
+  corner-radius: 8px,
+  overrides: [
+    insert(window, after = mac.nowPlaying.queue),
+    insert(rail, after = window),
+    insert(audio, after = rail),
+    insert(mode, after = audio)
+  ],
+
+  queue {
+    top: 132px
+  }
+
+  deck {
+    top: 132px,
+
+    volume {
+      display: .none
+    }
+  }
+
+  search {
+    top: 40px,
+    corner-radius: 6px
+  }
+
+  back {
+    top: 40px,
+    corner-radius: 6px
+  }
+
+  sidebar {
+    display: .none
+  }
+
+  window = frame : shell.titlebar {
+    top: 0px,
+    width: 100%
+  }
+
+  rail = frame : shell.sidebar {
+    left: 0px,
+    top: 32px,
+
+    menu {
+      home {
+        fill[0].color: c.colors.SurfaceSidebar,
+
+        label {
+          fill[0].color: c.colors.PrimaryText
+        }
+
+        glyph {
+          fill[0].color: c.colors.PrimaryText
+        }
+      }
+    }
+  }
+
+  audio = frame {
+    left: 240px,
+    top: 778px,
+    width: 400px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 16px}
+    },
+    children: [level, device],
+
+    level = text : ui.japanese {
+      contents: "音量　 −　 65%　 ＋",
+      font-size: 14
+    }
+
+    device = text : ui.japanese {
+      contents: "出力先",
+      font-size: 14,
+      fill[0].color: c.colors.AccentColor
+    }
+  }
+
+  mode = frame {
+    left: 688px,
+    top: 76px,
+    layout: {stack: {align-items: .center, item-gap: 20px}},
+    children: [queueTab, lyrics],
+
+    queueTab = frame {
+      layout: {stack: {}},
+      fill: c.colors.SurfaceControl,
+      corner-radius: 6px,
+      padding: [8px, 16px],
+      children: label,
+
+      label = text : ui.japanese {
+        contents: "キュー",
+        font-size: 14,
+        font-style: "W6",
+        fill[0].color: c.colors.AccentColor
+      }
+    }
+
+    lyrics = text : ui.japanese {
+      contents: "歌詞",
+      font-size: 14
+    }
+  }
+}
+
+albums = frame : win.recentlyAdded {
+  left: 100px,
+  top: 0px,
+  overrides: [insert(grid, after = win.recentlyAdded.player)],
+
+  player {
+    now {
+      connections[0].target: ::player
+    }
+  }
+
+  sidebar {
+    menu {
+      other {
+        albums {
+          fill[0].color: c.colors.SurfaceContent,
+
+          label {
+            fill[0].color: c.colors.AccentColor
+          }
+
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+      }
+
+      home {
+        fill[0].color: c.colors.SurfaceSidebar,
+
+        label {
+          fill[0].color: c.colors.PrimaryText
+        }
+
+        glyph {
+          fill[0].color: c.colors.PrimaryText
+        }
+      }
+    }
+  }
+
+  library {
+    display: .none
+  }
+
+  toolbar {
+    search {
+      corner-radius: 6px
+    }
+  }
+
+  grid = frame : b.collection {
+    left: 240px,
+    top: 116px
+  }
+}
+
+artists = frame : win.recentlyAdded {
+  left: 1380px,
+  top: 0px,
+  overrides: [insert(browser, after = win.recentlyAdded.player)],
+
+  player {
+    now {
+      connections[0].target: ::player
+    }
+  }
+
+  sidebar {
+    menu {
+      other {
+        artists {
+          fill[0].color: c.colors.SurfaceContent,
+
+          label {
+            fill[0].color: c.colors.AccentColor
+          }
+
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+      }
+
+      home {
+        fill[0].color: c.colors.SurfaceSidebar,
+
+        label {
+          fill[0].color: c.colors.PrimaryText
+        }
+
+        glyph {
+          fill[0].color: c.colors.PrimaryText
+        }
+      }
+    }
+  }
+
+  library {
+    display: .none
+  }
+
+  toolbar {
+    search {
+      corner-radius: 6px,
+
+      hint {
+        contents: "アーティストを検索"
+      }
+    }
+  }
+
+  browser = frame : b.artists {
+    meta: {code: "apps/desktop/src/reader/browse.rs#Reader.artist_browser"},
+    left: 208px,
+    top: 92px
+  }
+}

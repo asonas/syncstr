@@ -1,0 +1,179 @@
+import "design/components/windows-shell.elyx" as w
+import "design/blocks/desktop-setup.elyx" as s
+
+welcome = frame : s.window {
+  meta: {code: "apps/desktop/src/reader/onboarding.rs#Reader.onboarding"},
+  left: 0px,
+  top: 0px,
+  corner-radius: 8px,
+  overrides: [
+    insert(titlebar, after = s.window.traffic),
+    insert(content, after = titlebar)
+  ],
+
+  traffic {
+    display: .none
+  }
+
+  titlebar = frame : w.titlebar {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  content = frame : s.welcome {
+    left: 420px,
+
+    actions {
+      remote {
+        connections[0].target: address
+      }
+
+      choose {
+        connections[0].target: scan,
+        corner-radius: 6px
+      }
+    }
+
+    heading {
+      contents: "このPCの音楽を聴く"
+    }
+  }
+}
+
+scan = frame : s.window {
+  meta: {code: "apps/desktop/src/reader/onboarding.rs#Reader.onboarding"},
+  left: 1020px,
+  top: 0px,
+  corner-radius: 8px,
+  overrides: [
+    insert(titlebar, after = s.window.traffic),
+    insert(content, after = titlebar)
+  ],
+
+  traffic {
+    display: .none
+  }
+
+  titlebar = frame : w.titlebar {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  content = frame : s.scan {
+    left: 420px,
+
+    foot {
+      cancel {
+        connections[0].target: welcome,
+        corner-radius: 6px
+      }
+    }
+  }
+}
+
+address = frame : s.window {
+  meta: {code: "apps/desktop/src/reader/onboarding.rs#Reader.connection"},
+  left: 0px,
+  top: 680px,
+  corner-radius: 8px,
+  overrides: [
+    insert(titlebar, after = s.window.traffic),
+    insert(content, after = titlebar)
+  ],
+
+  traffic {
+    display: .none
+  }
+
+  titlebar = frame : w.titlebar {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  content = frame : s.address {
+    left: 420px,
+
+    actions {
+      read {
+        connections[0].target: confirm,
+        corner-radius: 6px
+      }
+
+      cancel {
+        connections[0].target: welcome,
+        corner-radius: 6px
+      }
+    }
+
+    help {
+      connections[0].target: help
+    }
+  }
+}
+
+confirm = frame : s.window {
+  meta: {code: "apps/desktop/src/reader/onboarding.rs#Reader.connection"},
+  left: 1020px,
+  top: 680px,
+  corner-radius: 8px,
+  overrides: [
+    insert(titlebar, after = s.window.traffic),
+    insert(content, after = titlebar)
+  ],
+
+  traffic {
+    display: .none
+  }
+
+  titlebar = frame : w.titlebar {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  content = frame : s.confirm {
+    left: 420px,
+
+    actions {
+      edit {
+        connections[0].target: address
+      }
+
+      connect {
+        corner-radius: 6px
+      }
+    }
+  }
+}
+
+help = frame : s.window {
+  meta: {code: "apps/desktop/src/reader/onboarding.rs#Reader.guide"},
+  left: 0px,
+  top: 1360px,
+  corner-radius: 8px,
+  overrides: [
+    insert(titlebar, after = s.window.traffic),
+    insert(content, after = titlebar)
+  ],
+
+  traffic {
+    display: .none
+  }
+
+  titlebar = frame : w.titlebar {
+    left: 0px,
+    top: 0px,
+    width: 100%
+  }
+
+  content = frame : s.guide {
+    left: 420px,
+
+    back {
+      connections[0].target: address
+    }
+  }
+}

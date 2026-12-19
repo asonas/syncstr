@@ -1,0 +1,14 @@
+{
+  "assets": {
+    "include": [
+      "design/assets",
+      "apps/macos/Assets.xcassets",
+      "apps/ios/Sources/Assets.xcassets",
+      "apps/android/app/src/main/res/drawable",
+      "apps/desktop/assets"
+    ]
+  },
+  "git": {
+    "flow": "relaxed"
+  }
+}

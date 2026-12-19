@@ -1,0 +1,13 @@
+@context(appearance="dark")
+file {}
+
+export colors = tokens {
+  SurfaceContent: rgb(13.7255%, 14.1176%, 14.902%),
+  SurfaceSidebar: rgb(7.0588%, 7.0588%, 7.8431%),
+  SurfaceControl: rgb(27.0588%, 27.451%, 30.1961%),
+  PrimaryText: .white,
+  SecondaryText: rgb(65.098%, 65.8824%, 67.8431%),
+  SubtleSeparator: rgb(27.0588%, 27.451%, 30.1961%),
+  AccentColor: rgb(32.1569%, 56.0784%, 100%),
+  ActionAccent: rgb(7.0588%, 32.549%, 100%)
+}

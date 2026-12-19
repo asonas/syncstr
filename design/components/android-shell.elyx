@@ -1,0 +1,75 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/ios-album.elyx" as ui
+import "design/components/phone-setup.elyx" as s
+import "design/tokens/recent.elyx" as t
+import "design/assets/recent/android-status.svg" as android-status
+
+export status = frame {
+  left: 24px,
+  top: 0px,
+  width: 344px,
+  height: 36px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  children: [time, indicators],
+
+  time = text {
+    fill: colors.colors.PrimaryText,
+    contents: "9:41",
+    font-size: 14,
+    font-style: "Medium"
+  }
+
+  indicators = asset {
+    width: 54px,
+    height: 16px,
+    fill: colors.colors.PrimaryText,
+    contents: android-status
+  }
+}
+
+export hostForm = frame {
+  left: 0px,
+  top: 120px,
+  width: 352px,
+  layout: {stack: {direction: .column, item-gap: 16px}},
+  children: [title, copy, field, read],
+
+  title = text : ui.japanese {
+    contents: "ホストのアドレス",
+    font-size: 19,
+    font-style: "W6"
+  }
+
+  copy = text : s.bodyCopy {
+    width: 352px,
+    contents: "音楽を管理している端末のHTTPSアドレスを入力してください。Tailscaleを使う場合は、この端末でも接続をオンにします。",
+    font-size: 15
+  }
+
+  field = frame {
+    width: 352px,
+    height: 56px,
+    layout: {stack: {align-items: .center}},
+    border: colors.colors.SecondaryText,
+    corner-radius: 10px,
+    padding: [0px, 16px],
+    children: url,
+
+    url = text {
+      fill: colors.colors.PrimaryText,
+      contents: "https://music.example.ts.net",
+      font-size: 16
+    }
+  }
+
+  read = frame : s.primary {
+    width: 352px,
+    height: 52px,
+    fill[0].color: t.platform.androidAccent,
+
+    label {
+      contents: "ライブラリを確認",
+      font-size: 16
+    }
+  }
+}

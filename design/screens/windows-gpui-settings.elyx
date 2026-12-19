@@ -1,0 +1,217 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/phone-setup.elyx" as form
+import "design/screens/windows-gpui-recently-added.elyx" as win
+import "design/tokens/recent.elyx" as t
+import "apps/macos/Assets.xcassets/regen-folder.imageset/icon.svg" as folderGlyph
+import "design/blocks/desktop-setup.elyx" as s
+
+host = frame : win.recentlyAdded {
+  left: 0px,
+  top: 0px,
+  overrides: [
+    insert(shade, after = win.recentlyAdded.player),
+    insert(dialog, after = shade)
+  ],
+
+  shade = frame {
+    left: 0px,
+    top: 32px,
+    width: 1132px,
+    height: 852px,
+    fill: rgb(0%, 0%, 0%, 32%)
+  }
+
+  dialog = frame {
+    meta: {
+      code: "apps/desktop/src/reader/onboarding.rs#Reader.library_settings"
+    },
+    width: 560px,
+    layout: {stack: {direction: .column, item-gap: 20px}},
+    fill: c.colors.SurfaceSidebar,
+    shadow: {
+      drop-shadow: {
+        color: rgb(0%, 0%, 0%, 15%),
+        offset: point(0px, 12px),
+        blur-radius: 32px
+      }
+    },
+    corner-radius: 14px,
+    padding: 20px,
+    children: [heading, card, actions],
+
+    heading = text : s.caption {
+      width: 520px,
+      contents: "ライブラリ",
+      font-size: 18,
+      align: .center
+    }
+
+    card = frame : s.hostPanel {
+      corner-radius: 8px,
+      border[0].color: t.platform.windowsBorder
+    }
+
+    actions = frame {
+      width: 520px,
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      children: [links, done],
+
+      links = frame {
+        layout: {stack: {item-gap: 16px}},
+        children: [folder, remote],
+
+        folder = text : s.link {
+          contents: "フォルダを選ぶ…"
+        }
+
+        remote = text : s.link {}
+      }
+
+      done = frame : s.button {
+        width: 96px,
+        height: 34px,
+        corner-radius: 6px,
+
+        label {
+          contents: "完了"
+        }
+      }
+    }
+  }
+}
+
+local = frame : win.recentlyAdded {
+  left: 1380px,
+  top: 0px,
+  overrides: [
+    insert(shade, after = win.recentlyAdded.player),
+    insert(dialog, after = shade)
+  ],
+
+  shade = frame {
+    left: 0px,
+    top: 32px,
+    width: 1132px,
+    height: 852px,
+    fill: rgb(0%, 0%, 0%, 32%)
+  }
+
+  dialog = frame {
+    meta: {
+      code: "apps/desktop/src/reader/onboarding.rs#Reader.library_settings"
+    },
+    width: 560px,
+    layout: {stack: {direction: .column, item-gap: 20px}},
+    fill: c.colors.SurfaceSidebar,
+    shadow: {
+      drop-shadow: {
+        color: rgb(0%, 0%, 0%, 15%),
+        offset: point(0px, 12px),
+        blur-radius: 32px
+      }
+    },
+    corner-radius: 14px,
+    padding: 20px,
+    children: [heading, card, sharing, actions],
+
+    heading = text : s.caption {
+      width: 520px,
+      contents: "ライブラリ",
+      font-size: 18,
+      align: .center
+    }
+
+    card = frame : s.hostPanel {
+      corner-radius: 8px,
+      border[0].color: t.platform.windowsBorder,
+
+      identity {
+        mark {
+          glyph {
+            contents: folderGlyph
+          }
+        }
+
+        info {
+          address {
+            contents: "このPCの音楽フォルダ"
+          }
+
+          name {
+            contents: "Music"
+          }
+        }
+      }
+
+      tracks {
+        value {
+          contents: "864曲"
+        }
+      }
+    }
+
+    sharing = frame {
+      width: 520px,
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      fill: c.colors.SurfaceContent,
+      border: t.platform.windowsBorder,
+      corner-radius: 8px,
+      padding: 16px,
+      children: [info, guide],
+
+      info = frame {
+        layout: {stack: {direction: .column, item-gap: 4px}},
+        children: [title, copy],
+
+        title = text : s.caption {
+          contents: "ほかの端末でも音楽を聴く"
+        }
+
+        copy = text : form.bodyCopy {
+          width: 320px,
+          contents: "このPCの曲は自動では共有されません。",
+          font-size: 13
+        }
+      }
+
+      guide = frame : s.button {
+        width: 144px,
+        height: 34px,
+        corner-radius: 6px,
+        fill[0].color: c.colors.SurfaceControl,
+
+        label {
+          fill[0].color: c.colors.PrimaryText,
+          contents: "設定方法を見る…"
+        }
+      }
+    }
+
+    actions = frame {
+      width: 520px,
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      children: [links, done],
+
+      links = frame {
+        layout: {stack: {item-gap: 16px}},
+        children: [folder, remote],
+
+        folder = text : s.link {
+          contents: "フォルダを選ぶ…"
+        }
+
+        remote = text : s.link {}
+      }
+
+      done = frame : s.button {
+        width: 96px,
+        height: 34px,
+        corner-radius: 6px,
+
+        label {
+          contents: "完了"
+        }
+      }
+    }
+  }
+}

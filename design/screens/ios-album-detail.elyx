@@ -1,0 +1,437 @@
+import "design/components/ios-album.elyx" as ui
+import "design/tokens/colors.elyx" as c
+import "design/assets/album/afterglow.jpg" as cover
+import "design/assets/album/activity.svg" as spinner
+import "apps/ios/Sources/Assets.xcassets/regen-circle-check.imageset/icon.svg" as check
+import "apps/ios/Sources/Assets.xcassets/regen-circle-alert.imageset/icon.svg" as alertGlyph
+
+// PhoneAlbumBrowser opens PhoneRoute.album. Native navigation and tabs are flat placement previews only.
+beforeSaving = frame {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.albumDetail"},
+  left: 0px,
+  top: 0px,
+  width: 402px,
+  height: 874px,
+  layout: {stack: {direction: .column, align-items: .center}},
+  fill: c.colors.SurfaceContent,
+  corner-radius: 44px,
+  overflow: .clip,
+  children: [nav, header, tracks, tabs],
+
+  nav = frame : ui.navigation {}
+
+  header = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 20px}},
+    padding: [8px, 20px, 20px],
+    children: [artwork, metadata, actions, progress],
+
+    artwork = shape {
+      width: 320px,
+      height: 320px,
+      fill: {image: {ref: cover}},
+      border: {color: c.colors.SubtleSeparator, width: 0.333px},
+      type: .rect,
+      corner-radius: 4px
+    }
+
+    metadata = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+      children: [title, artist, count],
+
+      title = text {
+        width: 100%,
+        fill: c.colors.PrimaryText,
+        contents: "Afterglow",
+        font-size: 20,
+        font-style: "Bold",
+        align: .center
+      }
+
+      artist = text {
+        fill: c.colors.AccentColor,
+        contents: "Mira Vale",
+        font-size: 17
+      }
+
+      count = text : ui.japanese {
+        contents: "3曲",
+        font-size: 12,
+        fill[0].color: c.colors.SecondaryText
+      }
+    }
+
+    actions = frame : ui.actions {
+      meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.albumDetail"},
+
+      offline {
+        connections[0].target: saving,
+        connections[0].label: "この端末に保存",
+        meta: {
+          accessibilityIdentifier: "album-save",
+          accessibilityLabel: "アルバムの保存操作"
+        }
+      }
+
+      play {
+        meta: {accessibilityIdentifier: "album-play"}
+      }
+
+      shuffle {
+        meta: {
+          accessibilityIdentifier: "album-shuffle",
+          accessibilityLabel: "アルバムをシャッフル再生",
+          systemName: "shuffle"
+        }
+      }
+    }
+
+    progress = text : ui.japanese {
+      bottom: 0px,
+      width: 100%,
+      display: .none,
+      ignore-stack: .true,
+      contents: "1/3曲を保存済み",
+      font-size: 12,
+      align: .center,
+      fill[0].color: c.colors.SecondaryText
+    }
+  }
+
+  tracks = frame {
+    layout: {stack: {direction: .column}},
+    children: [one, two, three],
+
+    one = frame : ui.track {
+      info {
+        title {
+          contents: "Violet Hour"
+        }
+
+        artist {
+          contents: "Mira Vale"
+        }
+      }
+    }
+
+    two = frame : ui.track {
+      number {
+        contents: "2"
+      }
+
+      info {
+        title {
+          contents: "Sun Through Pines"
+        }
+
+        artist {
+          contents: "Mira Vale"
+        }
+      }
+    }
+
+    three = frame : ui.track {
+      number {
+        contents: "3"
+      }
+
+      info {
+        title {
+          contents: "Afterglow"
+        }
+
+        artist {
+          contents: "Mira Vale"
+        }
+      }
+    }
+  }
+
+  tabs = frame : ui.tabs {
+    bottom: 24px,
+    ignore-stack: .true
+  }
+}
+
+saving = frame : beforeSaving {
+  left: 490px,
+  top: 0px,
+
+  tracks {
+    two {
+      menu {
+        connections[0].target: saveStates.scope,
+        connections[0].label: "アルバム全体の保存を中止",
+
+        glyph {
+          contents: spinner
+        }
+      }
+    }
+
+    three {
+      menu {
+        glyph {
+          contents: spinner
+        }
+      }
+    }
+
+    one {
+      menu {
+        glyph {
+          contents: check
+        }
+      }
+    }
+  }
+
+  header {
+    actions {
+      offline {
+        connections[0].target: saveStates.partial,
+        connections[0].label: "保存を中止",
+
+        glyph {
+          contents: spinner
+        }
+      }
+    }
+
+    progress {
+      display: .visible
+    }
+  }
+}
+
+saveStates = frame {
+  meta: {code: "apps/macos/OfflineSaves.swift#OfflineSaveControls"},
+  left: 980px,
+  top: 0px,
+  width: 640px,
+  height: 874px,
+  layout: {stack: {direction: .column, justify-content: .space-between}},
+  fill: c.colors.SurfaceContent,
+  corner-radius: 32px,
+  padding: 32px,
+  children: [
+    heading,
+    idle,
+    waiting,
+    wifi,
+    active,
+    partial,
+    failed,
+    saved,
+    removing,
+    unavailable,
+    scope
+  ],
+
+  heading = frame {
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    children: [title, subtitle],
+
+    title = text {
+      fill: c.colors.PrimaryText,
+      contents: "Album save states",
+      font-size: 22,
+      font-style: "Bold"
+    }
+
+    subtitle = text {
+      fill: c.colors.SecondaryText,
+      contents: "Menu status and actions for a three-track album",
+      font-size: 14
+    }
+  }
+
+  idle = frame : ui.stateRow {}
+
+  waiting = frame : ui.stateRow {
+    controls {
+      offline {
+        glyph {
+          contents: spinner
+        }
+      }
+    }
+
+    summary {
+      statusText {
+        contents: "接続待ち"
+      }
+
+      operation {
+        contents: "保存を中止"
+      }
+    }
+  }
+
+  wifi = frame : ui.stateRow {
+    controls {
+      offline {
+        glyph {
+          contents: spinner
+        }
+      }
+    }
+
+    summary {
+      statusText {
+        contents: "Wi-Fi接続待ち"
+      }
+
+      operation {
+        contents: "保存を中止"
+      }
+    }
+  }
+
+  active = frame : ui.stateRow {
+    controls {
+      offline {
+        glyph {
+          contents: spinner
+        }
+      }
+    }
+
+    summary {
+      statusText {
+        contents: "保存中・1/3曲を保存済み"
+      }
+
+      operation {
+        contents: "保存を中止"
+      }
+    }
+  }
+
+  partial = frame : ui.stateRow {
+    summary {
+      statusText {
+        contents: "1/3曲を保存済み"
+      }
+
+      operation {
+        contents: "この端末に保存  /  この端末の保存を解除"
+      }
+    }
+  }
+
+  failed = frame : ui.stateRow {
+    controls {
+      offline {
+        connections[0].target: saving,
+        connections[0].label: "保存を再試行",
+
+        glyph {
+          contents: alertGlyph
+        }
+      }
+    }
+
+    summary {
+      operation {
+        contents: "保存を再試行"
+      }
+
+      statusText {
+        contents: "3曲を保存できませんでした"
+      }
+    }
+  }
+
+  saved = frame : ui.stateRow {
+    controls {
+      offline {
+        connections[0].target: removing,
+        connections[0].label: "この端末の保存を解除 → 保存を解除",
+
+        glyph {
+          contents: check
+        }
+      }
+    }
+
+    summary {
+      operation {
+        contents: "この端末の保存を解除"
+      }
+
+      statusText {
+        contents: "保存済み"
+      }
+    }
+  }
+
+  removing = frame : ui.stateRow {
+    controls {
+      offline {
+        glyph {
+          contents: spinner
+        }
+      }
+    }
+
+    summary {
+      statusText {
+        contents: "保存の解除待ち"
+      }
+
+      operation {
+        contents: "—"
+      }
+    }
+  }
+
+  scope = frame {
+    width: 100%,
+    layout: {
+      stack: {
+        justify-content: .space-between,
+        align-items: .center,
+        item-gap: 4px
+      }
+    },
+    border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .top},
+    padding: [16px, 0px, 0px],
+    children: [label, action],
+
+    label = text {
+      fill: c.colors.SecondaryText,
+      contents: "Track menu during an album save",
+      font-size: 13
+    }
+
+    action = text : ui.japanese {
+      contents: "アルバム全体の保存を中止",
+      font-size: 14,
+      font-style: "W6"
+    }
+  }
+
+  unavailable = frame : ui.stateRow {
+    controls {
+      offline {
+        display: .hidden
+      }
+    }
+
+    summary {
+      operation {
+        contents: "44 pt reserved to keep Play centered",
+        font-family: "Helvetica Neue",
+        font-style: "Regular"
+      }
+
+      statusText {
+        contents: "Save unavailable",
+        font-family: "Helvetica Neue",
+        font-style: "Bold"
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+export platform = tokens {
+  androidBase: rgb(96.0784%, 96.4706%, 97.2549%),
+  androidPanel: .white,
+  androidAccent: rgb(13.7255%, 37.2549%, 78.4314%),
+  windowsBorder: rgb(87.8431%, 89.0196%, 91.3726%),
+  windowsSurface: .white,
+  windowsAccent: rgb(16.4706%, 39.6078%, 81.9608%)
+}

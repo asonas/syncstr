@@ -1,0 +1,791 @@
+import "design/components/playback.elyx" as p
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "apps/ios/Sources/Assets.xcassets/regen-dots.imageset/icon.svg" as dots
+import "design/assets/album/shuffle.svg" as shuffleArt
+import "design/assets/album/afterglow.jpg" as glow
+import "design/assets/album/current.jpg" as sea
+import "design/assets/album/relay.jpg" as red
+import "design/assets/album/still.jpg" as hills
+import "design/assets/album/orbit.jpg" as orbit
+import "design/assets/album/pool.jpg" as pool
+import "design/assets/album/fold.jpg" as fold
+import "design/assets/album/bloom.jpg" as bloom
+import "apps/macos/Assets.xcassets/regen-volume.imageset/icon.svg" as volArt
+import "design/components/phone-library.elyx" as lib
+import "apps/ios/Sources/Assets.xcassets/regen-filled-pause.imageset/icon.svg" as pauseArt
+import "apps/ios/Sources/Assets.xcassets/album-sort.imageset/icon.svg" as sortArt
+import "apps/ios/Sources/Assets.xcassets/regen-filled-skip-back.imageset/icon.svg" as prevArt
+import "apps/ios/Sources/Assets.xcassets/regen-filled-skip-forward.imageset/icon.svg" as nextArt
+
+export recent = frame : lib.browse {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.recentAlbums"},
+  left: 0px,
+  top: 0px,
+
+  mini {
+    now {
+      connections[0].target: player
+    }
+  }
+
+  scroll {
+    overrides: [
+      insert(latest, after = .nil),
+      insert(shelf, after = latest),
+      insert(older, after = shelf)
+    ],
+    padding-left: 0px,
+    padding-right: 0px
+  }
+
+  title {
+    contents: "最近追加した項目"
+  }
+
+  latest = text : ui.japanese {
+    contents: "　2026年12月",
+    font-size: 19,
+    font-style: "W6"
+  }
+
+  shelf = frame {
+    width: 402px,
+    layout: {stack: {item-gap: 16px}},
+    overflow: .scroll,
+    padding: [16px, 20px, 32px],
+    children: [a, b, d, e],
+
+    a = frame : lib.feature {}
+
+    b = frame : lib.feature {
+      cover {
+        fill[0].image.ref: sea
+      }
+
+      credit {
+        album {
+          contents: "Undercurrent"
+        }
+
+        artist {
+          contents: "Orris"
+        }
+      }
+    }
+
+    d = frame : lib.feature {
+      cover {
+        fill[0].image.ref: red
+      }
+
+      credit {
+        album {
+          contents: "Relay"
+        }
+
+        artist {
+          contents: "Parallel Club"
+        }
+      }
+    }
+
+    e = frame : lib.feature {
+      cover {
+        fill[0].image.ref: hills
+      }
+
+      credit {
+        album {
+          contents: "Still Places"
+        }
+
+        artist {
+          contents: "Nell Arbor"
+        }
+      }
+    }
+  }
+
+  older = frame {
+    layout: {stack: {direction: .column}},
+    padding: [0px, 20px],
+    children: [month, a, b, d, e],
+
+    month = text : ui.japanese {
+      contents: "2026年11月",
+      font-size: 19,
+      font-style: "W6"
+    }
+
+    a = frame : lib.entry {
+      cover {
+        fill[0].image.ref: orbit
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Orbital"
+          }
+
+          subtitle {
+            contents: "Yuna 7"
+          }
+        }
+      }
+    }
+
+    b = frame : lib.entry {
+      cover {
+        fill[0].image.ref: pool
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Poolside"
+          }
+
+          subtitle {
+            contents: "The Sundials"
+          }
+        }
+      }
+    }
+
+    d = frame : lib.entry {
+      cover {
+        fill[0].image.ref: fold
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Fold"
+          }
+
+          subtitle {
+            contents: "Motif"
+          }
+        }
+      }
+    }
+
+    e = frame : lib.entry {
+      cover {
+        fill[0].image.ref: bloom
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Night Bloom"
+          }
+
+          subtitle {
+            contents: "Lila Moss"
+          }
+        }
+      }
+    }
+  }
+}
+
+export albums = frame : lib.browse {
+  meta: {code: "apps/ios/Sources/PhoneAlbumBrowser.swift#PhoneAlbumBrowser"},
+  left: 490px,
+  top: 0px,
+  overrides: [insert(sort, after = lib.browse.tabs)],
+
+  mini {
+    now {
+      connections[0].target: player
+    }
+  }
+
+  scroll {
+    overrides: [
+      insert(a, after = .nil),
+      insert(b, after = a),
+      insert(d, after = b),
+      insert(e, after = d),
+      insert(f, after = e),
+      insert(g, after = f),
+      insert(h, after = g),
+      insert(i, after = h)
+    ],
+    layout: {
+      grid: {
+        columns: [171px, 171px],
+        rows: [224px, 224px, 224px, 224px],
+        column-gap: 20px,
+        row-gap: 32px
+      }
+    }
+  }
+
+  title {
+    contents: "アルバム"
+  }
+
+  sort = frame : p.control {
+    top: 56px,
+    right: 20px,
+    width: 44px,
+    height: 44px,
+
+    glyph {
+      width: 24px,
+      height: 24px,
+      contents: sortArt
+    }
+  }
+
+  a = frame : lib.tile {}
+
+  b = frame : lib.tile {
+    cover {
+      fill[0].image.ref: fold
+    }
+
+    credit {
+      album {
+        contents: "Fold"
+      }
+
+      artist {
+        contents: "Motif"
+      }
+    }
+  }
+
+  d = frame : lib.tile {
+    cover {
+      fill[0].image.ref: bloom
+    }
+
+    credit {
+      album {
+        contents: "Night Bloom"
+      }
+
+      artist {
+        contents: "Lila Moss"
+      }
+    }
+  }
+
+  e = frame : lib.tile {
+    cover {
+      fill[0].image.ref: orbit
+    }
+
+    credit {
+      album {
+        contents: "Orbital"
+      }
+
+      artist {
+        contents: "Yuna 7"
+      }
+    }
+  }
+
+  f = frame : lib.tile {
+    cover {
+      fill[0].image.ref: pool
+    }
+
+    credit {
+      album {
+        contents: "Poolside"
+      }
+
+      artist {
+        contents: "The Sundials"
+      }
+    }
+  }
+
+  g = frame : lib.tile {
+    cover {
+      fill[0].image.ref: red
+    }
+
+    credit {
+      album {
+        contents: "Relay"
+      }
+
+      artist {
+        contents: "Parallel Club"
+      }
+    }
+  }
+
+  h = frame : lib.tile {
+    cover {
+      fill[0].image.ref: hills
+    }
+
+    credit {
+      album {
+        contents: "Still Places"
+      }
+
+      artist {
+        contents: "Nell Arbor"
+      }
+    }
+  }
+
+  i = frame : lib.tile {
+    cover {
+      fill[0].image.ref: sea
+    }
+
+    credit {
+      album {
+        contents: "Undercurrent"
+      }
+
+      artist {
+        contents: "Orris"
+      }
+    }
+  }
+}
+
+export artists = frame : lib.browse {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.artistList"},
+  left: 980px,
+  top: 0px,
+
+  mini {
+    now {
+      connections[0].target: player
+    }
+  }
+
+  scroll {
+    overrides: [
+      insert(lila, after = .nil),
+      insert(mira, after = lila),
+      insert(motif, after = mira),
+      insert(nell, after = motif),
+      insert(orris, after = nell),
+      insert(parallel, after = orris),
+      insert(sundials, after = parallel),
+      insert(yuna, after = sundials)
+    ]
+  }
+
+  title {
+    contents: "アーティスト"
+  }
+
+  lila = frame : lib.musician {
+    cover {
+      fill[0].image.ref: bloom
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Lila Moss"
+        }
+
+        subtitle {
+          contents: "2アルバム"
+        }
+      }
+    }
+  }
+
+  mira = frame : lib.musician {}
+
+  motif = frame : lib.musician {
+    cover {
+      fill[0].image.ref: fold
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Motif"
+        }
+
+        subtitle {
+          contents: "1アルバム"
+        }
+      }
+    }
+  }
+
+  nell = frame : lib.musician {
+    cover {
+      fill[0].image.ref: hills
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Nell Arbor"
+        }
+
+        subtitle {
+          contents: "4アルバム"
+        }
+      }
+    }
+  }
+
+  orris = frame : lib.musician {
+    cover {
+      fill[0].image.ref: sea
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Orris"
+        }
+
+        subtitle {
+          contents: "2アルバム"
+        }
+      }
+    }
+  }
+
+  parallel = frame : lib.musician {
+    cover {
+      fill[0].image.ref: red
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Parallel Club"
+        }
+
+        subtitle {
+          contents: "5アルバム"
+        }
+      }
+    }
+  }
+
+  sundials = frame : lib.musician {
+    cover {
+      fill[0].image.ref: pool
+    }
+
+    detail {
+      info {
+        name {
+          contents: "The Sundials"
+        }
+
+        subtitle {
+          contents: "2アルバム"
+        }
+      }
+    }
+  }
+
+  yuna = frame : lib.musician {
+    cover {
+      fill[0].image.ref: orbit
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Yuna 7"
+        }
+      }
+    }
+  }
+}
+
+export player = frame {
+  meta: {code: "apps/ios/Sources/PhoneNowPlaying.swift#PhoneNowPlaying"},
+  left: 1470px,
+  top: 0px,
+  width: 402px,
+  height: 874px,
+  fill: c.colors.SurfaceContent,
+  corner-radius: 44px,
+  overflow: .clip,
+  children: [
+    nav,
+    handle,
+    art,
+    metaRow,
+    seek,
+    times,
+    buttons,
+    volume,
+    queue,
+    home
+  ],
+
+  nav = frame : ui.navigation {
+    left: 0px,
+    top: 0px,
+
+    back {
+      display: .none
+    }
+  }
+
+  handle = frame {
+    top: 60px,
+    width: 38px,
+    height: 5px,
+    fill: c.colors.SubtleSeparator,
+    corner-radius: 5px
+  }
+
+  art = shape {
+    left: 20px,
+    top: 85px,
+    width: 362px,
+    height: 362px,
+    fill: {image: {ref: glow}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px},
+    type: .rect,
+    corner-radius: 14px
+  }
+
+  metaRow = frame {
+    left: 32px,
+    top: 467px,
+    width: 350px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [credit, more],
+
+    credit = frame {
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [name, artist],
+
+      name = text {
+        fill: c.colors.PrimaryText,
+        contents: "Violet Hour",
+        font-size: 20,
+        font-style: "Bold"
+      }
+
+      artist = text {
+        fill: c.colors.SecondaryText,
+        contents: "Mira Vale",
+        font-size: 20
+      }
+    }
+
+    more = frame {
+      width: 44px,
+      height: 44px,
+      children: menu,
+
+      menu = asset {
+        right: -3px,
+        width: 24px,
+        height: 24px,
+        fill: c.colors.PrimaryText,
+        contents: dots
+      }
+    }
+  }
+
+  seek = frame : p.slider {
+    left: 32px,
+    top: 539px,
+    width: 350px,
+
+    thumb {
+      display: .none
+    }
+  }
+
+  times = frame {
+    left: 32px,
+    top: 553px,
+    width: 350px,
+    layout: {stack: {justify-content: .space-between}},
+    children: [start, end],
+
+    start = text {
+      fill: c.colors.SecondaryText,
+      contents: "1:24",
+      font-size: 13
+    }
+
+    end = text {
+      fill: c.colors.SecondaryText,
+      contents: "−2:36",
+      font-size: 13
+    }
+  }
+
+  buttons = frame {
+    left: 20px,
+    top: 601px,
+    width: 362px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [shuffle, skipBack, toggle, skipNext, repeatBtn],
+
+    shuffle = frame : p.control {
+      width: 44px,
+      height: 44px,
+
+      glyph {
+        contents: shuffleArt
+      }
+    }
+
+    skipBack = frame : p.control {
+      width: 64px,
+      height: 64px,
+      fill[0].color: c.colors.SurfaceContent,
+
+      glyph {
+        width: 36px,
+        height: 36px,
+        contents: prevArt
+      }
+    }
+
+    toggle = frame : p.control {
+      width: 64px,
+      height: 64px,
+      fill[0].color: c.colors.ActionAccent,
+
+      glyph {
+        fill[0].color: .white,
+        width: 48px,
+        height: 48px,
+        contents: pauseArt
+      }
+    }
+
+    skipNext = frame : p.control {
+      width: 64px,
+      height: 64px,
+      fill[0].color: c.colors.SurfaceContent,
+
+      glyph {
+        width: 36px,
+        height: 36px,
+        contents: nextArt
+      }
+    }
+
+    repeatBtn = frame : p.control {
+      width: 44px,
+      height: 44px,
+
+      glyph {
+        fill[0].color: c.colors.AccentColor
+      }
+    }
+  }
+
+  volume = frame {
+    top: 697px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [speaker, level],
+
+    speaker = asset {
+      width: 22px,
+      height: 22px,
+      fill: c.colors.SecondaryText,
+      contents: volArt
+    }
+
+    level = frame : p.slider {
+      width: 240px,
+      height: 4px,
+
+      thumb {
+        fill[0].color: c.colors.SecondaryText,
+        left: 149px,
+        top: -5px
+      }
+
+      played {
+        fill[0].color: c.colors.SecondaryText,
+        width: 65%,
+        height: 4px
+      }
+    }
+  }
+
+  queue = frame {
+    left: 20px,
+    top: 751px,
+    width: 362px,
+    height: 92px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    overflow: .scroll,
+    children: [heading, current, next],
+
+    heading = text : ui.japanese {
+      contents: "再生キュー",
+      font-size: 18,
+      font-style: "W6"
+    }
+
+    current = frame : p.currentItem {
+      width: 362px,
+      height: 58px,
+
+      more {
+        display: .none
+      }
+    }
+
+    next = frame : p.queueItem {
+      width: 362px,
+      height: 58px,
+
+      track {
+        cover {
+          fill[0].image.ref: orbit
+        }
+
+        info {
+          song {
+            contents: "Low Orbit"
+          }
+
+          artist {
+            contents: "Yuna 7"
+          }
+        }
+      }
+
+      more {
+        display: .none
+      }
+
+      index {
+        contents: "4"
+      }
+
+      time {
+        contents: "3:28"
+      }
+    }
+  }
+
+  home = frame {
+    bottom: 8px,
+    width: 134px,
+    height: 5px,
+    fill: c.colors.PrimaryText,
+    corner-radius: 3px
+  }
+}

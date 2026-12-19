@@ -1,0 +1,416 @@
+import "design/screens/ios-onboarding.elyx" as phone
+import "design/components/duo.elyx" as d
+
+welcome = frame : phone.welcome {
+  left: 0px,
+  top: 0px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = phone.welcome.sample)],
+
+  start {
+    connections[0].target: address,
+    top: 510px
+  }
+
+  brand {
+    left: 128px,
+    top: 40px
+  }
+
+  sample {
+    top: 582px
+  }
+
+  intro {
+    top: 426px
+  }
+
+  headline {
+    top: 331px,
+    font-size: 28
+  }
+
+  collection {
+    top: 110px,
+    transform: [0.81, 0, 38, 0, 0.81, 0]
+  }
+
+  home {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    tabs {
+      display: .none
+    }
+
+    topGroup {
+      back {
+        display: .none
+      }
+    }
+  }
+}
+
+welcomeOpen = frame : phone.welcome {
+  left: 666px,
+  top: 0px,
+  width: 951px,
+  height: 669px,
+  overrides: [insert(rail, after = phone.welcome.sample)],
+
+  start {
+    connections[0].target: addressOpen,
+    left: 503px,
+    top: 361px
+  }
+
+  sample {
+    left: 503px,
+    top: 433px
+  }
+
+  intro {
+    left: 503px,
+    top: 252px
+  }
+
+  headline {
+    left: 503px,
+    top: 143px
+  }
+
+  collection {
+    left: 36px,
+    top: 250px,
+    transform: [0.91, 0, 18, 0, 0.91, 0]
+  }
+
+  brand {
+    left: 165px,
+    top: 147px
+  }
+
+  home {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    tabs {
+      display: .none
+    }
+
+    topGroup {
+      camera {
+        display: .none
+      }
+
+      back {
+        display: .none
+      }
+    }
+  }
+}
+
+address = frame : phone.address {
+  left: 0px,
+  top: 820px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = phone.address.read)],
+
+  read {
+    connections[0].target: confirm,
+    top: 581px
+  }
+
+  diagram {
+    left: 78px,
+    top: 186px
+  }
+
+  hint {
+    top: 497px
+  }
+
+  field {
+    top: 427px
+  }
+
+  fieldLabel {
+    top: 396px
+  }
+
+  scan {
+    top: 306px
+  }
+
+  intro {
+    top: 92px
+  }
+
+  headline {
+    top: 36px
+  }
+
+  home {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    topGroup {
+      back {
+        connections[0].target: welcome
+      }
+    }
+
+    tabs {
+      display: .none
+    }
+  }
+}
+
+addressOpen = frame : phone.address {
+  left: 666px,
+  top: 820px,
+  width: 951px,
+  height: 669px,
+  overrides: [
+    insert(rail, after = phone.address.read),
+    insert(line, after = rail)
+  ],
+
+  read {
+    connections[0].target: confirmOpen,
+    left: 503px,
+    top: 451px
+  }
+
+  hint {
+    left: 503px,
+    top: 367px
+  }
+
+  field {
+    left: 503px,
+    top: 297px
+  }
+
+  fieldLabel {
+    left: 503px,
+    top: 266px
+  }
+
+  scan {
+    left: 503px,
+    top: 158px
+  }
+
+  diagram {
+    left: 113px,
+    top: 353px
+  }
+
+  intro {
+    left: 56px,
+    top: 220px
+  }
+
+  headline {
+    left: 56px,
+    top: 158px
+  }
+
+  home {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    topGroup {
+      back {
+        connections[0].target: welcomeOpen
+      }
+
+      camera {
+        display: .none
+      }
+    }
+
+    tabs {
+      display: .none
+    }
+  }
+
+  line = frame : d.divider {
+    left: 475px,
+    top: 100px,
+    height: 468px
+  }
+}
+
+confirm = frame : phone.confirm {
+  left: 0px,
+  top: 1640px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = phone.confirm.edit)],
+
+  edit {
+    connections[0].target: address,
+    top: 582px
+  }
+
+  badge {
+    left: 151px,
+    top: 60px
+  }
+
+  connect {
+    top: 510px
+  }
+
+  hint {
+    top: 420px
+  }
+
+  card {
+    top: 300px
+  }
+
+  headline {
+    top: 192px
+  }
+
+  home {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    topGroup {
+      back {
+        connections[0].target: address
+      }
+    }
+
+    tabs {
+      display: .none
+    }
+  }
+}
+
+confirmOpen = frame : phone.confirm {
+  left: 666px,
+  top: 1640px,
+  width: 951px,
+  height: 669px,
+  overrides: [
+    insert(rail, after = phone.confirm.edit),
+    insert(line, after = rail)
+  ],
+
+  edit {
+    connections[0].target: addressOpen,
+    left: 503px,
+    top: 403px
+  }
+
+  connect {
+    left: 503px,
+    top: 331px
+  }
+
+  hint {
+    left: 56px,
+    top: 406px
+  }
+
+  card {
+    left: 503px,
+    top: 180px
+  }
+
+  headline {
+    left: 56px,
+    top: 302px
+  }
+
+  badge {
+    left: 187px,
+    top: 162px
+  }
+
+  home {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    topGroup {
+      back {
+        connections[0].target: addressOpen
+      }
+
+      camera {
+        display: .none
+      }
+    }
+
+    tabs {
+      display: .none
+    }
+  }
+
+  line = frame : d.divider {
+    left: 475px,
+    top: 100px,
+    height: 468px
+  }
+}

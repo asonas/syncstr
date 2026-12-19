@@ -1,0 +1,356 @@
+import "design/tokens/colors.elyx" as c
+import "design/screens/ios-settings.elyx" as phone
+import "design/components/duo.elyx" as d
+import "design/screens/ios-duo-player.elyx" as play
+
+export settings = frame : phone.settings {
+  left: 0px,
+  top: 0px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = phone.s.settingsPage.returnLink)],
+
+  mini {
+    now {
+      connections[0].target: play.closed
+    }
+
+    top: 594px
+  }
+
+  scroll {
+    top: 66px,
+    height: 516px,
+
+    library {
+      panel {
+        disconnect {
+          height: 44px
+        }
+
+        change {
+          height: 44px
+        }
+
+        refresh {
+          height: 44px
+        }
+
+        updated {
+          height: 42px
+        }
+
+        tracks {
+          height: 42px
+        }
+
+        host {
+          height: 70px
+        }
+      }
+    }
+
+    layout.stack.item-gap: 16px
+  }
+
+  title {
+    top: 20px,
+    font-size: 28
+  }
+
+  returnLink {
+    display: .none
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    tabs {
+      main {
+        prefs {
+          fill[0].color: c.colors.SurfaceControl,
+
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+
+        library {
+          fill[0].color: c.colors.SurfaceSidebar,
+
+          glyph {
+            fill[0].color: c.colors.PrimaryText
+          }
+        }
+      }
+    }
+  }
+}
+
+more = frame : phone.scrolled {
+  left: 0px,
+  top: 822px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = phone.s.settingsPage.returnLink)],
+
+  mini {
+    now {
+      connections[0].target: play.closed
+    }
+
+    top: 594px
+  }
+
+  scroll {
+    top: 66px,
+    height: 516px,
+
+    about {
+      panel {
+        version {
+          height: 40px
+        }
+
+        diagnostics {
+          height: 44px
+        }
+      }
+    }
+
+    support {
+      panel {
+        privacy {
+          height: 44px
+        }
+
+        help {
+          height: 44px
+        }
+      }
+    }
+
+    appearance {
+      panel {
+        theme {
+          height: 44px
+        }
+      }
+    }
+
+    cache {
+      panel {
+        clear {
+          height: 44px
+        }
+
+        usage {
+          height: 40px
+        }
+
+        limit {
+          height: 48px
+        }
+      }
+    }
+
+    layout.stack.item-gap: 12px
+  }
+
+  title {
+    top: 20px,
+    font-size: 28
+  }
+
+  returnLink {
+    display: .none
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    tabs {
+      main {
+        prefs {
+          fill[0].color: c.colors.SurfaceControl,
+
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+
+        library {
+          fill[0].color: c.colors.SurfaceSidebar,
+
+          glyph {
+            fill[0].color: c.colors.PrimaryText
+          }
+        }
+      }
+    }
+  }
+}
+
+export wide = frame : phone.settings {
+  left: 666px,
+  top: 0px,
+  width: 951px,
+  height: 669px,
+  overrides: [
+    insert(rail, after = phone.s.settingsPage.returnLink),
+    insert(line, after = rail),
+    insert(preferences, after = line)
+  ],
+
+  mini {
+    now {
+      connections[0].target: play.opened
+    }
+
+    left: 42px,
+    top: 584px
+  }
+
+  scroll {
+    left: 22px,
+    top: 66px,
+    height: 506px,
+
+    library {
+      panel {
+        disconnect {
+          height: 44px
+        }
+
+        change {
+          height: 44px
+        }
+
+        refresh {
+          height: 44px
+        }
+
+        updated {
+          height: 40px
+        }
+
+        tracks {
+          height: 40px
+        }
+
+        host {
+          height: 68px
+        }
+      }
+    }
+
+    layout.stack.item-gap: 16px
+  }
+
+  title {
+    left: 42px,
+    top: 20px,
+    font-size: 28
+  }
+
+  returnLink {
+    display: .none
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    tabs {
+      main {
+        prefs {
+          fill[0].color: c.colors.SurfaceControl,
+
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+
+        library {
+          fill[0].color: c.colors.SurfaceSidebar,
+
+          glyph {
+            fill[0].color: c.colors.PrimaryText
+          }
+        }
+      }
+    }
+
+    topGroup {
+      camera {
+        display: .none
+      }
+    }
+  }
+
+  line = frame : d.divider {
+    left: 475px,
+    top: 0px
+  }
+
+  preferences = frame : phone.scrolled {
+    left: 483px,
+    top: 74px,
+    height: 560px,
+    corner-radius: 0px,
+
+    scroll {
+      top: 0px,
+      height: 560px
+    }
+
+    nav {
+      display: .none
+    }
+
+    title {
+      display: .none
+    }
+
+    returnLink {
+      display: .none
+    }
+
+    tabs {
+      display: .none
+    }
+
+    mini {
+      display: .none
+    }
+  }
+}

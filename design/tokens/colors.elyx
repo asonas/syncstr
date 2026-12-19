@@ -1,0 +1,12 @@
+// Light defaults from Appearance.xcassets. AccentColor tints text and icons;
+// ActionAccent fills Play and current-track backgrounds with white foregrounds.
+export colors = tokens {
+  SurfaceContent: .white,
+  SurfaceSidebar: rgb(96.0784%, 96.4706%, 97.2549%),
+  SurfaceControl: rgb(92.9412%, 93.7255%, 95.2941%),
+  PrimaryText: rgb(12.549%, 12.9412%, 14.902%),
+  SecondaryText: rgb(36.0784%, 37.6471%, 41.1765%),
+  SubtleSeparator: rgb(85.098%, 86.6667%, 89.4118%),
+  AccentColor: rgb(16.4706%, 39.6078%, 81.9608%),
+  ActionAccent: rgb(7.0588%, 32.549%, 100%)
+}

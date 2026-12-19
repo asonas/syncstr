@@ -1,0 +1,361 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/recent.elyx" as r
+import "design/components/ios-album.elyx" as ui
+import "apps/ios/Sources/Assets.xcassets/regen-search.imageset/icon.svg" as lens
+import "apps/macos/Assets.xcassets/regen-layers.imageset/icon.svg" as layers
+import "apps/macos/Assets.xcassets/regen-chevron-left.imageset/icon.svg" as backArt
+import "design/tokens/recent.elyx" as p
+import "design/components/android-shell.elyx" as android-shell
+
+export recentlyAdded = frame {
+  meta: {
+    code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.render"
+  },
+  left: 0px,
+  top: 0px,
+  width: 392px,
+  height: 872px,
+  fill: p.platform.androidBase,
+  corner-radius: 28px,
+  overflow: .clip,
+  children: [status, bar, scroll, footer, gesture],
+
+  bar = frame {
+    left: 15px,
+    top: 36px,
+    height: 68px,
+    layout: {stack: {align-items: .center, item-gap: 11px}},
+    children: [back, title],
+
+    back = asset {
+      width: 26px,
+      height: 26px,
+      fill: p.platform.androidAccent,
+      contents: backArt
+    }
+
+    title = text : ui.japanese {
+      contents: "最近追加した項目",
+      font-size: 21,
+      font-style: "W6"
+    }
+  }
+
+  scroll = frame {
+    meta: {
+      code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.albums"
+    },
+    left: 20px,
+    top: 104px,
+    width: 352px,
+    height: 610px,
+    layout: {stack: {direction: .column, item-gap: 18px}},
+    overflow: .scroll,
+    padding-top: 6px,
+    children: [newest, older],
+
+    newest = frame : r.december {
+      width: 352px,
+      layout.grid.column-gap: 16px,
+      layout.grid.columns: [168px, 168px],
+      layout.grid.row-gap: 18px,
+
+      glowCard {
+        art {
+          meta: {
+            code: "apps/android/app/src/main/java/as/ason/syncstr/MusicViews.kt#MusicViews.cover"
+          },
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          artist {
+            font-size: 13
+          }
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+        }
+      }
+
+      still {
+        art {
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          artist {
+            font-size: 13
+          }
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+        }
+      }
+
+      relay {
+        art {
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          artist {
+            font-size: 13
+          }
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+        }
+      }
+
+      current {
+        art {
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          artist {
+            font-size: 13
+          }
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+        }
+      }
+    }
+
+    older = frame : r.november {
+      width: 352px,
+      layout.grid.column-gap: 16px,
+      layout.grid.columns: [168px, 168px],
+      layout.grid.row-gap: 18px,
+
+      orbit {
+        art {
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 13
+          }
+        }
+      }
+
+      pool {
+        art {
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 13
+          }
+        }
+      }
+
+      fold {
+        art {
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 13
+          }
+        }
+      }
+
+      bloom {
+        art {
+          height: 168px,
+          corner-radius: 10px
+        }
+
+        credit {
+          layout.stack.item-gap: 2px,
+
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 13
+          }
+        }
+      }
+    }
+  }
+
+  footer = frame {
+    meta: {
+      code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.bottom"
+    },
+    left: 14px,
+    top: 720px,
+    layout: {stack: {direction: .column, item-gap: 6px}},
+    children: [player, tabs],
+
+    player = frame {
+      width: 364px,
+      height: 56px,
+      layout: {stack: {align-items: .center, item-gap: 22px}},
+      fill: p.platform.androidPanel,
+      corner-radius: 30px,
+      padding: [0px, 19px, 0px, 14px],
+      children: [now, pause, next],
+
+      now = frame : r.track {
+        width: 235px,
+        layout.stack.item-gap: 12px,
+
+        cover {
+          width: 34px,
+          height: 34px,
+          corner-radius: 5px
+        }
+
+        info {
+          layout.stack.item-gap: 2px,
+
+          song {
+            font-style: "Bold"
+          }
+        }
+      }
+
+      pause = asset : r.pause {
+        width: 26px,
+        height: 26px
+      }
+
+      next = asset : r.next {
+        width: 26px,
+        height: 26px
+      }
+    }
+
+    tabs = frame {
+      width: 364px,
+      height: 60px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: p.platform.androidPanel,
+      corner-radius: 34px,
+      children: [library, search, prefs],
+
+      library = frame : ui.tab {
+        width: 118px,
+        height: 50px,
+        fill[0].color: p.platform.androidBase,
+
+        label {
+          fill[0].color: p.platform.androidAccent,
+          contents: "ライブラリ",
+          font-size: 11
+        }
+
+        glyph {
+          fill[0].color: p.platform.androidAccent,
+          width: 23px,
+          height: 23px,
+          contents: layers
+        }
+      }
+
+      search = frame : ui.tab {
+        width: 117px,
+        height: 50px,
+
+        label {
+          fill[0].color: c.colors.SecondaryText,
+          contents: "検索",
+          font-size: 11,
+          font-style: "W4"
+        }
+
+        glyph {
+          fill[0].color: c.colors.SecondaryText,
+          width: 23px,
+          height: 23px,
+          contents: lens
+        }
+      }
+
+      prefs = frame : ui.tab {
+        width: 117px,
+        height: 50px,
+
+        label {
+          fill[0].color: c.colors.SecondaryText,
+          font-size: 11,
+          font-style: "W4"
+        }
+
+        glyph {
+          fill[0].color: c.colors.SecondaryText,
+          width: 23px,
+          height: 23px
+        }
+      }
+    }
+  }
+
+  gesture = frame {
+    left: 142px,
+    bottom: 9px,
+    width: 108px,
+    height: 4px,
+    fill: c.colors.PrimaryText,
+    corner-radius: 2px
+  }
+
+  status = frame : android-shell.status {
+    left: 24px,
+    top: 0px
+  }
+}

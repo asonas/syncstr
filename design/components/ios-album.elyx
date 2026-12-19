@@ -1,0 +1,298 @@
+import "design/tokens/colors.elyx" as c
+import "apps/ios/Sources/Assets.xcassets/regen-filled-play.imageset/icon.svg" as playGlyph
+import "apps/ios/Sources/Assets.xcassets/regen-cloud-download.imageset/icon.svg" as cloud
+import "apps/ios/Sources/Assets.xcassets/regen-dots.imageset/icon.svg" as dots
+import "design/assets/album/shuffle.svg" as shuffleGlyph
+import "apps/ios/Sources/Assets.xcassets/regen-layers.imageset/icon.svg" as layers
+import "apps/ios/Sources/Assets.xcassets/regen-settings.imageset/icon.svg" as settings
+import "apps/ios/Sources/Assets.xcassets/regen-search.imageset/icon.svg" as search
+import "apps/ios/Sources/Assets.xcassets/regen-chevron-right.imageset/icon.svg" as chevron
+import "design/assets/album/status.svg" as status
+
+export japanese = text {
+  left: 0px,
+  top: 0px,
+  fill: c.colors.PrimaryText,
+  contents: "再生",
+  font-size: 17,
+  font-family: "Hiragino Sans",
+  font-style: "W4"
+}
+
+export save = frame {
+  meta: {code: "apps/macos/OfflineSaves.swift#OfflineSaveControls"},
+  left: 120px,
+  top: 0px,
+  width: 44px,
+  height: 44px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: glyph,
+
+  glyph = asset {
+    width: 20px,
+    height: 20px,
+    fill: c.colors.AccentColor,
+    contents: cloud
+  }
+}
+
+export actions = frame {
+  left: 0px,
+  top: 100px,
+  layout: {stack: {align-items: .center, item-gap: 20px}},
+  children: [shuffle, play, offline],
+
+  // Static review glyph for Image(systemName: "shuffle").
+  shuffle = frame {
+    meta: {systemName: "shuffle"},
+    width: 44px,
+    height: 44px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: mark,
+
+    mark = asset {
+      width: 24px,
+      height: 24px,
+      fill: c.colors.AccentColor,
+      contents: shuffleGlyph
+    }
+  }
+
+  play = frame {
+    width: 176px,
+    height: 44px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+    },
+    fill: c.colors.ActionAccent,
+    corner-radius: 8px,
+    children: [mark, label],
+
+    mark = asset {
+      width: 24px,
+      height: 24px,
+      fill: .white,
+      contents: playGlyph
+    }
+
+    label = text : japanese {
+      fill[0].color: .white
+    }
+  }
+
+  offline = frame : save {}
+}
+
+export track = frame {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.trackRow"},
+  left: 0px,
+  top: 210px,
+  width: 402px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  padding: [0px, 20px],
+  children: [number, info, menu],
+
+  number = text {
+    width: 24px,
+    fill: c.colors.SecondaryText,
+    contents: "1",
+    font-size: 15,
+    align: .center
+  }
+
+  info = frame {
+    width: 278px,
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .bottom},
+    padding: [8px, 0px],
+    children: [title, artist],
+
+    title = text {
+      fill: c.colors.PrimaryText,
+      contents: "Song",
+      font-size: 16
+    }
+
+    artist = text {
+      fill: c.colors.SecondaryText,
+      contents: "Artist",
+      font-size: 15
+    }
+  }
+
+  menu = frame : save {
+    glyph {
+      contents: dots
+    }
+  }
+}
+
+export navigation = frame {
+  left: 0px,
+  top: 360px,
+  width: 402px,
+  layout: {stack: {direction: .column}},
+  padding: [0px, 20px],
+  children: [bar, back],
+
+  bar = frame {
+    width: 100%,
+    height: 56px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    padding: [0px, 12px, 0px, 28px],
+    children: [time, indicators],
+
+    time = text {
+      fill: c.colors.PrimaryText,
+      contents: "9:41",
+      font-size: 17,
+      font-style: "Bold"
+    }
+
+    indicators = asset {
+      width: 78px,
+      height: 16px,
+      fill: c.colors.PrimaryText,
+      contents: status
+    }
+  }
+
+  back = frame {
+    width: 44px,
+    height: 44px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 22px,
+    children: arrow,
+
+    arrow = asset {
+      width: 24px,
+      height: 24px,
+      transform: [-1, 0, 0, 0, 1, 0],
+      fill: c.colors.PrimaryText,
+      contents: chevron
+    }
+  }
+}
+
+export tab = frame {
+  left: 0px,
+  top: 530px,
+  width: 120px,
+  height: 52px,
+  layout: {
+    stack: {
+      direction: .column,
+      justify-content: .center,
+      align-items: .center,
+      item-gap: 4px
+    }
+  },
+  corner-radius: 28px,
+  children: [glyph, label],
+
+  glyph = asset {
+    width: 24px,
+    height: 24px,
+    fill: c.colors.PrimaryText,
+    contents: settings
+  }
+
+  label = text : japanese {
+    contents: "設定",
+    font-size: 10,
+    font-style: "W6"
+  }
+}
+
+export tabs = frame {
+  left: 0px,
+  top: 650px,
+  width: 402px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 16px}
+  },
+  children: [main, find],
+
+  main = frame {
+    layout: {stack: {}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 32px,
+    padding: 4px,
+    children: [library, prefs],
+
+    library = frame : tab {
+      fill[0].color: c.colors.SurfaceControl,
+
+      label {
+        fill[0].color: c.colors.AccentColor,
+        contents: "ライブラリ"
+      }
+
+      glyph {
+        fill[0].color: c.colors.AccentColor,
+        contents: layers
+      }
+    }
+
+    prefs = frame : tab {}
+  }
+
+  find = frame {
+    width: 60px,
+    height: 60px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 30px,
+    children: lens,
+
+    lens = asset {
+      width: 26px,
+      height: 26px,
+      fill: c.colors.PrimaryText,
+      contents: search
+    }
+  }
+}
+
+export stateRow = frame {
+  left: 0px,
+  top: 800px,
+  width: 576px,
+  layout: {
+    stack: {
+      justify-content: .space-between,
+      align-items: .center,
+      item-gap: 8px
+    }
+  },
+  border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .top},
+  padding: [16px, 0px],
+  children: [summary, controls],
+
+  summary = frame {
+    width: 252px,
+    layout: {
+      stack: {
+        direction: .column,
+        justify-content: .space-between,
+        item-gap: 4px
+      }
+    },
+    children: [statusText, operation],
+
+    statusText = text : japanese {
+      contents: "未保存",
+      font-size: 15,
+      font-style: "W6"
+    }
+
+    operation = text : japanese {
+      contents: "この端末に保存",
+      font-size: 13,
+      fill[0].color: c.colors.SecondaryText
+    }
+  }
+
+  controls = frame : actions {}
+}

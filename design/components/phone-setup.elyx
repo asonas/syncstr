@@ -1,0 +1,272 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "apps/ios/Sources/Assets.xcassets/regen-layers.imageset/icon.svg" as layers
+import "apps/ios/Sources/Assets.xcassets/regen-chevron-right.imageset/icon.svg" as arrow
+import "design/components/phone-library.elyx" as lib
+
+export sheet = frame {
+  left: 0px,
+  top: 0px,
+  width: 402px,
+  height: 874px,
+  fill: c.colors.SurfaceContent,
+  corner-radius: 44px,
+  overflow: .clip,
+  children: [nav, home],
+
+  nav = frame : ui.navigation {
+    left: 0px,
+    top: 0px
+  }
+
+  home = frame {
+    bottom: 8px,
+    width: 134px,
+    height: 5px,
+    fill: c.colors.PrimaryText,
+    corner-radius: 4px
+  }
+}
+
+export primary = frame {
+  left: 500px,
+  top: 0px,
+  width: 362px,
+  height: 56px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: c.colors.ActionAccent,
+  corner-radius: 28px,
+  children: label,
+
+  label = text : ui.japanese {
+    contents: "ホストに接続",
+    font-style: "W6",
+    fill[0].color: .white
+  }
+}
+
+export secondary = frame : primary {
+  left: 500px,
+  top: 120px,
+  fill[0].color: c.colors.SurfaceSidebar,
+
+  label {
+    fill[0].color: c.colors.AccentColor,
+    contents: "サンプルライブラリを試す"
+  }
+}
+
+export heading = text : ui.japanese {
+  left: 500px,
+  top: 240px,
+  width: 362px,
+  contents: "ライブラリに接続",
+  font-size: 29,
+  font-style: "W7",
+  line-height: 1.35,
+  letter-spacing: -3%
+}
+
+export bodyCopy = text : ui.japanese {
+  left: 500px,
+  top: 340px,
+  width: 362px,
+  contents: "音楽を管理しているホストのアドレスを入力してください。",
+  font-size: 16,
+  line-height: 1.55,
+  fill[0].color: c.colors.SecondaryText
+}
+
+export row = frame {
+  left: 500px,
+  top: 470px,
+  width: 330px,
+  height: 46px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .bottom},
+  children: [label, value],
+
+  label = text : ui.japanese {
+    contents: "使用量",
+    font-size: 16
+  }
+
+  value = text : ui.japanese {
+    contents: "2.4 GB",
+    font-size: 15,
+    fill[0].color: c.colors.SecondaryText
+  }
+}
+
+export section = frame {
+  left: 500px,
+  top: 580px,
+  width: 362px,
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [caption, panel],
+
+  caption = text : ui.japanese {
+    contents: "ライブラリ",
+    font-size: 16,
+    font-style: "W6"
+  }
+
+  panel = frame {
+    width: 362px,
+    layout: {stack: {direction: .column}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 18px,
+    padding: [0px, 16px]
+  }
+}
+
+export identity = frame {
+  left: 500px,
+  top: 700px,
+  width: 330px,
+  height: 84px,
+  layout: {stack: {align-items: .center, item-gap: 16px}},
+  children: [mark, info],
+
+  mark = frame {
+    width: 48px,
+    height: 48px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.colors.ActionAccent,
+    corner-radius: 13px,
+    children: glyph,
+
+    glyph = asset {
+      width: 26px,
+      height: 26px,
+      fill: .white,
+      contents: layers
+    }
+  }
+
+  info = frame {
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    children: [name, address],
+
+    name = text {
+      fill: c.colors.PrimaryText,
+      contents: "Studio Library",
+      font-size: 19,
+      font-style: "Bold"
+    }
+
+    address = text {
+      fill: c.colors.SecondaryText,
+      contents: "music.example.ts.net",
+      font-size: 15
+    }
+  }
+}
+
+export settingsPage = frame : lib.browse {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.settings"},
+  left: 960px,
+  top: 0px,
+  overrides: [insert(returnLink, after = lib.browse.tabs)],
+
+  tabs {
+    main {
+      prefs {
+        fill[0].color: c.colors.SurfaceControl,
+
+        label {
+          fill[0].color: c.colors.AccentColor
+        }
+
+        glyph {
+          fill[0].color: c.colors.AccentColor
+        }
+      }
+
+      library {
+        fill[0].color: c.colors.SurfaceSidebar,
+
+        label {
+          fill[0].color: c.colors.PrimaryText
+        }
+
+        glyph {
+          fill[0].color: c.colors.PrimaryText
+        }
+      }
+    }
+  }
+
+  scroll {
+    top: 134px,
+    height: 574px,
+    layout.stack.item-gap: 24px
+  }
+
+  title {
+    top: 65px,
+    contents: "設定"
+  }
+
+  nav {
+    back {
+      display: .none
+    }
+  }
+
+  returnLink = text : ui.japanese {
+    top: 77px,
+    right: 20px,
+    contents: "ライブラリへ戻る",
+    font-size: 15,
+    fill[0].color: c.colors.AccentColor
+  }
+}
+
+export action = frame : row {
+  left: 1440px,
+  top: 0px,
+
+  label {
+    fill[0].color: c.colors.AccentColor,
+    contents: "ライブラリを更新"
+  }
+
+  value {
+    display: .none
+  }
+}
+
+export disclosure = frame : row {
+  left: 1440px,
+  top: 120px,
+  overrides: [insert(chevron, after = row.value)],
+
+  value {
+    display: .none
+  }
+
+  label {
+    contents: "再生診断"
+  }
+
+  chevron = asset {
+    width: 18px,
+    height: 18px,
+    fill: c.colors.SecondaryText,
+    contents: arrow
+  }
+}
+
+export danger = frame : action {
+  left: 1440px,
+  top: 240px,
+  border[0].color: c.colors.SurfaceSidebar,
+  border[0].sides: .nil,
+  border[0].width: 0px,
+
+  label {
+    fill[0].color: rgb(80%, 18.8235%, 21.1765%),
+    contents: "接続を解除"
+  }
+}

@@ -1,0 +1,520 @@
+import "design/components/playback.elyx" as p
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "design/assets/album/afterglow.jpg" as glow
+import "design/assets/album/current.jpg" as sea
+import "design/assets/album/relay.jpg" as red
+import "design/assets/album/still.jpg" as hills
+import "design/assets/album/orbit.jpg" as orbit
+import "design/assets/album/pool.jpg" as pool
+import "design/assets/album/fold.jpg" as fold
+import "design/assets/album/bloom.jpg" as bloom
+import "apps/macos/Assets.xcassets/regen-filled-pause.imageset/icon.svg" as pauseArt
+import "apps/macos/Assets.xcassets/regen-filled-skip-back.imageset/icon.svg" as prevArt
+import "apps/macos/Assets.xcassets/regen-filled-skip-forward.imageset/icon.svg" as nextArt
+import "design/components/phone-library.elyx" as lib
+import "design/screens/android-recently-added.elyx" as mobile
+import "design/tokens/recent.elyx" as t
+import "design/blocks/desktop-library.elyx" as b
+
+albums = frame : mobile.recentlyAdded {
+  left: 0px,
+  top: 0px,
+
+  footer {
+    player {
+      now {
+        connections[0].target: fullPlayer
+      }
+    }
+  }
+
+  scroll {
+    overrides: [insert(grid, after = mobile.recentlyAdded.scroll.older)],
+
+    older {
+      display: .none
+    }
+
+    newest {
+      display: .none
+    }
+  }
+
+  bar {
+    title {
+      contents: "アルバム"
+    }
+  }
+
+  grid = frame : b.collection {
+    width: 352px,
+    layout.grid.column-gap: 16px,
+    layout.grid.columns: [168px, 168px],
+    layout.grid.row-gap: 20px,
+
+    a {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+
+    b {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+
+    d {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+
+    e {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+
+    f {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+
+    g {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+
+    h {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+
+    i {
+      width: 168px,
+
+      cover {
+        height: 168px
+      }
+    }
+  }
+}
+
+artists = frame : mobile.recentlyAdded {
+  left: 480px,
+  top: 0px,
+
+  footer {
+    player {
+      now {
+        connections[0].target: fullPlayer
+      }
+    }
+  }
+
+  scroll {
+    overrides: [
+      insert(lila, after = mobile.recentlyAdded.scroll.older),
+      insert(mira, after = lila),
+      insert(motif, after = mira),
+      insert(nell, after = motif),
+      insert(orris, after = nell),
+      insert(parallel, after = orris),
+      insert(sundials, after = parallel),
+      insert(yuna, after = sundials)
+    ],
+    meta: {
+      code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.render"
+    },
+
+    older {
+      display: .none
+    }
+
+    newest {
+      display: .none
+    }
+
+    layout.stack.item-gap: 0
+  }
+
+  bar {
+    title {
+      contents: "アーティスト"
+    }
+  }
+
+  lila = frame : lib.musician {
+    width: 352px,
+
+    cover {
+      fill[0].image.ref: bloom
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Lila Moss"
+        }
+
+        subtitle {
+          contents: "2アルバム"
+        }
+      }
+    }
+  }
+
+  mira = frame : lib.musician {
+    width: 352px
+  }
+
+  motif = frame : lib.musician {
+    width: 352px,
+
+    cover {
+      fill[0].image.ref: fold
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Motif"
+        }
+
+        subtitle {
+          contents: "1アルバム"
+        }
+      }
+    }
+  }
+
+  nell = frame : lib.musician {
+    width: 352px,
+
+    cover {
+      fill[0].image.ref: hills
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Nell Arbor"
+        }
+
+        subtitle {
+          contents: "4アルバム"
+        }
+      }
+    }
+  }
+
+  orris = frame : lib.musician {
+    width: 352px,
+
+    cover {
+      fill[0].image.ref: sea
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Orris"
+        }
+
+        subtitle {
+          contents: "2アルバム"
+        }
+      }
+    }
+  }
+
+  parallel = frame : lib.musician {
+    width: 352px,
+
+    cover {
+      fill[0].image.ref: red
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Parallel Club"
+        }
+
+        subtitle {
+          contents: "5アルバム"
+        }
+      }
+    }
+  }
+
+  sundials = frame : lib.musician {
+    width: 352px,
+
+    cover {
+      fill[0].image.ref: pool
+    }
+
+    detail {
+      info {
+        name {
+          contents: "The Sundials"
+        }
+
+        subtitle {
+          contents: "2アルバム"
+        }
+      }
+    }
+  }
+
+  yuna = frame : lib.musician {
+    width: 352px,
+
+    cover {
+      fill[0].image.ref: orbit
+    }
+
+    detail {
+      info {
+        name {
+          contents: "Yuna 7"
+        }
+      }
+    }
+  }
+}
+
+fullPlayer = frame : mobile.recentlyAdded {
+  meta: {
+    code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.playerPage"
+  },
+  left: 960px,
+  top: 0px,
+  overrides: [
+    insert(art, after = mobile.recentlyAdded.gesture),
+    insert(name, after = art),
+    insert(artist, after = name),
+    insert(seek, after = artist),
+    insert(times, after = seek),
+    insert(transport, after = times),
+    insert(modes, after = transport),
+    insert(queue, after = modes)
+  ],
+
+  footer {
+    display: .none
+  }
+
+  scroll {
+    display: .none
+  }
+
+  bar {
+    title {
+      contents: "Late Night Radio"
+    }
+  }
+
+  art = shape {
+    top: 106px,
+    width: 300px,
+    height: 300px,
+    fill: {image: {ref: glow}},
+    type: .rect,
+    corner-radius: 16px
+  }
+
+  name = text {
+    top: 422px,
+    fill: c.colors.PrimaryText,
+    contents: "Violet Hour",
+    font-size: 24,
+    font-style: "Bold"
+  }
+
+  artist = text {
+    top: 456px,
+    fill: t.platform.androidAccent,
+    contents: "Mira Vale",
+    font-size: 16
+  }
+
+  seek = frame : p.slider {
+    top: 500px,
+    width: 340px,
+
+    thumb {
+      left: 112px
+    }
+  }
+
+  times = frame {
+    top: 519px,
+    width: 340px,
+    layout: {stack: {justify-content: .space-between}},
+    children: [elapsed, remaining],
+
+    elapsed = text {
+      fill: c.colors.SecondaryText,
+      contents: "1:24",
+      font-size: 13
+    }
+
+    remaining = text {
+      fill: c.colors.SecondaryText,
+      contents: "−2:36",
+      font-size: 13
+    }
+  }
+
+  transport = frame {
+    top: 551px,
+    layout: {stack: {align-items: .center, item-gap: 32px}},
+    children: [back, toggle, next],
+
+    back = frame : p.control {
+      width: 54px,
+      height: 54px,
+
+      glyph {
+        width: 32px,
+        height: 32px,
+        contents: prevArt
+      }
+    }
+
+    toggle = frame : p.control {
+      width: 76px,
+      height: 76px,
+      fill[0].color: c.colors.ActionAccent,
+
+      glyph {
+        fill[0].color: .white,
+        width: 42px,
+        height: 42px,
+        contents: pauseArt
+      }
+    }
+
+    next = frame : p.control {
+      width: 54px,
+      height: 54px,
+
+      glyph {
+        width: 32px,
+        height: 32px,
+        contents: nextArt
+      }
+    }
+  }
+
+  modes = frame {
+    top: 647px,
+    layout: {stack: {item-gap: 12px}},
+    children: [shuffle, repeatBtn],
+
+    shuffle = frame {
+      width: 170px,
+      height: 44px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: t.platform.androidPanel,
+      corner-radius: 22px,
+      children: label,
+
+      label = text : ui.japanese {
+        contents: "シャッフル",
+        font-size: 14
+      }
+    }
+
+    repeatBtn = frame {
+      width: 170px,
+      height: 44px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: opacity(t.platform.androidAccent, 12%),
+      corner-radius: 22px,
+      children: label,
+
+      label = text : ui.japanese {
+        contents: "リピート：すべて",
+        font-size: 14,
+        fill[0].color: t.platform.androidAccent
+      }
+    }
+  }
+
+  queue = frame {
+    top: 718px,
+    width: 352px,
+    height: 105px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    overflow: .scroll,
+    children: [heading, current, next],
+
+    heading = text : ui.japanese {
+      contents: "再生キュー",
+      font-size: 19,
+      font-style: "W6"
+    }
+
+    current = frame : p.currentItem {
+      width: 352px,
+
+      more {
+        display: .none
+      }
+    }
+
+    next = frame : p.queueItem {
+      width: 352px,
+
+      track {
+        cover {
+          fill[0].image.ref: orbit
+        }
+
+        info {
+          song {
+            contents: "Low Orbit"
+          }
+
+          artist {
+            contents: "Yuna 7"
+          }
+        }
+      }
+
+      more {
+        display: .none
+      }
+
+      index {
+        contents: "4"
+      }
+
+      time {
+        contents: "3:28"
+      }
+    }
+  }
+}

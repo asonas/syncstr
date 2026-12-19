@@ -1,0 +1,414 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/phone-setup.elyx" as phone
+import "design/blocks/desktop-setup.elyx" as s
+
+general = frame : s.preferences {
+  left: 0px,
+  top: 0px,
+  height: 360px,
+
+  body {
+    overrides: [
+      insert(appearance, after = .nil),
+      insert(support, after = appearance),
+      insert(about, after = support)
+    ]
+  }
+
+  tabs {
+    advanced {
+      connections[0].target: ::advanced
+    }
+
+    storage {
+      connections[0].target: ::storage
+    }
+
+    library {
+      connections[0].target: ::library
+    }
+
+    general {
+      fill[0].color: c.colors.SurfaceControl,
+
+      label {
+        fill[0].color: c.colors.AccentColor
+      }
+
+      glyph {
+        fill[0].color: c.colors.AccentColor
+      }
+    }
+  }
+
+  appearance = frame : s.panel {
+    overrides: [insert(theme, after = .nil)]
+  }
+
+  support = frame : s.panel {
+    overrides: [insert(help, after = .nil), insert(privacy, after = help)]
+  }
+
+  about = frame : s.panel {
+    overrides: [insert(version, after = .nil)]
+  }
+
+  theme = frame : s.line {
+    height: 50px,
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    value {
+      contents: "システムに合わせる  ﹀"
+    }
+
+    label {
+      contents: "外観"
+    }
+  }
+
+  help = frame : s.line {
+    value {
+      fill[0].color: c.colors.AccentColor,
+      contents: "↗"
+    }
+
+    label {
+      fill[0].color: c.colors.AccentColor,
+      contents: "サポート・お問い合わせ"
+    }
+  }
+
+  privacy = frame : s.line {
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    value {
+      fill[0].color: c.colors.AccentColor,
+      contents: "↗"
+    }
+
+    label {
+      fill[0].color: c.colors.AccentColor,
+      contents: "プライバシーポリシー"
+    }
+  }
+
+  version = frame : s.line {
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    value {
+      contents: "1.0 (42)"
+    }
+
+    label {
+      contents: "バージョン"
+    }
+  }
+}
+
+library = frame : s.preferences {
+  left: 680px,
+  top: 0px,
+  height: 442px,
+
+  body {
+    overrides: [insert(host, after = .nil), insert(actions, after = host)]
+  }
+
+  tabs {
+    advanced {
+      connections[0].target: ::advanced
+    }
+
+    storage {
+      connections[0].target: ::storage
+    }
+
+    library {
+      fill[0].color: c.colors.SurfaceControl,
+
+      label {
+        fill[0].color: c.colors.AccentColor
+      }
+
+      glyph {
+        fill[0].color: c.colors.AccentColor
+      }
+    }
+
+    general {
+      connections[0].target: ::general
+    }
+  }
+
+  host = frame : s.hostPanel {
+    overrides: [
+      insert(last, after = s.hostPanel.tracks),
+      insert(refresh, after = last),
+      insert(manage, after = refresh)
+    ],
+
+    tracks {
+      border[0].color: c.colors.SubtleSeparator,
+      border[0].width: 0.5px,
+      border[0].sides: .bottom
+    }
+  }
+
+  actions = frame {
+    width: 520px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [folder, done],
+
+    folder = text : s.link {
+      contents: "フォルダを選ぶ…"
+    }
+
+    done = frame : s.button {
+      width: 96px,
+      height: 32px,
+
+      label {
+        contents: "完了"
+      }
+    }
+  }
+
+  last = frame : s.line {
+    label {
+      contents: "最終更新"
+    }
+
+    value {
+      contents: "5分前"
+    }
+  }
+
+  refresh = frame : s.line {
+    label {
+      fill[0].color: c.colors.AccentColor,
+      contents: "ライブラリを更新"
+    }
+
+    value {
+      display: .none
+    }
+  }
+
+  manage = frame : s.line {
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    value {
+      fill[0].color: rgb(78.0392%, 17.6471%, 21.1765%),
+      contents: "接続を解除…"
+    }
+
+    label {
+      fill[0].color: c.colors.AccentColor,
+      contents: "ホストを変更…"
+    }
+  }
+}
+
+storage = frame : s.preferences {
+  left: 0px,
+  top: 552px,
+
+  body {
+    overrides: [
+      insert(savedTitle, after = .nil),
+      insert(saved, after = savedTitle),
+      insert(cacheTitle, after = saved),
+      insert(cache, after = cacheTitle)
+    ]
+  }
+
+  tabs {
+    advanced {
+      connections[0].target: ::advanced
+    }
+
+    storage {
+      fill[0].color: c.colors.SurfaceControl,
+
+      label {
+        fill[0].color: c.colors.AccentColor
+      }
+
+      glyph {
+        fill[0].color: c.colors.AccentColor
+      }
+    }
+
+    library {
+      connections[0].target: ::library
+    }
+
+    general {
+      connections[0].target: ::general
+    }
+  }
+
+  savedTitle = text : s.caption {}
+
+  saved = frame : s.panel {
+    overrides: [insert(usage, after = .nil), insert(clear, after = usage)]
+  }
+
+  cacheTitle = text : s.caption {
+    contents: "再生キャッシュ"
+  }
+
+  cache = frame : s.panel {
+    overrides: [
+      insert(limit, after = .nil),
+      insert(used, after = limit),
+      insert(purge, after = used)
+    ]
+  }
+
+  usage = frame : s.line {
+    value {
+      contents: "6.8 GB"
+    }
+  }
+
+  clear = frame : s.line {
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    label {
+      fill[0].color: rgb(78.0392%, 17.6471%, 21.1765%),
+      contents: "保存した音楽をすべて削除…"
+    }
+
+    value {
+      display: .none
+    }
+  }
+
+  limit = frame : s.line {
+    label {
+      contents: "上限"
+    }
+
+    value {
+      contents: "4 GB　　 −　│　＋"
+    }
+  }
+
+  used = frame : s.line {
+    value {
+      contents: "1.2 GB"
+    }
+  }
+
+  purge = frame : s.line {
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    label {
+      fill[0].color: c.colors.AccentColor,
+      contents: "キャッシュを消去"
+    }
+
+    value {
+      display: .none
+    }
+  }
+}
+
+advanced = frame : s.preferences {
+  left: 680px,
+  top: 552px,
+  height: 360px,
+
+  body {
+    overrides: [
+      insert(heading, after = .nil),
+      insert(records, after = heading),
+      insert(notice, after = records)
+    ]
+  }
+
+  tabs {
+    advanced {
+      fill[0].color: c.colors.SurfaceControl,
+
+      label {
+        fill[0].color: c.colors.AccentColor
+      }
+
+      glyph {
+        fill[0].color: c.colors.AccentColor
+      }
+    }
+
+    storage {
+      connections[0].target: ::storage
+    }
+
+    library {
+      connections[0].target: ::library
+    }
+
+    general {
+      connections[0].target: ::general
+    }
+  }
+
+  heading = text : s.caption {
+    contents: "再生診断"
+  }
+
+  records = frame : s.panel {
+    meta: {code: "apps/macos/PlaybackDiagnostics.swift#PlaybackDiagnosticList"},
+    overrides: [insert(recent, after = .nil), insert(previous, after = recent)]
+  }
+
+  notice = text : phone.bodyCopy {
+    width: 520px,
+    contents: "コピーした記録には曲名と端末の識別情報が含まれます。",
+    font-size: 13
+  }
+
+  recent = frame : s.line {
+    height: 64px,
+
+    value {
+      fill[0].color: c.colors.AccentColor,
+      contents: "コピー"
+    }
+
+    label {
+      contents: "Violet Hour\n今日  9:40 ・ 再生開始",
+      line-height: 1.4
+    }
+  }
+
+  previous = frame : s.line {
+    height: 64px,
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    value {
+      fill[0].color: c.colors.AccentColor,
+      contents: "コピー"
+    }
+
+    label {
+      contents: "Still Places\n今日  9:35 ・ 再生開始",
+      line-height: 1.4
+    }
+  }
+}

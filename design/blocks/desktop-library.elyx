@@ -1,0 +1,581 @@
+import "design/components/playback.elyx" as p
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "design/assets/album/shuffle.svg" as shuffle
+import "design/assets/album/afterglow.jpg" as glow
+import "design/assets/album/current.jpg" as sea
+import "design/assets/album/relay.jpg" as red
+import "design/assets/album/still.jpg" as hills
+import "design/assets/album/orbit.jpg" as orbit
+import "design/assets/album/pool.jpg" as pool
+import "design/assets/album/fold.jpg" as fold
+import "design/assets/album/bloom.jpg" as bloom
+import "apps/macos/Assets.xcassets/regen-filled-play.imageset/icon.svg" as play
+import "design/components/phone-library.elyx" as lib
+import "apps/macos/Assets.xcassets/regen-cloud-download.imageset/icon.svg" as save
+
+card = frame : lib.tile {
+  left: 0px,
+  top: 0px,
+  width: 200px,
+
+  cover {
+    height: 200px
+  }
+
+  credit {
+    album {
+      font-size: 15
+    }
+
+    artist {
+      font-size: 13
+    }
+  }
+}
+
+export collection = frame {
+  left: 704px,
+  top: 0px,
+  width: 860px,
+  layout: {
+    grid: {
+      columns: [200px, 200px, 200px, 200px],
+      column-gap: 20px,
+      row-gap: 32px
+    }
+  },
+  children: [a, b, d, e, f, g, h, i],
+
+  a = frame : card {}
+
+  b = frame : card {
+    cover {
+      fill[0].image.ref: fold
+    }
+
+    credit {
+      album {
+        contents: "Fold"
+      }
+
+      artist {
+        contents: "Motif"
+      }
+    }
+  }
+
+  d = frame : card {
+    cover {
+      fill[0].image.ref: bloom
+    }
+
+    credit {
+      album {
+        contents: "Night Bloom"
+      }
+
+      artist {
+        contents: "Lila Moss"
+      }
+    }
+  }
+
+  e = frame : card {
+    cover {
+      fill[0].image.ref: orbit
+    }
+
+    credit {
+      album {
+        contents: "Orbital"
+      }
+
+      artist {
+        contents: "Yuna 7"
+      }
+    }
+  }
+
+  f = frame : card {
+    cover {
+      fill[0].image.ref: pool
+    }
+
+    credit {
+      album {
+        contents: "Poolside"
+      }
+
+      artist {
+        contents: "The Sundials"
+      }
+    }
+  }
+
+  g = frame : card {
+    cover {
+      fill[0].image.ref: red
+    }
+
+    credit {
+      album {
+        contents: "Relay"
+      }
+
+      artist {
+        contents: "Parallel Club"
+      }
+    }
+  }
+
+  h = frame : card {
+    cover {
+      fill[0].image.ref: hills
+    }
+
+    credit {
+      album {
+        contents: "Still Places"
+      }
+
+      artist {
+        contents: "Nell Arbor"
+      }
+    }
+  }
+
+  i = frame : card {
+    cover {
+      fill[0].image.ref: sea
+    }
+
+    credit {
+      album {
+        contents: "Undercurrent"
+      }
+
+      artist {
+        contents: "Orris"
+      }
+    }
+  }
+}
+
+artist = frame : lib.musician {
+  left: 0px,
+  top: 340px,
+  width: 284px,
+  height: 52px,
+  corner-radius: 8px,
+  padding-top: 0px,
+  padding-left: 8px,
+  padding-bottom: 0px,
+  padding-right: 8px,
+  layout.stack.item-gap: 8px,
+
+  detail {
+    border[0].color: c.colors.SurfaceContent,
+    border[0].width: 0px,
+
+    chevron {
+      display: .none
+    }
+
+    info {
+      subtitle {
+        display: .none
+      }
+
+      name {
+        font-size: 14
+      }
+    }
+
+    border[0].sides: .nil
+  }
+
+  cover {
+    width: 36px,
+    height: 36px
+  }
+}
+
+song = frame : p.queueItem {
+  left: 0px,
+  top: 480px,
+  width: 560px,
+  height: 48px,
+
+  track {
+    cover {
+      display: .none
+    }
+
+    info {
+      artist {
+        display: .none
+      }
+
+      song {
+        font-size: 14,
+        font-style: "Regular"
+      }
+    }
+  }
+}
+
+export artists = frame {
+  left: 0px,
+  top: 660px,
+  width: 924px,
+  height: 660px,
+  children: [names, detail],
+
+  names = frame {
+    left: 0px,
+    top: 0px,
+    width: 300px,
+    height: 100%,
+    layout: {stack: {direction: .column}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .right},
+    padding: 8px,
+    children: [lila, mira, motif, nell, orris, parallel, sundials, yuna],
+
+    lila = frame : artist {
+      cover {
+        fill[0].image.ref: bloom
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Lila Moss"
+          }
+        }
+      }
+    }
+
+    mira = frame : artist {
+      fill[0].color: c.colors.ActionAccent,
+
+      detail {
+        info {
+          name {
+            fill[0].color: .white
+          }
+        }
+      }
+    }
+
+    motif = frame : artist {
+      cover {
+        fill[0].image.ref: fold
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Motif"
+          }
+        }
+      }
+    }
+
+    nell = frame : artist {
+      cover {
+        fill[0].image.ref: hills
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Nell Arbor"
+          }
+        }
+      }
+    }
+
+    orris = frame : artist {
+      cover {
+        fill[0].image.ref: sea
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Orris"
+          }
+        }
+      }
+    }
+
+    parallel = frame : artist {
+      cover {
+        fill[0].image.ref: red
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Parallel Club"
+          }
+        }
+      }
+    }
+
+    sundials = frame : artist {
+      cover {
+        fill[0].image.ref: pool
+      }
+
+      detail {
+        info {
+          name {
+            contents: "The Sundials"
+          }
+        }
+      }
+    }
+
+    yuna = frame : artist {
+      cover {
+        fill[0].image.ref: orbit
+      }
+
+      detail {
+        info {
+          name {
+            contents: "Yuna 7"
+          }
+        }
+      }
+    }
+  }
+
+  detail = frame {
+    left: 332px,
+    top: 24px,
+    width: 560px,
+    layout: {stack: {direction: .column, item-gap: 20px}},
+    children: [name, album, tracks],
+
+    name = text {
+      fill: c.colors.PrimaryText,
+      contents: "Mira Vale",
+      font-size: 30,
+      font-style: "Bold"
+    }
+
+    album = frame {
+      layout: {stack: {align-items: .end, item-gap: 20px}},
+      children: [art, info],
+
+      art = shape {
+        width: 184px,
+        height: 184px,
+        fill: {image: {ref: glow}},
+        border: {color: c.colors.SubtleSeparator, width: 0.5px},
+        type: .rect,
+        corner-radius: 10px
+      }
+
+      info = frame {
+        layout: {stack: {direction: .column, item-gap: 32px}},
+        children: [credit, actions],
+
+        credit = frame {
+          layout: {stack: {direction: .column, item-gap: 4px}},
+          children: [title, count],
+
+          title = text {
+            fill: c.colors.PrimaryText,
+            contents: "Afterglow",
+            font-size: 23,
+            font-style: "Bold"
+          }
+
+          count = text : ui.japanese {
+            contents: "7曲",
+            font-size: 14,
+            fill[0].color: c.colors.SecondaryText
+          }
+        }
+
+        actions = frame {
+          layout: {stack: {item-gap: 8px}},
+          children: [random, start, download],
+
+          random = frame : p.control {
+            glyph {
+              contents: shuffle
+            }
+          }
+
+          start = frame {
+            width: 112px,
+            height: 36px,
+            layout: {
+              stack: {
+                justify-content: .center,
+                align-items: .center,
+                item-gap: 8px
+              }
+            },
+            fill: c.colors.ActionAccent,
+            corner-radius: 20px,
+            children: [glyph, label],
+
+            glyph = asset {
+              width: 18px,
+              height: 18px,
+              fill: .white,
+              contents: play
+            }
+
+            label = text : ui.japanese {
+              font-size: 14,
+              fill[0].color: .white
+            }
+          }
+
+          download = frame : p.control {
+            glyph {
+              contents: save
+            }
+          }
+        }
+      }
+    }
+
+    tracks = frame {
+      layout: {stack: {direction: .column}},
+      children: [one, two, three, four, five, six, seven],
+
+      one = frame : song {
+        track {
+          info {
+            song {
+              contents: "First Light"
+            }
+          }
+        }
+
+        time {
+          contents: "3:17"
+        }
+      }
+
+      two = frame : p.currentItem {
+        width: 560px,
+        height: 48px,
+
+        track {
+          cover {
+            display: .none
+          }
+
+          info {
+            artist {
+              display: .none
+            }
+
+            song {
+              font-size: 14
+            }
+          }
+        }
+      }
+
+      three = frame : song {
+        index {
+          contents: "3"
+        }
+
+        track {
+          info {
+            song {
+              contents: "Highlands"
+            }
+          }
+        }
+
+        time {
+          contents: "4:12"
+        }
+      }
+
+      four = frame : song {
+        index {
+          contents: "4"
+        }
+
+        track {
+          info {
+            song {
+              contents: "Golden Field"
+            }
+          }
+        }
+
+        time {
+          contents: "3:36"
+        }
+      }
+
+      five = frame : song {
+        index {
+          contents: "5"
+        }
+
+        track {
+          info {
+            song {
+              contents: "Fading Light"
+            }
+          }
+        }
+
+        time {
+          contents: "3:51"
+        }
+      }
+
+      six = frame : song {
+        index {
+          contents: "6"
+        }
+
+        track {
+          info {
+            song {
+              contents: "Velvet Sky"
+            }
+          }
+        }
+
+        time {
+          contents: "5:03"
+        }
+      }
+
+      seven = frame : song {
+        index {
+          contents: "7"
+        }
+
+        track {
+          info {
+            song {
+              contents: "Home Again"
+            }
+          }
+        }
+
+        time {
+          contents: "4:18"
+        }
+      }
+    }
+  }
+}

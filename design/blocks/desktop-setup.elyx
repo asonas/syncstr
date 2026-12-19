@@ -1,0 +1,524 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "apps/macos/Assets.xcassets/regen-layers.imageset/icon.svg" as layers
+import "design/components/phone-setup.elyx" as s
+import "apps/ios/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" as logo
+import "apps/macos/Assets.xcassets/regen-folder.imageset/icon.svg" as folder
+import "design/components/sleeves.elyx" as covers
+import "apps/macos/Assets.xcassets/regen-activity.imageset/icon.svg" as pulse
+import "design/assets/headless/disk.svg" as disk
+
+export lights = frame {
+  left: 0px,
+  top: -100px,
+  layout: {stack: {item-gap: 8px}},
+  children: [red, yellow, green],
+
+  red = shape {
+    width: 12px,
+    height: 12px,
+    fill: rgb(100%, 37.2549%, 34.1176%),
+    type: .ellipse
+  }
+
+  yellow = shape {
+    width: 12px,
+    height: 12px,
+    fill: rgb(99.6078%, 73.7255%, 18.0392%),
+    type: .ellipse
+  }
+
+  green = shape {
+    width: 12px,
+    height: 12px,
+    fill: rgb(15.6863%, 78.4314%, 25.098%),
+    type: .ellipse
+  }
+}
+
+export button = frame : s.primary {
+  left: 160px,
+  top: -100px,
+  width: 152px,
+  height: 38px,
+
+  label {
+    font-size: 14,
+    font-style: "W6"
+  }
+}
+
+export link = text : ui.japanese {
+  left: 408px,
+  top: -100px,
+  contents: "別の端末のライブラリに接続…",
+  font-size: 14,
+  fill[0].color: c.colors.AccentColor
+}
+
+export window = frame {
+  left: 0px,
+  top: 0px,
+  width: 840px,
+  height: 540px,
+  fill: c.colors.SurfaceContent,
+  corner-radius: 16px,
+  overflow: .clip,
+  children: [visual, traffic],
+
+  visual = frame {
+    left: 0px,
+    top: 0px,
+    width: 372px,
+    height: 100%,
+    fill: c.colors.SurfaceSidebar,
+    overflow: .clip,
+    children: [brand, records],
+
+    brand = frame {
+      top: 111px,
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [mark, name],
+
+      mark = shape {
+        width: 36px,
+        height: 36px,
+        fill: {image: {ref: logo}},
+        type: .rect,
+        corner-radius: 9px
+      }
+
+      name = text {
+        fill: c.colors.PrimaryText,
+        contents: "Syncstr",
+        font-size: 25,
+        font-style: "Bold",
+        letter-spacing: -3%
+      }
+    }
+
+    records = frame : covers.collection {
+      left: -15px,
+      top: 207px,
+      transform: [0.77, 0, 46, 0, 0.77, 0],
+
+      center {
+        border[0].color: c.colors.SurfaceSidebar
+      }
+    }
+  }
+
+  traffic = frame : lights {
+    left: 20px,
+    top: 18px
+  }
+}
+
+export welcome = frame {
+  left: 1020px,
+  top: 0px,
+  width: 372px,
+  layout: {stack: {direction: .column, item-gap: 16px}},
+  children: [heading, copy, actions],
+
+  heading = text : s.heading {
+    width: 372px,
+    contents: "このMacの音楽を聴く",
+    font-size: 26
+  }
+
+  copy = text : s.bodyCopy {
+    width: 372px,
+    contents: "フォルダを選ぶと、曲がアルバムやアーティストごとに並びます。元のファイルは移動もコピーもしません。",
+    font-size: 15
+  }
+
+  actions = frame {
+    layout: {stack: {direction: .column, item-gap: 20px}},
+    padding-top: 16px,
+    children: [choose, remote],
+
+    choose = frame : button {
+      width: 200px,
+
+      label {
+        contents: "フォルダを選ぶ…"
+      }
+    }
+
+    remote = text : link {}
+  }
+}
+
+export scan = frame {
+  left: 1500px,
+  top: 0px,
+  width: 372px,
+  layout: {stack: {direction: .column, item-gap: 20px}},
+  children: [heading, source, progress, foot],
+
+  heading = text : s.heading {
+    width: 372px,
+    contents: "曲を読み込んでいます",
+    font-size: 24
+  }
+
+  source = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [glyph, label],
+
+    glyph = asset {
+      width: 22px,
+      height: 22px,
+      fill: c.colors.AccentColor,
+      contents: folder
+    }
+
+    label = text {
+      fill: c.colors.PrimaryText,
+      contents: "Music",
+      font-size: 16
+    }
+  }
+
+  progress = frame {
+    width: 372px,
+    height: 6px,
+    fill: c.colors.SurfaceControl,
+    corner-radius: 3px,
+    children: done,
+
+    done = frame {
+      left: 0px,
+      width: 60%,
+      height: 100%,
+      fill: c.colors.AccentColor,
+      corner-radius: 3px
+    }
+  }
+
+  foot = frame {
+    width: 372px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    children: [count, cancel],
+
+    count = text : ui.japanese {
+      contents: "749 / 1,248 曲",
+      font-size: 14,
+      fill[0].color: c.colors.SecondaryText
+    }
+
+    cancel = frame : button {
+      width: 112px,
+      fill[0].color: c.colors.SurfaceControl,
+
+      label {
+        fill[0].color: c.colors.PrimaryText,
+        contents: "キャンセル"
+      }
+    }
+  }
+}
+
+export address = frame {
+  left: 1020px,
+  top: 390px,
+  width: 372px,
+  layout: {stack: {direction: .column, item-gap: 16px}},
+  children: [heading, copy, field, help, actions],
+
+  heading = text : s.heading {
+    width: 372px,
+    contents: "ライブラリに接続",
+    font-size: 25
+  }
+
+  copy = text : s.bodyCopy {
+    width: 372px,
+    contents: "音楽を管理する端末のアドレスを入力します。",
+    font-size: 15
+  }
+
+  field = frame {
+    width: 372px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [caption, input],
+
+    caption = text : ui.japanese {
+      contents: "ホストのアドレス",
+      font-size: 13,
+      fill[0].color: c.colors.SecondaryText
+    }
+
+    input = frame {
+      width: 372px,
+      height: 40px,
+      layout: {stack: {align-items: .center}},
+      fill: c.colors.SurfaceSidebar,
+      border: c.colors.SubtleSeparator,
+      corner-radius: 8px,
+      padding: [0px, 16px],
+      children: value,
+
+      value = text {
+        fill: c.colors.PrimaryText,
+        contents: "music.example.ts.net",
+        font-size: 15
+      }
+    }
+  }
+
+  help = text : link {
+    contents: "別の端末のライブラリを開く方法"
+  }
+
+  actions = frame {
+    width: 372px,
+    layout: {stack: {justify-content: .end, item-gap: 8px}},
+    padding-top: 16px,
+    children: [cancel, read],
+
+    cancel = frame : button {
+      width: 112px,
+      fill[0].color: c.colors.SurfaceControl,
+
+      label {
+        fill[0].color: c.colors.PrimaryText,
+        contents: "キャンセル"
+      }
+    }
+
+    read = frame : button {
+      label {
+        contents: "ライブラリを確認"
+      }
+    }
+  }
+}
+
+export confirm = frame {
+  left: 1500px,
+  top: 390px,
+  width: 372px,
+  layout: {stack: {direction: .column, item-gap: 16px}},
+  children: [heading, copy, card, actions],
+
+  heading = text : s.heading {
+    width: 372px,
+    contents: "このライブラリに接続しますか？",
+    font-size: 22
+  }
+
+  copy = text : s.bodyCopy {
+    width: 372px,
+    contents: "名前とアドレスを確認してください。接続後に曲とプレイリストを読み込みます。",
+    font-size: 15
+  }
+
+  card = frame {
+    width: 372px,
+    layout: {stack: {}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 12px,
+    padding: [4px, 16px],
+    children: identity,
+
+    identity = frame : s.identity {}
+  }
+
+  actions = frame {
+    width: 372px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    padding-top: 16px,
+    children: [edit, connect],
+
+    edit = text : link {
+      contents: "アドレスを編集"
+    }
+
+    connect = frame : button {
+      width: 112px,
+
+      label {
+        contents: "接続"
+      }
+    }
+  }
+}
+
+export guide = frame {
+  left: 0px,
+  top: 720px,
+  width: 372px,
+  layout: {stack: {direction: .column, item-gap: 20px}},
+  children: [heading, host, network, access, back],
+
+  heading = text : s.heading {
+    width: 372px,
+    contents: "別の端末のライブラリを開く方法",
+    font-size: 23
+  }
+
+  host = text : s.bodyCopy {
+    contents: "1　音楽を管理している端末で、Syncstrのホストのアドレスを確認します。",
+    font-size: 14
+  }
+
+  network = text : s.bodyCopy {
+    contents: "2　Tailscaleを使う場合は、両方の端末で同じネットワークに接続します。",
+    font-size: 14
+  }
+
+  access = text : s.bodyCopy {
+    contents: "3　前の画面でアドレスを入力し、ライブラリの名前を確認してから接続します。",
+    font-size: 14
+  }
+
+  back = text : link {
+    contents: "アドレス入力に戻る"
+  }
+}
+
+navItem = frame : ui.tab {
+  left: 0px,
+  top: 1180px,
+  width: 90px,
+  height: 56px,
+  corner-radius: 10px,
+
+  glyph {
+    width: 21px,
+    height: 21px
+  }
+
+  label {
+    font-size: 12,
+    font-style: "W4"
+  }
+}
+
+export preferences = frame {
+  meta: {code: "apps/macos/SettingsView.swift#SettingsView"},
+  left: 540px,
+  top: 860px,
+  width: 560px,
+  height: 448px,
+  fill: c.colors.SurfaceSidebar,
+  corner-radius: 16px,
+  overflow: .clip,
+  children: [traffic, tabs, body],
+
+  traffic = frame : lights {
+    left: 16px,
+    top: 16px
+  }
+
+  tabs = frame {
+    top: 12px,
+    layout: {stack: {item-gap: 4px}},
+    children: [general, library, storage, advanced],
+
+    general = frame : navItem {
+      label {
+        contents: "一般"
+      }
+    }
+
+    library = frame : navItem {
+      glyph {
+        contents: layers
+      }
+
+      label {
+        contents: "ライブラリ"
+      }
+    }
+
+    storage = frame : navItem {
+      glyph {
+        contents: disk
+      }
+
+      label {
+        contents: "保存と容量"
+      }
+    }
+
+    advanced = frame : navItem {
+      glyph {
+        contents: pulse
+      }
+
+      label {
+        contents: "詳細"
+      }
+    }
+  }
+
+  body = frame {
+    left: 20px,
+    top: 92px,
+    width: 520px,
+    layout: {stack: {direction: .column, item-gap: 16px}}
+  }
+}
+
+export panel = frame {
+  left: 1240px,
+  top: 860px,
+  width: 520px,
+  layout: {stack: {direction: .column}},
+  fill: c.colors.SurfaceContent,
+  corner-radius: 12px,
+  padding: [0px, 16px]
+}
+
+export line = frame : s.row {
+  left: 1240px,
+  top: 950px,
+  width: 488px,
+  height: 42px,
+
+  label {
+    font-size: 14
+  }
+
+  value {
+    font-size: 14
+  }
+}
+
+export caption = text : ui.japanese {
+  left: 1240px,
+  top: 1070px,
+  contents: "保存した音楽",
+  font-size: 14,
+  font-style: "W6"
+}
+
+export hostPanel = frame : panel {
+  left: 1240px,
+  top: 1170px,
+  overrides: [insert(identity, after = .nil), insert(tracks, after = identity)],
+
+  identity = frame : s.identity {
+    width: 488px,
+    border[0].color: c.colors.SubtleSeparator,
+    border[0].sides: .bottom,
+    border[0].width: 0.5px
+  }
+
+  tracks = frame : line {
+    border[0].color: c.colors.SurfaceContent,
+    border[0].sides: .nil,
+    border[0].width: 0px,
+
+    value {
+      contents: "1,248曲"
+    }
+
+    label {
+      contents: "曲数"
+    }
+  }
+}

@@ -1,0 +1,312 @@
+import "design/tokens/colors.elyx" as c
+import "design/screens/ios-listening.elyx" as phone
+import "design/components/duo.elyx" as d
+
+export closed = frame : phone.player {
+  left: 0px,
+  top: 0px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = phone.player.home)],
+
+  volume {
+    left: 66px,
+    top: 636px
+  }
+
+  buttons {
+    top: 540px
+  }
+
+  times {
+    top: 492px
+  }
+
+  seek {
+    top: 478px
+  }
+
+  metaRow {
+    top: 406px
+  }
+
+  art {
+    top: 24px
+  }
+
+  home {
+    display: .none
+  }
+
+  queue {
+    display: .none
+  }
+
+  handle {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    topGroup {
+      queue {
+        connections[0].target: ::queue,
+        display: .visible
+      }
+    }
+
+    tabs {
+      display: .none
+    }
+  }
+}
+
+export opened = frame : phone.player {
+  left: 666px,
+  top: 0px,
+  width: 951px,
+  height: 669px,
+  overrides: [
+    insert(rail, after = phone.player.home),
+    insert(line, after = rail),
+    insert(songs, after = line)
+  ],
+
+  volume {
+    left: 102px,
+    top: 632px
+  }
+
+  buttons {
+    left: 56px,
+    top: 536px
+  }
+
+  times {
+    left: 68px,
+    top: 488px
+  }
+
+  seek {
+    left: 68px,
+    top: 474px
+  }
+
+  metaRow {
+    left: 68px,
+    top: 402px
+  }
+
+  art {
+    left: 56px,
+    top: 20px
+  }
+
+  home {
+    display: .none
+  }
+
+  queue {
+    display: .none
+  }
+
+  handle {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 604px,
+
+    topGroup {
+      queue {
+        fill[0].color: c.colors.SurfaceControl,
+
+        glyph {
+          fill[0].color: c.colors.AccentColor
+        }
+
+        display: .visible
+      }
+
+      camera {
+        display: .none
+      }
+    }
+
+    tabs {
+      display: .none
+    }
+  }
+
+  line = frame : d.divider {
+    left: 475px,
+    top: 0px
+  }
+
+  songs = frame : d.upNext {
+    left: 503px,
+    top: 36px
+  }
+}
+
+queue = frame : phone.player {
+  left: 0px,
+  top: 818px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [
+    insert(songs, after = phone.player.home),
+    insert(rail, after = songs)
+  ],
+
+  home {
+    display: .none
+  }
+
+  queue {
+    display: .none
+  }
+
+  volume {
+    display: .none
+  }
+
+  buttons {
+    display: .none
+  }
+
+  times {
+    display: .none
+  }
+
+  seek {
+    display: .none
+  }
+
+  metaRow {
+    display: .none
+  }
+
+  art {
+    display: .none
+  }
+
+  handle {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  songs = frame : d.upNext {
+    left: 20px,
+    top: 32px
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    topGroup {
+      queue {
+        fill[0].color: c.colors.SurfaceControl,
+        connections[0].target: closed,
+
+        glyph {
+          fill[0].color: c.colors.AccentColor
+        }
+
+        display: .visible
+      }
+
+      back {
+        connections[0].target: closed
+      }
+    }
+
+    tabs {
+      display: .none
+    }
+  }
+}
+
+tabletop = frame : phone.player {
+  left: 666px,
+  top: 818px,
+  width: 669px,
+  height: 951px,
+
+  queue {
+    left: 135px,
+    top: 791px,
+    width: 400px,
+
+    next {
+      width: 400px
+    }
+
+    current {
+      width: 400px
+    }
+
+    height: 98px
+  }
+
+  buttons {
+    left: 121px,
+    top: 641px,
+    width: 428px
+  }
+
+  times {
+    left: 135px,
+    top: 593px,
+    width: 400px
+  }
+
+  seek {
+    left: 135px,
+    top: 579px,
+    width: 400px
+  }
+
+  metaRow {
+    left: 135px,
+    top: 507px,
+    width: 400px
+  }
+
+  art {
+    left: 152px,
+    top: 79px,
+    width: 365px,
+    height: 365px
+  }
+
+  volume {
+    top: 737px
+  }
+
+  handle {
+    top: 55px
+  }
+
+  nav {
+    width: 669px
+  }
+}

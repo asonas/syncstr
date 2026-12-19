@@ -1,0 +1,603 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/phone-library.elyx" as lib
+import "design/screens/ios-listening.elyx" as phone
+import "design/components/duo.elyx" as d
+import "design/screens/ios-duo-player.elyx" as play
+import "design/screens/ios-duo-settings.elyx" as prefsScreen
+
+recent = frame : phone.recent {
+  left: 0px,
+  top: 0px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = lib.browse.tabs)],
+
+  mini {
+    now {
+      connections[0].target: play.closed
+    }
+
+    top: 594px
+  }
+
+  scroll {
+    shelf {
+      a {
+        connections[0].target: album
+      }
+    }
+
+    top: 88px,
+    height: 488px
+  }
+
+  title {
+    top: 28px,
+    font-size: 28
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.settings
+        }
+      }
+    }
+  }
+}
+
+recentOpen = frame : phone.recent {
+  left: 666px,
+  top: 0px,
+  width: 951px,
+  height: 669px,
+  overrides: [
+    insert(rail, after = lib.browse.tabs),
+    insert(line, after = rail),
+    insert(detail, after = line)
+  ],
+
+  mini {
+    now {
+      connections[0].target: play.opened
+    }
+
+    left: 42px,
+    top: 584px
+  }
+
+  scroll {
+    shelf {
+      a {
+        cover {
+          border[0].color: c.colors.ActionAccent,
+          border[0].width: 3px
+        }
+      }
+    }
+
+    left: 23px,
+    top: 88px,
+    height: 480px
+  }
+
+  title {
+    left: 42px,
+    top: 28px,
+    font-size: 28
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.wide
+        }
+      }
+    }
+
+    topGroup {
+      camera {
+        display: .none
+      }
+    }
+  }
+
+  line = frame : d.divider {
+    left: 475px,
+    top: 0px
+  }
+
+  detail = frame : d.albumDetail {
+    left: 503px,
+    top: 52px
+  }
+}
+
+albums = frame : phone.albums {
+  left: 0px,
+  top: 820px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = phone.albums.sort)],
+
+  mini {
+    now {
+      connections[0].target: play.closed
+    }
+
+    top: 594px
+  }
+
+  scroll {
+    a {
+      connections[0].target: album
+    }
+
+    top: 88px,
+    height: 488px
+  }
+
+  sort {
+    top: 24px,
+    right: 84px
+  }
+
+  title {
+    top: 28px,
+    font-size: 28
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.settings
+        }
+      }
+    }
+  }
+}
+
+albumsOpen = frame : phone.albums {
+  left: 666px,
+  top: 820px,
+  width: 951px,
+  height: 669px,
+  overrides: [
+    insert(rail, after = phone.albums.sort),
+    insert(line, after = rail),
+    insert(detail, after = line)
+  ],
+
+  mini {
+    now {
+      connections[0].target: play.opened
+    }
+
+    left: 42px,
+    top: 584px
+  }
+
+  scroll {
+    a {
+      credit {
+        album {
+          fill[0].color: c.colors.AccentColor
+        }
+      }
+
+      cover {
+        border[0].color: c.colors.ActionAccent,
+        border[0].width: 3px
+      }
+    }
+
+    left: 22px,
+    top: 88px,
+    height: 480px
+  }
+
+  title {
+    left: 42px,
+    top: 28px,
+    font-size: 28
+  }
+
+  sort {
+    top: 24px,
+    right: 547px
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.wide
+        }
+      }
+    }
+
+    topGroup {
+      back {
+        connections[0].target: grid
+      }
+
+      camera {
+        display: .none
+      }
+    }
+  }
+
+  line = frame : d.divider {
+    left: 475px,
+    top: 0px
+  }
+
+  detail = frame : d.albumDetail {
+    left: 503px,
+    top: 52px
+  }
+}
+
+artists = frame : phone.artists {
+  left: 0px,
+  top: 1640px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [insert(rail, after = lib.browse.tabs)],
+
+  mini {
+    now {
+      connections[0].target: play.closed
+    }
+
+    top: 594px
+  }
+
+  scroll {
+    top: 88px,
+    height: 488px
+  }
+
+  title {
+    top: 28px,
+    font-size: 28
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.settings
+        }
+      }
+    }
+  }
+}
+
+artistsOpen = frame : phone.artists {
+  left: 666px,
+  top: 1640px,
+  width: 951px,
+  height: 669px,
+  overrides: [
+    insert(rail, after = lib.browse.tabs),
+    insert(line, after = rail),
+    insert(detail, after = line),
+    insert(artistName, after = detail)
+  ],
+
+  mini {
+    now {
+      connections[0].target: play.opened
+    }
+
+    left: 42px,
+    top: 584px
+  }
+
+  scroll {
+    mira {
+      fill[0].color: c.colors.SurfaceControl,
+
+      detail {
+        chevron {
+          fill[0].color: c.colors.AccentColor
+        }
+
+        info {
+          name {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+      }
+
+      corner-radius: 12px,
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px
+    }
+
+    left: 22px,
+    top: 88px,
+    height: 480px
+  }
+
+  title {
+    left: 42px,
+    top: 28px,
+    font-size: 28
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.wide
+        }
+      }
+    }
+
+    topGroup {
+      camera {
+        display: .none
+      }
+    }
+  }
+
+  line = frame : d.divider {
+    left: 475px,
+    top: 0px
+  }
+
+  detail = frame : d.albumDetail {
+    left: 503px,
+    top: 83px,
+
+    cover {
+      width: 152px,
+      height: 152px
+    }
+
+    credit {
+      artist {
+        display: .none
+      }
+    }
+  }
+
+  artistName = text {
+    left: 503px,
+    top: 28px,
+    fill: c.colors.PrimaryText,
+    contents: "Mira Vale",
+    font-size: 28,
+    font-style: "Bold"
+  }
+}
+
+album = frame : lib.browse {
+  left: 1820px,
+  top: 0px,
+  width: 466px,
+  height: 678px,
+  corner-radius: [12px, 52px, 52px, 12px],
+  overrides: [
+    insert(rail, after = lib.browse.tabs),
+    insert(detail, after = rail)
+  ],
+
+  mini {
+    now {
+      connections[0].target: play.closed
+    }
+
+    top: 594px
+  }
+
+  tabs {
+    display: .none
+  }
+
+  scroll {
+    display: .none
+  }
+
+  title {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 20px,
+    right: 12px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.settings
+        }
+      }
+    }
+
+    topGroup {
+      back {
+        connections[0].target: albums
+      }
+    }
+  }
+
+  detail = frame : d.albumDetail {
+    left: 20px,
+    top: 26px,
+
+    cover {
+      width: 170px,
+      height: 170px
+    }
+  }
+}
+
+grid = frame : phone.albums {
+  left: 1820px,
+  top: 820px,
+  width: 951px,
+  height: 669px,
+  overrides: [insert(rail, after = phone.albums.sort)],
+
+  mini {
+    now {
+      connections[0].target: play.opened
+    }
+
+    left: 42px,
+    top: 584px
+  }
+
+  scroll {
+    a {
+      connections[0].target: albumsOpen
+    }
+
+    left: 22px,
+    top: 88px,
+    width: 862px,
+    height: 480px,
+
+    i {
+      transform: [1, 0, 79, 0, 1, 0]
+    }
+
+    h {
+      transform: [1, 0, 79, 0, 1, 0]
+    }
+
+    e {
+      transform: [1, 0, 79, 0, 1, 0]
+    }
+
+    d {
+      transform: [1, 0, 79, 0, 1, 0]
+    }
+
+    layout.grid.columns: [171px, 171px, 171px, 171px],
+    layout.grid.rows: [224px, 224px]
+  }
+
+  title {
+    left: 42px,
+    top: 28px,
+    font-size: 28
+  }
+
+  sort {
+    top: 24px,
+    right: 86px
+  }
+
+  tabs {
+    display: .none
+  }
+
+  nav {
+    display: .none
+  }
+
+  rail = frame : d.rail {
+    top: 32px,
+    right: 16px,
+    height: 605px,
+
+    tabs {
+      main {
+        prefs {
+          connections[0].target: prefsScreen.wide
+        }
+      }
+    }
+
+    topGroup {
+      camera {
+        display: .none
+      }
+    }
+  }
+}

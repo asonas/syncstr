@@ -1,0 +1,252 @@
+import "design/tokens/headless.elyx" as c
+import "design/assets/headless/mac.svg" as mac
+import "design/assets/headless/phone.svg" as phone
+import "design/assets/headless/arrow.svg" as arrow
+import "apps/ios/Sources/Assets.xcassets/regen-circle-check.imageset/icon.svg" as check
+
+export body = text {
+  left: 0px,
+  top: 0px,
+  fill: c.palette.muted,
+  contents: "ライブラリ",
+  font-size: 14,
+  font-family: "Hiragino Sans",
+  font-style: "W3",
+  line-height: 1.48
+}
+
+export label = text {
+  left: 200px,
+  top: 0px,
+  fill: c.palette.ink,
+  contents: "ライブラリ",
+  font-size: 14,
+  font-family: "Hiragino Sans",
+  font-style: "W6",
+  line-height: 1.46
+}
+
+export heading = frame {
+  left: 0px,
+  top: 70px,
+  width: 1764px,
+  height: 94px,
+  children: [category, title, detail],
+
+  category = text : label {
+    left: 0px,
+    top: 0px,
+    contents: "提案   /   Headless   /   最初の1台",
+    font-size: 13,
+    fill[0].color: c.palette.blue
+  }
+
+  title = text : label {
+    left: 0px,
+    top: 25px,
+    contents: "このMacから配信を始める",
+    font-size: 28
+  }
+
+  detail = text : body {
+    left: 0px,
+    top: 70px,
+    contents: "いつも聴いているフォルダを出発点に、Tailscaleを設定した人だけがほかの端末への配信を選べます。",
+    font-size: 16
+  }
+}
+
+export step = frame {
+  left: 0px,
+  top: 230px,
+  width: 556px,
+  height: 84px,
+  children: [row, detail],
+
+  row = frame {
+    left: 0px,
+    top: 0px,
+    layout: {stack: {align-items: .center, item-gap: 12px}},
+    children: [badge, title],
+
+    badge = frame {
+      width: 30px,
+      height: 30px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: c.palette.blue,
+      corner-radius: 8px,
+      children: num,
+
+      num = text : label {
+        contents: "1",
+        font-size: 16,
+        fill[0].color: .white
+      }
+    }
+
+    title = text : label {
+      contents: "ローカルで使い始める",
+      font-size: 20
+    }
+  }
+
+  detail = text : body {
+    left: 0px,
+    top: 46px,
+    width: 100%,
+    contents: "最初はフォルダから再生。共有はオフです。"
+  }
+}
+
+export note = frame {
+  left: 0px,
+  top: 380px,
+  width: 556px,
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [title, detail],
+
+  title = text : label {
+    contents: "配信の対象"
+  }
+
+  detail = text : body {
+    width: 100%,
+    contents: "最初の設定では音楽フォルダを読み取り専用にします。ライブラリの変更を管理するのは最初の1台です。",
+    font-size: 13
+  }
+}
+
+export button = frame {
+  left: 0px,
+  top: 520px,
+  height: 28px,
+  layout: {stack: {align-items: .center}},
+  fill: c.palette.control,
+  corner-radius: 7px,
+  padding: [0px, 12px],
+  children: caption,
+
+  caption = text : body {
+    contents: "戻る",
+    font-size: 13,
+    fill[0].color: c.palette.blue
+  }
+}
+
+export actions = frame {
+  left: 220px,
+  top: 520px,
+  layout: {stack: {align-items: .center, item-gap: 12px}},
+  children: [cancel, confirm],
+
+  cancel = frame : button {}
+
+  confirm = frame : button {
+    fill[0].color: c.palette.blue,
+
+    caption {
+      fill[0].color: .white,
+      contents: "配信を開始"
+    }
+  }
+}
+
+export item = frame {
+  left: 0px,
+  top: 620px,
+  width: 460px,
+  height: 64px,
+  layout: {stack: {align-items: .center, item-gap: 10px}},
+  children: [glyph, copy],
+
+  glyph = asset {
+    width: 18px,
+    height: 18px,
+    fill: c.palette.blue,
+    contents: check
+  }
+
+  copy = frame {
+    layout: {stack: {direction: .column, item-gap: 2px}},
+    children: [title, detail],
+
+    title = text : label {
+      contents: "Tailscaleに接続済み",
+      font-size: 13
+    }
+
+    detail = text : body {
+      contents: "配信用アドレスを確認できました。",
+      font-size: 12
+    }
+  }
+}
+
+export device = frame {
+  left: 0px,
+  top: 750px,
+  width: 178px,
+  layout: {stack: {direction: .column, align-items: .center, item-gap: 5px}},
+  children: [glyph, title, detail],
+
+  glyph = asset {
+    width: 32px,
+    height: 32px,
+    fill: c.palette.blue,
+    contents: mac
+  }
+
+  title = text : label {
+    contents: "このMac"
+  }
+
+  detail = text : body {
+    contents: "Music ・ 7,122曲",
+    font-size: 12
+  }
+}
+
+export route = frame {
+  left: 350px,
+  top: 750px,
+  width: 500px,
+  height: 114px,
+  layout: {stack: {justify-content: .space-between, align-items: .center}},
+  fill: c.palette.panel,
+  corner-radius: 12px,
+  children: [origin, link, destination],
+
+  origin = frame : device {}
+
+  link = frame {
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 5px}},
+    children: [caption, glyph],
+
+    caption = text : body {
+      contents: "Tailscale",
+      font-size: 12,
+      fill[0].color: c.palette.blue
+    }
+
+    glyph = asset {
+      width: 24px,
+      height: 24px,
+      fill: c.palette.blue,
+      contents: arrow
+    }
+  }
+
+  destination = frame : device {
+    glyph {
+      contents: phone
+    }
+
+    title {
+      contents: "ほかの端末"
+    }
+
+    detail {
+      contents: "聴く・保存する"
+    }
+  }
+}

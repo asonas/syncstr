@@ -1,0 +1,108 @@
+import "design/blocks/desktop-setup.elyx" as s
+
+welcome = frame : s.window {
+  meta: {code: "apps/macos/Onboarding.swift#OnboardingView"},
+  left: 0px,
+  top: 0px,
+  overrides: [insert(content, after = s.window.traffic)],
+
+  content = frame : s.welcome {
+    left: 420px,
+
+    actions {
+      remote {
+        connections[0].target: address
+      }
+
+      choose {
+        connections[0].target: scan
+      }
+    }
+  }
+}
+
+scan = frame : s.window {
+  meta: {code: "apps/macos/Onboarding.swift#OnboardingView.scanning"},
+  left: 1020px,
+  top: 0px,
+  overrides: [insert(content, after = s.window.traffic)],
+
+  content = frame : s.scan {
+    left: 420px,
+
+    foot {
+      cancel {
+        connections[0].target: welcome
+      }
+    }
+  }
+}
+
+address = frame : s.window {
+  meta: {code: "apps/macos/HostConnectionView.swift#HostConnectionView"},
+  left: 0px,
+  top: 680px,
+  overrides: [
+    insert(content, after = s.window.traffic),
+    insert(sample, after = content)
+  ],
+
+  content = frame : s.address {
+    left: 420px,
+    top: 106px,
+
+    actions {
+      read {
+        connections[0].target: confirm
+      }
+
+      cancel {
+        connections[0].target: welcome
+      }
+
+      padding-top: 56px
+    }
+
+    help {
+      connections[0].target: help
+    }
+  }
+
+  sample = text : s.link {
+    left: 420px,
+    top: 326px,
+    contents: "サンプルライブラリを試す"
+  }
+}
+
+confirm = frame : s.window {
+  meta: {code: "apps/macos/HostConnectionView.swift#HostConnectionView"},
+  left: 1020px,
+  top: 680px,
+  overrides: [insert(content, after = s.window.traffic)],
+
+  content = frame : s.confirm {
+    left: 420px,
+
+    actions {
+      edit {
+        connections[0].target: address
+      }
+    }
+  }
+}
+
+help = frame : s.window {
+  meta: {code: "apps/macos/Onboarding.swift#SetupGuide"},
+  left: 0px,
+  top: 1360px,
+  overrides: [insert(content, after = s.window.traffic)],
+
+  content = frame : s.guide {
+    left: 420px,
+
+    back {
+      connections[0].target: address
+    }
+  }
+}

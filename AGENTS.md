@@ -1,6 +1,7 @@
 ## Navigation
 
 For implementation files, build and verification commands, or earlier prototypes, start with the [README map](README.md#code-and-documentation-map).
+For UI work based on Elyx designs, read the [coding-agent handoff](design/README.md) and the relevant platform notes before editing.
 Write documentation in English. Use relative paths and fictional values in published documentation and fixtures; keep personal filesystem paths, operational hostnames, account details, device identifiers, and session logs out of them.
 
 ## Agent skills

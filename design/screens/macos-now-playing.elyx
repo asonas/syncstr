@@ -1,0 +1,563 @@
+import "design/components/playback.elyx" as p
+import "design/tokens/colors.elyx" as c
+import "design/components/recent.elyx" as r
+import "design/components/ios-album.elyx" as ui
+import "design/assets/album/shuffle.svg" as shuffleArt
+import "design/assets/album/afterglow.jpg" as glow
+import "design/assets/album/current.jpg" as sea
+import "design/assets/album/relay.jpg" as red
+import "design/assets/album/still.jpg" as hills
+import "design/assets/album/orbit.jpg" as orbit
+import "design/assets/album/pool.jpg" as pool
+import "design/assets/album/fold.jpg" as fold
+import "design/assets/album/bloom.jpg" as bloom
+import "apps/macos/Assets.xcassets/regen-filled-pause.imageset/icon.svg" as pauseArt
+import "apps/macos/Assets.xcassets/regen-filled-skip-back.imageset/icon.svg" as prevArt
+import "apps/macos/Assets.xcassets/regen-filled-skip-forward.imageset/icon.svg" as nextArt
+import "apps/macos/Assets.xcassets/regen-chevron-left.imageset/icon.svg" as backArt
+import "apps/macos/Assets.xcassets/regen-volume.imageset/icon.svg" as volumeArt
+
+export nowPlaying = frame {
+  meta: {code: "apps/macos/Syncstr.swift#LibraryView.nowPlaying"},
+  left: 0px,
+  top: 0px,
+  width: 1232px,
+  height: 804px,
+  fill: c.colors.SurfaceContent,
+  corner-radius: 18px,
+  overflow: .clip,
+  children: [sidebar, back, search, deck, queue],
+
+  sidebar = frame {
+    meta: {code: "apps/macos/Syncstr.swift#LibraryView.sidebar"},
+    left: 0px,
+    width: 208px,
+    height: 100%,
+    fill: c.colors.SurfaceSidebar,
+    border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .right},
+    children: [lights, menu, refresh],
+
+    lights = frame {
+      left: 20px,
+      top: 20px,
+      layout: {stack: {item-gap: 8px}},
+      children: [close, minimize, zoom],
+
+      close = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(100%, 37.2549%, 34.1176%),
+        type: .ellipse
+      }
+
+      minimize = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(99.6078%, 73.7255%, 18.0392%),
+        type: .ellipse
+      }
+
+      zoom = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(15.6863%, 78.4314%, 25.098%),
+        type: .ellipse
+      }
+    }
+
+    menu = frame {
+      left: 8px,
+      top: 80px,
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [caption, recent, other, lists],
+
+      caption = text : ui.japanese {
+        contents: "  ライブラリ",
+        font-size: 12,
+        font-style: "W6",
+        fill[0].color: c.colors.SecondaryText
+      }
+
+      recent = frame : r.navRow {
+        glyph {
+          fill[0].color: c.colors.AccentColor
+        }
+      }
+
+      other = frame : r.categories {
+        hiddenRow {
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+
+        songs {
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+
+        artists {
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+
+        albums {
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+        }
+      }
+
+      lists = frame : r.playlists {
+        padding-top: 32px,
+
+        caption {
+          contents: "  プレイリスト",
+          font-style: "W6"
+        }
+      }
+    }
+
+    refresh = frame : r.refresh {
+      left: 8px,
+      bottom: 16px,
+
+      glyph {
+        fill[0].color: c.colors.AccentColor
+      }
+    }
+  }
+
+  back = frame : p.control {
+    left: 216px,
+    top: 8px,
+
+    glyph {
+      contents: backArt
+    }
+  }
+
+  search = frame : r.search {
+    top: 8px,
+    right: 8px,
+
+    hint {
+      contents: "曲を検索"
+    }
+  }
+
+  deck = frame {
+    left: 240px,
+    top: 80px,
+    width: 400px,
+    layout: {stack: {direction: .column, item-gap: 20px}},
+    children: [art, credit, seeking, transport, volume],
+
+    art = shape {
+      width: 400px,
+      height: 400px,
+      fill: {image: {ref: glow}},
+      border: {color: c.colors.SubtleSeparator, width: 0.5px},
+      type: .rect,
+      corner-radius: 14px
+    }
+
+    credit = frame {
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [title, artist],
+
+      title = text {
+        fill: c.colors.PrimaryText,
+        contents: "Violet Hour",
+        font-size: 30,
+        font-style: "Bold",
+        letter-spacing: -2%
+      }
+
+      artist = text {
+        fill: c.colors.SecondaryText,
+        contents: "Mira Vale  ·  Afterglow",
+        font-size: 17
+      }
+    }
+
+    seeking = frame {
+      width: 400px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [seek, times],
+
+      seek = frame : p.slider {}
+
+      times = frame {
+        width: 100%,
+        layout: {stack: {justify-content: .space-between}},
+        children: [elapsed, remaining],
+
+        elapsed = text {
+          fill: c.colors.SecondaryText,
+          contents: "1:24",
+          font-size: 12
+        }
+
+        remaining = text {
+          fill: c.colors.SecondaryText,
+          contents: "−2:36",
+          font-size: 12
+        }
+      }
+    }
+
+    transport = frame {
+      width: 400px,
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      children: [shuffle, previous, pause, next, repeatBtn],
+
+      shuffle = frame : p.control {
+        glyph {
+          contents: shuffleArt
+        }
+      }
+
+      previous = frame : p.control {
+        fill[0].color: c.colors.SurfaceContent,
+
+        glyph {
+          width: 28px,
+          height: 28px,
+          contents: prevArt
+        }
+      }
+
+      pause = frame : p.control {
+        width: 60px,
+        height: 60px,
+        fill[0].color: c.colors.ActionAccent,
+
+        glyph {
+          fill[0].color: .white,
+          width: 32px,
+          height: 32px,
+          contents: pauseArt
+        }
+      }
+
+      next = frame : p.control {
+        fill[0].color: c.colors.SurfaceContent,
+
+        glyph {
+          width: 28px,
+          height: 28px,
+          contents: nextArt
+        }
+      }
+
+      repeatBtn = frame : p.control {
+        glyph {
+          fill[0].color: c.colors.AccentColor
+        }
+      }
+    }
+
+    volume = frame {
+      width: 400px,
+      height: 32px,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+      },
+      children: [speaker, level],
+
+      speaker = asset {
+        width: 20px,
+        height: 20px,
+        fill: c.colors.SecondaryText,
+        contents: volumeArt
+      }
+
+      level = frame : p.slider {
+        width: 180px,
+        height: 4px,
+
+        thumb {
+          fill[0].color: c.colors.SecondaryText,
+          left: 111px,
+          width: 12px,
+          height: 12px
+        }
+
+        played {
+          fill[0].color: c.colors.SecondaryText,
+          width: 65%,
+          height: 4px
+        }
+      }
+    }
+  }
+
+  queue = frame {
+    left: 688px,
+    top: 80px,
+    width: 512px,
+    layout: {stack: {direction: .column}},
+    children: [
+      heading,
+      first,
+      second,
+      current,
+      fourth,
+      fifth,
+      sixth,
+      seventh,
+      eighth,
+      ninth,
+      tenth
+    ],
+
+    heading = frame {
+      width: 100%,
+      height: 48px,
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      padding: [0px, 8px, 16px],
+      children: [name, count],
+
+      name = text {
+        fill: c.colors.PrimaryText,
+        contents: "Late Night Radio",
+        font-size: 24,
+        font-style: "Bold",
+        letter-spacing: -2%
+      }
+
+      count = text : ui.japanese {
+        contents: "10曲",
+        font-size: 13,
+        fill[0].color: c.colors.SecondaryText
+      }
+    }
+
+    first = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: sea
+        }
+
+        info {
+          song {
+            contents: "Undercurrent"
+          }
+
+          artist {
+            contents: "Orris"
+          }
+        }
+      }
+
+      time {
+        contents: "3:42"
+      }
+    }
+
+    second = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: hills
+        }
+
+        info {
+          song {
+            contents: "Still Places"
+          }
+
+          artist {
+            contents: "Nell Arbor"
+          }
+        }
+      }
+
+      index {
+        contents: "2"
+      }
+
+      time {
+        contents: "5:12"
+      }
+    }
+
+    current = frame : p.currentItem {}
+
+    fourth = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: orbit
+        }
+
+        info {
+          song {
+            contents: "Low Orbit"
+          }
+
+          artist {
+            contents: "Yuna 7"
+          }
+        }
+      }
+
+      index {
+        contents: "4"
+      }
+
+      time {
+        contents: "3:28"
+      }
+    }
+
+    fifth = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: red
+        }
+
+        info {
+          song {
+            contents: "Signal Path"
+          }
+
+          artist {
+            contents: "Parallel Club"
+          }
+        }
+      }
+
+      index {
+        contents: "5"
+      }
+
+      time {
+        contents: "4:16"
+      }
+    }
+
+    sixth = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: bloom
+        }
+
+        info {
+          song {
+            contents: "Night Bloom"
+          }
+
+          artist {
+            contents: "Lila Moss"
+          }
+        }
+      }
+
+      index {
+        contents: "6"
+      }
+
+      time {
+        contents: "3:56"
+      }
+    }
+
+    seventh = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: pool
+        }
+
+        info {
+          song {
+            contents: "Poolside"
+          }
+
+          artist {
+            contents: "The Sundials"
+          }
+        }
+      }
+
+      index {
+        contents: "7"
+      }
+
+      time {
+        contents: "3:08"
+      }
+    }
+
+    eighth = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: fold
+        }
+
+        info {
+          song {
+            contents: "Paper Planes"
+          }
+
+          artist {
+            contents: "Motif"
+          }
+        }
+      }
+
+      index {
+        contents: "8"
+      }
+
+      time {
+        contents: "4:23"
+      }
+    }
+
+    ninth = frame : p.queueItem {
+      index {
+        contents: "9"
+      }
+
+      track {
+        info {
+          song {
+            contents: "Fading Light"
+          }
+        }
+      }
+
+      time {
+        contents: "3:51"
+      }
+    }
+
+    tenth = frame : p.queueItem {
+      track {
+        cover {
+          fill[0].image.ref: sea
+        }
+
+        info {
+          song {
+            contents: "Slow Tide"
+          }
+
+          artist {
+            contents: "Orris"
+          }
+        }
+      }
+
+      index {
+        contents: "10"
+      }
+
+      time {
+        contents: "5:04"
+      }
+    }
+  }
+}

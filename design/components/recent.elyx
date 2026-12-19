@@ -1,0 +1,490 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "apps/ios/Sources/Assets.xcassets/regen-search.imageset/icon.svg" as lens
+import "design/assets/album/afterglow.jpg" as glow
+import "design/assets/album/current.jpg" as sea
+import "design/assets/album/relay.jpg" as relayArt
+import "design/assets/album/still.jpg" as hills
+import "design/assets/album/orbit.jpg" as orbitArt
+import "design/assets/album/pool.jpg" as poolArt
+import "design/assets/album/fold.jpg" as foldArt
+import "design/assets/album/bloom.jpg" as flower
+import "apps/macos/Assets.xcassets/regen-clock.imageset/icon.svg" as clock
+import "apps/macos/Assets.xcassets/regen-filled-pause.imageset/icon.svg" as pauseArt
+import "apps/macos/Assets.xcassets/regen-filled-skip-back.imageset/icon.svg" as prev
+import "apps/macos/Assets.xcassets/regen-filled-skip-forward.imageset/icon.svg" as nextArt
+import "apps/macos/Assets.xcassets/regen-layers.imageset/icon.svg" as layers
+import "apps/macos/Assets.xcassets/regen-users.imageset/icon.svg" as users
+import "apps/macos/Assets.xcassets/regen-music.imageset/icon.svg" as music
+import "apps/macos/Assets.xcassets/regen-eye-off.imageset/icon.svg" as hidden
+import "apps/macos/Assets.xcassets/regen-list.imageset/icon.svg" as list
+import "apps/macos/Assets.xcassets/regen-refresh.imageset/icon.svg" as refreshGlyph
+
+card = frame {
+  left: 1100px,
+  width: 200px,
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [art, credit],
+
+  art = shape {
+    width: 100%,
+    height: 200px,
+    fill: {image: {ref: glow}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px},
+    type: .rect,
+    corner-radius: 4px
+  }
+
+  credit = frame {
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    children: [title, artist],
+
+    title = text {
+      fill: c.colors.PrimaryText,
+      contents: "Album",
+      font-size: 14
+    }
+
+    artist = text {
+      fill: c.colors.SecondaryText,
+      contents: "Artist",
+      font-size: 12
+    }
+  }
+}
+
+export december = frame {
+  left: 0px,
+  top: 0px,
+  width: 860px,
+  layout: {
+    grid: {columns: [1fr, 1fr, 1fr, 1fr], column-gap: 20px, row-gap: 32px}
+  },
+  children: [glowCard, current, relay, still],
+
+  glowCard = frame : card {
+    width: 100%,
+
+    credit {
+      title {
+        contents: "Afterglow"
+      }
+
+      artist {
+        contents: "Mira Vale"
+      }
+    }
+  }
+
+  current = frame : card {
+    width: 100%,
+
+    art {
+      fill[0].image.ref: sea
+    }
+
+    credit {
+      artist {
+        contents: "Orris"
+      }
+
+      title {
+        contents: "Undercurrent"
+      }
+    }
+  }
+
+  relay = frame : card {
+    width: 100%,
+
+    art {
+      fill[0].image.ref: relayArt
+    }
+
+    credit {
+      artist {
+        contents: "Parallel Club"
+      }
+
+      title {
+        contents: "Relay"
+      }
+    }
+  }
+
+  still = frame : card {
+    width: 100%,
+
+    art {
+      fill[0].image.ref: hills
+    }
+
+    credit {
+      artist {
+        contents: "Nell Arbor"
+      }
+
+      title {
+        contents: "Still Places"
+      }
+    }
+  }
+}
+
+export november = frame {
+  left: 0px,
+  top: 330px,
+  width: 860px,
+  layout: {
+    grid: {columns: [1fr, 1fr, 1fr, 1fr], column-gap: 20px, row-gap: 32px}
+  },
+  children: [orbit, pool, fold, bloom],
+
+  orbit = frame : card {
+    width: 100%,
+
+    art {
+      fill[0].image.ref: orbitArt
+    }
+
+    credit {
+      artist {
+        contents: "Yuna 7"
+      }
+
+      title {
+        contents: "Orbital"
+      }
+    }
+  }
+
+  pool = frame : card {
+    width: 100%,
+
+    art {
+      fill[0].image.ref: poolArt
+    }
+
+    credit {
+      artist {
+        contents: "The Sundials"
+      }
+
+      title {
+        contents: "Poolside"
+      }
+    }
+  }
+
+  fold = frame : card {
+    width: 100%,
+
+    art {
+      fill[0].image.ref: foldArt
+    }
+
+    credit {
+      artist {
+        contents: "Motif"
+      }
+
+      title {
+        contents: "Fold"
+      }
+    }
+  }
+
+  bloom = frame : card {
+    width: 100%,
+
+    art {
+      fill[0].image.ref: flower
+    }
+
+    credit {
+      artist {
+        contents: "Lila Moss"
+      }
+
+      title {
+        contents: "Night Bloom"
+      }
+    }
+  }
+}
+
+export navRow = frame {
+  left: 1100px,
+  top: 330px,
+  width: 192px,
+  height: 32px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  corner-radius: 4px,
+  padding: [0px, 8px],
+  children: [glyph, label],
+
+  glyph = asset {
+    width: 20px,
+    height: 20px,
+    fill: c.colors.PrimaryText,
+    contents: clock
+  }
+
+  label = text : ui.japanese {
+    contents: "最近追加した項目",
+    font-size: 13
+  }
+}
+
+export search = frame {
+  left: 1100px,
+  top: 430px,
+  width: 240px,
+  height: 36px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  fill: c.colors.SurfaceSidebar,
+  border: {color: c.colors.SubtleSeparator, width: 0.5px},
+  corner-radius: 18px,
+  padding: [0px, 12px],
+  children: [glass, hint],
+
+  glass = asset {
+    width: 16px,
+    height: 16px,
+    fill: c.colors.SecondaryText,
+    contents: lens
+  }
+
+  hint = text : ui.japanese {
+    contents: "アルバムを検索",
+    font-size: 13,
+    fill[0].color: c.colors.SecondaryText
+  }
+}
+
+export track = frame {
+  left: 1100px,
+  top: 530px,
+  width: 232px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  children: [cover, info],
+
+  cover = shape {
+    width: 40px,
+    height: 40px,
+    fill: {image: {ref: glow}},
+    type: .rect,
+    corner-radius: 4px
+  }
+
+  info = frame {
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    children: [song, artist],
+
+    song = text {
+      fill: c.colors.PrimaryText,
+      contents: "Violet Hour",
+      font-size: 14,
+      font-style: "SemiBold"
+    }
+
+    artist = text {
+      fill: c.colors.SecondaryText,
+      contents: "Mira Vale",
+      font-size: 12
+    }
+  }
+}
+
+export pause = asset {
+  left: 1100px,
+  top: 650px,
+  width: 24px,
+  height: 24px,
+  fill: c.colors.PrimaryText,
+  contents: pauseArt
+}
+
+export next = asset {
+  left: 1190px,
+  top: 650px,
+  width: 20px,
+  height: 20px,
+  fill: c.colors.PrimaryText,
+  contents: nextArt
+}
+
+export desktopPlayer = frame {
+  left: 0px,
+  top: 680px,
+  width: 704px,
+  height: 72px,
+  layout: {stack: {align-items: .center, item-gap: 16px}},
+  fill: c.colors.SurfaceSidebar,
+  corner-radius: 36px,
+  padding: [0px, 16px],
+  children: [now, transport, seek],
+
+  now = frame : track {}
+
+  transport = frame {
+    width: 112px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    padding: [0px, 6px],
+    children: [previous, toggle, forward],
+
+    previous = asset {
+      width: 20px,
+      height: 20px,
+      fill: c.colors.PrimaryText,
+      contents: prev
+    }
+
+    toggle = asset : pause {}
+
+    forward = asset : next {}
+  }
+
+  seek = frame {
+    width: 296px,
+    layout: {stack: {direction: .column, item-gap: 8px}},
+    children: [times, rail],
+
+    times = frame {
+      width: 100%,
+      layout: {stack: {justify-content: .space-between}},
+      children: [elapsed, remaining],
+
+      elapsed = text {
+        fill: c.colors.SecondaryText,
+        contents: "1:24",
+        font-size: 12
+      }
+
+      remaining = text {
+        fill: c.colors.SecondaryText,
+        contents: "−2:36",
+        font-size: 12
+      }
+    }
+
+    rail = frame {
+      width: 100%,
+      height: 4px,
+      fill: c.colors.SubtleSeparator,
+      corner-radius: 2px,
+      children: [played, thumb],
+
+      played = frame {
+        left: 0px,
+        top: 0px,
+        width: 35%,
+        height: 4px,
+        fill: c.colors.AccentColor,
+        corner-radius: 2px
+      }
+
+      thumb = shape {
+        left: 98px,
+        top: -4px,
+        width: 12px,
+        height: 12px,
+        fill: c.colors.AccentColor,
+        type: .ellipse
+      }
+    }
+  }
+}
+
+export categories = frame {
+  left: 1450px,
+  top: 0px,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [albums, artists, songs, hiddenRow],
+
+  albums = frame : navRow {
+    glyph {
+      contents: layers
+    }
+
+    label {
+      contents: "アルバム"
+    }
+  }
+
+  artists = frame : navRow {
+    glyph {
+      contents: users
+    }
+
+    label {
+      contents: "アーティスト"
+    }
+  }
+
+  songs = frame : navRow {
+    glyph {
+      contents: music
+    }
+
+    label {
+      contents: "曲"
+    }
+  }
+
+  hiddenRow = frame : navRow {
+    glyph {
+      contents: hidden
+    }
+
+    label {
+      contents: "非表示にしたアルバム"
+    }
+  }
+}
+
+export playlists = frame {
+  left: 1450px,
+  top: 250px,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [caption, dawn, night],
+
+  caption = text : ui.japanese {
+    contents: "プレイリスト",
+    font-size: 12,
+    fill[0].color: c.colors.SecondaryText
+  }
+
+  dawn = frame : navRow {
+    glyph {
+      contents: list
+    }
+
+    label {
+      contents: "Coffee Break"
+    }
+  }
+
+  night = frame : navRow {
+    glyph {
+      contents: list
+    }
+
+    label {
+      contents: "Late Night Radio"
+    }
+  }
+}
+
+export refresh = frame : navRow {
+  left: 1450px,
+  top: 450px,
+
+  glyph {
+    contents: refreshGlyph
+  }
+
+  label {
+    contents: "ライブラリを更新"
+  }
+}

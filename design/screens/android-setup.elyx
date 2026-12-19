@@ -1,0 +1,324 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "design/components/phone-setup.elyx" as s
+import "apps/ios/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" as logo
+import "design/screens/android-recently-added.elyx" as mobile
+import "design/tokens/recent.elyx" as t
+import "design/components/android-shell.elyx" as shell
+import "design/components/sleeves.elyx" as art
+
+welcome = frame : mobile.recentlyAdded {
+  left: 0px,
+  top: 0px,
+  overrides: [
+    insert(brand, after = mobile.recentlyAdded.gesture),
+    insert(covers, after = brand),
+    insert(headline, after = covers),
+    insert(intro, after = headline),
+    insert(start, after = intro)
+  ],
+
+  footer {
+    display: .none
+  }
+
+  scroll {
+    display: .none
+  }
+
+  bar {
+    display: .none
+  }
+
+  brand = frame {
+    top: 112px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [mark, name],
+
+    mark = shape {
+      width: 40px,
+      height: 40px,
+      fill: {image: {ref: logo}},
+      type: .rect,
+      corner-radius: 20px
+    }
+
+    name = text {
+      fill: c.colors.PrimaryText,
+      contents: "Syncstr",
+      font-size: 25,
+      font-style: "Bold"
+    }
+  }
+
+  covers = frame : art.collection {
+    left: -5px,
+    top: 218px
+  }
+
+  headline = text : s.heading {
+    top: 500px,
+    contents: "いつもの音楽を、\nこの端末でも。",
+    font-size: 32,
+    align: .center
+  }
+
+  intro = text : s.bodyCopy {
+    top: 610px,
+    contents: "自分のライブラリから好きな曲を再生。\n保存した曲はオフラインでも聴けます。",
+    align: .center
+  }
+
+  start = frame : s.primary {
+    top: 746px,
+    width: 352px,
+    connections[0].target: address,
+    fill[0].color: t.platform.androidAccent
+  }
+}
+
+address = frame : mobile.recentlyAdded {
+  meta: {
+    code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.inspect"
+  },
+  left: 480px,
+  top: 0px,
+  overrides: [
+    insert(artwork, after = mobile.recentlyAdded.gesture),
+    insert(form, after = artwork)
+  ],
+
+  bar {
+    back {
+      connections[0].target: welcome
+    }
+
+    title {
+      contents: "ライブラリに接続"
+    }
+  }
+
+  footer {
+    display: .none
+  }
+
+  scroll {
+    display: .none
+  }
+
+  artwork = frame : art.collection {
+    left: -5px,
+    top: 135px,
+    transform: [0.7, 0, 60, 0, 0.7, 0]
+  }
+
+  form = frame : shell.hostForm {
+    left: 20px,
+    top: 375px,
+
+    read {
+      connections[0].target: confirm
+    }
+  }
+}
+
+confirm = frame : mobile.recentlyAdded {
+  meta: {
+    code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.inspect"
+  },
+  left: 960px,
+  top: 0px,
+  overrides: [
+    insert(artwork, after = mobile.recentlyAdded.gesture),
+    insert(form, after = artwork),
+    insert(shade, after = form),
+    insert(dialog, after = shade)
+  ],
+
+  footer {
+    display: .none
+  }
+
+  scroll {
+    display: .none
+  }
+
+  bar {
+    title {
+      contents: "ライブラリに接続"
+    }
+  }
+
+  artwork = frame : art.collection {
+    left: -5px,
+    top: 135px,
+    transform: [0.7, 0, 60, 0, 0.7, 0]
+  }
+
+  form = frame : shell.hostForm {
+    left: 20px,
+    top: 375px
+  }
+
+  shade = frame {
+    width: 100%,
+    height: 100%,
+    fill: rgb(0%, 0%, 0%, 36%)
+  }
+
+  dialog = frame {
+    width: 344px,
+    layout: {stack: {direction: .column, item-gap: 20px}},
+    fill: t.platform.androidPanel,
+    corner-radius: 28px,
+    padding: 24px,
+    children: [question, identity, id, buttons],
+
+    question = text : ui.japanese {
+      contents: "このライブラリを開きますか？",
+      font-size: 19,
+      font-style: "W6"
+    }
+
+    identity = frame : s.identity {
+      width: 296px,
+      height: 60px
+    }
+
+    id = text : s.bodyCopy {
+      width: 296px,
+      contents: "ライブラリ ID\nstudio-example",
+      font-size: 14
+    }
+
+    buttons = frame {
+      width: 296px,
+      layout: {
+        stack: {justify-content: .end, align-items: .center, item-gap: 32px}
+      },
+      children: [cancel, open],
+
+      cancel = text : ui.japanese {
+        contents: "キャンセル",
+        font-size: 15,
+        connections[0].target: address,
+        fill[0].color: t.platform.androidAccent
+      }
+
+      open = text : ui.japanese {
+        contents: "開く",
+        font-size: 15,
+        font-style: "W6",
+        fill[0].color: t.platform.androidAccent
+      }
+    }
+  }
+}
+
+settings = frame : mobile.recentlyAdded {
+  meta: {
+    code: "apps/android/app/src/main/java/as/ason/syncstr/MainActivity.kt#MainActivity.settings"
+  },
+  left: 1440px,
+  top: 0px,
+  overrides: [
+    insert(heading, after = mobile.recentlyAdded.gesture),
+    insert(card, after = heading),
+    insert(form, after = card)
+  ],
+
+  footer {
+    tabs {
+      prefs {
+        fill[0].color: t.platform.androidBase,
+
+        label {
+          fill[0].color: t.platform.androidAccent,
+          font-style: "W6"
+        }
+
+        glyph {
+          fill[0].color: t.platform.androidAccent
+        }
+      }
+
+      library {
+        fill[0].color: t.platform.androidPanel,
+
+        label {
+          fill[0].color: c.colors.SecondaryText,
+          font-style: "W4"
+        }
+
+        glyph {
+          fill[0].color: c.colors.SecondaryText
+        }
+      }
+    }
+  }
+
+  scroll {
+    display: .none
+  }
+
+  bar {
+    back {
+      display: .none
+    }
+
+    title {
+      contents: "設定"
+    }
+  }
+
+  heading = text : ui.japanese {
+    left: 20px,
+    top: 119px,
+    contents: "接続中のライブラリ",
+    font-size: 16,
+    font-style: "W6",
+    fill[0].color: t.platform.androidAccent
+  }
+
+  card = frame {
+    left: 20px,
+    top: 156px,
+    width: 352px,
+    layout: {stack: {direction: .column}},
+    fill: t.platform.androidPanel,
+    corner-radius: 20px,
+    padding: [0px, 16px],
+    children: [host, count],
+
+    host = frame : s.identity {
+      width: 320px,
+      border[0].color: c.colors.SubtleSeparator,
+      border[0].sides: .bottom,
+      border[0].width: 0.5px
+    }
+
+    count = frame : s.row {
+      width: 320px,
+      border[0].color: t.platform.androidPanel,
+      border[0].sides: .nil,
+      border[0].width: 0px,
+
+      value {
+        contents: "1,248曲"
+      }
+
+      label {
+        contents: "曲数"
+      }
+    }
+  }
+
+  form = frame : shell.hostForm {
+    left: 20px,
+    top: 334px,
+
+    title {
+      contents: "ホストを変更"
+    }
+  }
+}

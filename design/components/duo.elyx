@@ -1,0 +1,569 @@
+import "design/components/playback.elyx" as p
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+import "apps/ios/Sources/Assets.xcassets/regen-layers.imageset/icon.svg" as layers
+import "apps/ios/Sources/Assets.xcassets/regen-settings.imageset/icon.svg" as settings
+import "apps/ios/Sources/Assets.xcassets/regen-search.imageset/icon.svg" as lens
+import "design/assets/album/afterglow.jpg" as glow
+import "design/assets/album/current.jpg" as sea
+import "design/assets/album/relay.jpg" as red
+import "design/assets/album/still.jpg" as hills
+import "design/assets/album/orbit.jpg" as orbit
+import "design/assets/album/pool.jpg" as pool
+import "design/assets/album/fold.jpg" as fold
+import "design/assets/album/bloom.jpg" as bloom
+import "apps/macos/Assets.xcassets/regen-list.imageset/icon.svg" as list
+import "apps/macos/Assets.xcassets/regen-chevron-left.imageset/icon.svg" as backArt
+import "design/assets/album/duo-signal.svg" as signal
+
+export rail = frame {
+  left: 0px,
+  top: 0px,
+  width: 56px,
+  height: 638px,
+  layout: {
+    stack: {
+      direction: .column,
+      justify-content: .space-between,
+      align-items: .center
+    }
+  },
+  children: [topGroup, tabs],
+
+  topGroup = frame {
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 16px}},
+    children: [camera, status, back, queue],
+
+    camera = shape {
+      width: 36px,
+      height: 36px,
+      fill: .black,
+      type: .ellipse
+    }
+
+    status = frame {
+      layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
+      children: [clock, glyph],
+
+      clock = text {
+        fill: c.colors.PrimaryText,
+        contents: "9:41",
+        font-size: 15,
+        font-style: "Bold"
+      }
+
+      glyph = asset {
+        width: 36px,
+        height: 36px,
+        fill: c.colors.PrimaryText,
+        contents: signal
+      }
+    }
+
+    back = frame : p.control {
+      width: 48px,
+      height: 48px,
+
+      glyph {
+        width: 24px,
+        height: 24px,
+        contents: backArt
+      }
+    }
+
+    queue = frame : p.control {
+      width: 48px,
+      height: 48px,
+      display: .none,
+
+      glyph {
+        width: 24px,
+        height: 24px,
+        contents: list
+      }
+    }
+  }
+
+  tabs = frame {
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 12px}},
+    children: [main, search],
+
+    main = frame {
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      fill: c.colors.SurfaceSidebar,
+      corner-radius: 28px,
+      padding: 4px,
+      children: [library, prefs],
+
+      library = frame : p.control {
+        width: 48px,
+        height: 48px,
+        fill[0].color: c.colors.SurfaceControl,
+
+        glyph {
+          fill[0].color: c.colors.AccentColor,
+          width: 24px,
+          height: 24px,
+          contents: layers
+        }
+      }
+
+      prefs = frame : p.control {
+        width: 48px,
+        height: 48px,
+
+        glyph {
+          width: 24px,
+          height: 24px,
+          contents: settings
+        }
+      }
+    }
+
+    search = frame : p.control {
+      width: 56px,
+      height: 56px,
+
+      glyph {
+        width: 24px,
+        height: 24px,
+        contents: lens
+      }
+    }
+  }
+}
+
+export divider = frame {
+  left: 160px,
+  top: 0px,
+  width: 0.5px,
+  height: 669px,
+  fill: c.colors.SubtleSeparator
+}
+
+export albumDetail = frame {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.albumDetail"},
+  left: 280px,
+  top: 0px,
+  width: 362px,
+  layout: {stack: {direction: .column, align-items: .center, item-gap: 16px}},
+  children: [cover, credit, actions, tracks],
+
+  cover = shape {
+    width: 188px,
+    height: 188px,
+    fill: {image: {ref: glow}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px},
+    type: .rect,
+    corner-radius: 12px
+  }
+
+  credit = frame {
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+    children: [title, artist],
+
+    title = text {
+      fill: c.colors.PrimaryText,
+      contents: "Afterglow",
+      font-size: 24,
+      font-style: "Bold"
+    }
+
+    artist = text {
+      fill: c.colors.AccentColor,
+      contents: "Mira Vale",
+      font-size: 17
+    }
+  }
+
+  actions = frame : ui.actions {
+    play {
+      corner-radius: 24px
+    }
+  }
+
+  tracks = frame {
+    width: 362px,
+    layout: {stack: {direction: .column}},
+    children: [a, b, d, e],
+
+    a = frame : p.queueItem {
+      width: 362px,
+      height: 56px,
+
+      more {
+        width: 44px,
+        height: 44px
+      }
+
+      track {
+        cover {
+          display: .none
+        }
+
+        info {
+          artist {
+            display: .none
+          }
+
+          song {
+            contents: "First Light"
+          }
+        }
+      }
+
+      time {
+        contents: "3:17"
+      }
+    }
+
+    b = frame : p.currentItem {
+      width: 362px,
+      height: 56px,
+
+      more {
+        width: 44px,
+        height: 44px
+      }
+
+      track {
+        cover {
+          display: .none
+        }
+
+        info {
+          artist {
+            display: .none
+          }
+        }
+      }
+    }
+
+    d = frame : p.queueItem {
+      width: 362px,
+      height: 56px,
+
+      more {
+        width: 44px,
+        height: 44px
+      }
+
+      track {
+        cover {
+          display: .none
+        }
+
+        info {
+          artist {
+            display: .none
+          }
+
+          song {
+            contents: "Highlands"
+          }
+        }
+      }
+
+      index {
+        contents: "3"
+      }
+
+      time {
+        contents: "4:12"
+      }
+    }
+
+    e = frame : p.queueItem {
+      width: 362px,
+      height: 56px,
+
+      more {
+        width: 44px,
+        height: 44px
+      }
+
+      track {
+        cover {
+          display: .none
+        }
+
+        info {
+          artist {
+            display: .none
+          }
+
+          song {
+            contents: "Golden Field"
+          }
+        }
+      }
+
+      index {
+        contents: "4"
+      }
+
+      time {
+        contents: "3:36"
+      }
+    }
+  }
+}
+
+queueRow = frame : p.queueItem {
+  left: 0px,
+  top: 740px,
+  width: 362px,
+  height: 67px,
+
+  more {
+    display: .none
+  }
+}
+
+export upNext = frame {
+  left: 760px,
+  top: 0px,
+  width: 362px,
+  height: 600px,
+  layout: {stack: {direction: .column}},
+  overflow: .scroll,
+  children: [title, one, two, current, four, five, six, seven, eight, nine, ten],
+
+  title = text : ui.japanese {
+    height: 58px,
+    contents: "再生キュー",
+    font-size: 24,
+    font-style: "W7"
+  }
+
+  one = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: sea
+      }
+
+      info {
+        song {
+          contents: "Undercurrent"
+        }
+
+        artist {
+          contents: "Orris"
+        }
+      }
+    }
+
+    time {
+      contents: "3:42"
+    }
+  }
+
+  two = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: hills
+      }
+
+      info {
+        song {
+          contents: "Still Places"
+        }
+
+        artist {
+          contents: "Nell Arbor"
+        }
+      }
+    }
+
+    index {
+      contents: "2"
+    }
+
+    time {
+      contents: "5:12"
+    }
+  }
+
+  current = frame : p.currentItem {
+    width: 362px,
+    height: 67px,
+
+    more {
+      display: .none
+    }
+  }
+
+  four = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: orbit
+      }
+
+      info {
+        song {
+          contents: "Low Orbit"
+        }
+
+        artist {
+          contents: "Yuna 7"
+        }
+      }
+    }
+
+    index {
+      contents: "4"
+    }
+
+    time {
+      contents: "3:28"
+    }
+  }
+
+  five = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: red
+      }
+
+      info {
+        song {
+          contents: "Signal Path"
+        }
+
+        artist {
+          contents: "Parallel Club"
+        }
+      }
+    }
+
+    index {
+      contents: "5"
+    }
+
+    time {
+      contents: "4:16"
+    }
+  }
+
+  six = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: bloom
+      }
+
+      info {
+        song {
+          contents: "Night Bloom"
+        }
+
+        artist {
+          contents: "Lila Moss"
+        }
+      }
+    }
+
+    index {
+      contents: "6"
+    }
+
+    time {
+      contents: "3:56"
+    }
+  }
+
+  seven = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: pool
+      }
+
+      info {
+        song {
+          contents: "Poolside"
+        }
+
+        artist {
+          contents: "The Sundials"
+        }
+      }
+    }
+
+    index {
+      contents: "7"
+    }
+
+    time {
+      contents: "3:08"
+    }
+  }
+
+  eight = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: fold
+      }
+
+      info {
+        song {
+          contents: "Paper Planes"
+        }
+
+        artist {
+          contents: "Motif"
+        }
+      }
+    }
+
+    index {
+      contents: "8"
+    }
+
+    time {
+      contents: "4:23"
+    }
+  }
+
+  nine = frame : queueRow {
+    index {
+      contents: "9"
+    }
+
+    time {
+      contents: "3:51"
+    }
+
+    track {
+      info {
+        song {
+          contents: "Fading Light"
+        }
+      }
+    }
+  }
+
+  ten = frame : queueRow {
+    track {
+      cover {
+        fill[0].image.ref: sea
+      }
+
+      info {
+        song {
+          contents: "Slow Tide"
+        }
+
+        artist {
+          contents: "Orris"
+        }
+      }
+    }
+
+    index {
+      contents: "10"
+    }
+
+    time {
+      contents: "5:04"
+    }
+  }
+}

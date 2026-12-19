@@ -1,0 +1,264 @@
+import "design/components/recent.elyx" as r
+import "design/tokens/colors.elyx" as c
+import "design/components/ios-album.elyx" as ui
+
+recentlyAdded = frame {
+  meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.recentAlbums"},
+  left: 0px,
+  top: 0px,
+  width: 402px,
+  height: 874px,
+  fill: c.colors.SurfaceContent,
+  corner-radius: 44px,
+  overflow: .clip,
+  children: [nav, title, scroll, accessory, tabs],
+
+  nav = frame : ui.navigation {
+    left: 0px,
+    top: 0px
+  }
+
+  title = text : ui.japanese {
+    left: 20px,
+    top: 108px,
+    contents: "最近追加した項目",
+    font-size: 32,
+    font-style: "W7",
+    letter-spacing: -3%
+  }
+
+  scroll = frame {
+    meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.recentAlbumGrid"},
+    left: 20px,
+    top: 157px,
+    width: 362px,
+    height: 556px,
+    layout: {stack: {direction: .column, item-gap: 32px}},
+    overflow: .scroll,
+    padding-top: 12px,
+    children: [month, newest, previousMonth, older],
+
+    month = text : ui.japanese {
+      contents: "2026年12月",
+      font-size: 17,
+      font-style: "W6"
+    }
+
+    newest = frame : r.december {
+      width: 362px,
+      layout.grid.columns: [171px, 171px],
+
+      glowCard {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+
+      current {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+
+      relay {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+
+      still {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+    }
+
+    previousMonth = text : ui.japanese {
+      contents: "2026年11月",
+      font-size: 17,
+      font-style: "W6"
+    }
+
+    older = frame : r.november {
+      width: 362px,
+      layout.grid.columns: [171px, 171px],
+
+      orbit {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+
+      pool {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+
+      fold {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+
+      bloom {
+        art {
+          height: 171px
+        }
+
+        layout.stack.item-gap: 4px,
+
+        credit {
+          title {
+            font-size: 15,
+            font-style: "Bold"
+          }
+
+          artist {
+            font-size: 15
+          }
+        }
+      }
+    }
+  }
+
+  accessory = frame {
+    meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.miniPlayer"},
+    left: 20px,
+    top: 721px,
+    width: 362px,
+    height: 56px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 28px,
+    padding: [0px, 16px],
+    children: [now, toggle],
+
+    now = frame : r.track {
+      cover {
+        width: 28px,
+        height: 28px
+      }
+
+      info {
+        song {
+          font-size: 15
+        }
+
+        artist {
+          font-size: 15
+        }
+
+        layout.stack.item-gap: 0
+      }
+    }
+
+    toggle = frame {
+      width: 44px,
+      height: 44px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      children: pause,
+
+      pause = asset : r.pause {
+        width: 28px,
+        height: 28px
+      }
+    }
+  }
+
+  tabs = frame : ui.tabs {
+    left: 0px,
+    top: 785px
+  }
+}

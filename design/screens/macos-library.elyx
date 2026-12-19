@@ -1,0 +1,125 @@
+import "design/components/playback.elyx" as p
+import "design/tokens/colors.elyx" as c
+import "design/screens/macos-recently-added.elyx" as mac
+import "design/blocks/desktop-library.elyx" as b
+import "apps/ios/Sources/Assets.xcassets/album-sort.imageset/icon.svg" as sortGlyph
+
+albums = frame : mac.recentlyAdded {
+  meta: {code: "apps/macos/Syncstr.swift#LibraryView.albums"},
+  left: 0px,
+  top: 0px,
+  overrides: [
+    insert(grid, after = mac.recentlyAdded.player),
+    insert(sort, after = grid)
+  ],
+
+  sidebar {
+    menu {
+      other {
+        albums {
+          fill[0].color: c.colors.SurfaceContent,
+
+          label {
+            fill[0].color: c.colors.AccentColor
+          }
+
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+
+          corner-radius: 8px
+        }
+      }
+
+      selected {
+        fill[0].color: c.colors.SurfaceSidebar,
+
+        label {
+          fill[0].color: c.colors.PrimaryText
+        }
+
+        glyph {
+          fill[0].color: c.colors.PrimaryText
+        }
+      }
+    }
+  }
+
+  albums {
+    display: .none
+  }
+
+  search {
+    hint {
+      contents: "アルバムを検索"
+    }
+  }
+
+  grid = frame : b.collection {
+    left: 240px,
+    top: 84px
+  }
+
+  sort = frame : p.control {
+    top: 8px,
+    right: 256px,
+
+    glyph {
+      contents: sortGlyph
+    }
+  }
+}
+
+artists = frame : mac.recentlyAdded {
+  meta: {code: "apps/macos/Syncstr.swift#LibraryView.artists"},
+  left: 1380px,
+  top: 0px,
+  overrides: [insert(browser, after = mac.recentlyAdded.player)],
+
+  sidebar {
+    menu {
+      other {
+        artists {
+          fill[0].color: c.colors.SurfaceContent,
+
+          label {
+            fill[0].color: c.colors.AccentColor
+          }
+
+          glyph {
+            fill[0].color: c.colors.AccentColor
+          }
+
+          corner-radius: 8px
+        }
+      }
+
+      selected {
+        fill[0].color: c.colors.SurfaceSidebar,
+
+        label {
+          fill[0].color: c.colors.PrimaryText
+        }
+
+        glyph {
+          fill[0].color: c.colors.PrimaryText
+        }
+      }
+    }
+  }
+
+  albums {
+    display: .none
+  }
+
+  search {
+    hint {
+      contents: "アーティストを検索"
+    }
+  }
+
+  browser = frame : b.artists {
+    left: 208px,
+    top: 60px
+  }
+}

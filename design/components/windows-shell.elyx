@@ -1,0 +1,180 @@
+import "design/tokens/colors.elyx" as colors
+import "design/components/recent.elyx" as recent
+import "design/tokens/recent.elyx" as recent2
+import "apps/macos/Assets.xcassets/regen-folder.imageset/icon.svg" as icon2
+import "apps/macos/Assets.xcassets/regen-cloud-download.imageset/icon.svg" as icon3
+import "apps/macos/Assets.xcassets/regen-settings.imageset/icon.svg" as icon11
+import "design/assets/recent/star.svg" as star
+import "design/assets/recent/caption.svg" as caption
+import "apps/desktop/assets/logo.svg" as logo
+
+export titlebar = frame {
+  left: 0px,
+  top: -80px,
+  width: 560px,
+  height: 32px,
+  fill: colors.colors.SurfaceSidebar,
+  children: [mark, name, controls],
+
+  mark = asset {
+    left: 12px,
+    top: 8px,
+    width: 16px,
+    height: 16px,
+    contents: logo
+  }
+
+  name = text {
+    left: 36px,
+    top: 8px,
+    fill: colors.colors.PrimaryText,
+    contents: "Syncstr Desktop",
+    font-size: 12
+  }
+
+  controls = asset {
+    top: 0px,
+    right: 0px,
+    width: 138px,
+    height: 32px,
+    fill: colors.colors.PrimaryText,
+    contents: caption
+  }
+}
+
+export sidebar = frame {
+  meta: {code: "apps/desktop/src/reader/shell.rs#Reader.sidebar"},
+  left: 0px,
+  top: 32px,
+  width: 208px,
+  height: 852px,
+  fill: colors.colors.SurfaceSidebar,
+  border: {color: recent2.platform.windowsBorder, sides: .right},
+  children: [menu, footer],
+
+  menu = frame {
+    left: 8px,
+    top: 18px,
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    children: [home, favorites, saved, history, other, lists],
+
+    home = frame : recent.navRow {
+      fill[0].color: recent2.platform.windowsSurface,
+
+      label {
+        fill[0].color: recent2.platform.windowsAccent,
+        contents: "ライブラリ",
+        font-size: 14,
+        font-style: "W6"
+      }
+
+      glyph {
+        fill[0].color: recent2.platform.windowsAccent,
+        contents: icon2
+      }
+    }
+
+    favorites = frame : recent.navRow {
+      glyph {
+        contents: star
+      }
+
+      label {
+        contents: "お気に入り",
+        font-size: 14
+      }
+    }
+
+    saved = frame : recent.navRow {
+      glyph {
+        contents: icon3
+      }
+
+      label {
+        contents: "この端末に保存済み",
+        font-size: 14
+      }
+    }
+
+    history = frame : recent.navRow {
+      label {
+        contents: "最近再生した項目",
+        font-size: 14
+      }
+    }
+
+    other = frame : recent.categories {
+      hiddenRow {
+        label {
+          font-size: 14
+        }
+      }
+
+      songs {
+        label {
+          font-size: 14
+        }
+      }
+
+      artists {
+        label {
+          font-size: 14
+        }
+      }
+
+      albums {
+        label {
+          font-size: 14
+        }
+      }
+    }
+
+    lists = frame : recent.playlists {
+      padding-top: 16px,
+
+      caption {
+        contents: "  プレイリスト",
+        font-style: "W6"
+      }
+
+      night {
+        label {
+          font-size: 14
+        }
+      }
+
+      dawn {
+        label {
+          font-size: 14
+        }
+      }
+    }
+  }
+
+  footer = frame {
+    left: 0px,
+    bottom: 0px,
+    width: 208px,
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    border: {color: recent2.platform.windowsBorder, sides: .top},
+    padding: [10px, 8px],
+    children: [refresh, settings],
+
+    refresh = frame : recent.refresh {
+      label {
+        font-size: 14
+      }
+    }
+
+    settings = frame : recent.navRow {
+      glyph {
+        contents: icon11
+      }
+
+      label {
+        contents: "設定",
+        font-size: 14
+      }
+    }
+  }
+}

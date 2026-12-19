@@ -1,0 +1,220 @@
+import "design/components/playback.elyx" as p
+import "design/tokens/colors.elyx" as c
+import "design/components/recent.elyx" as r
+import "design/components/ios-album.elyx" as ui
+import "apps/ios/Sources/Assets.xcassets/regen-chevron-right.imageset/icon.svg" as arrow
+import "design/assets/album/afterglow.jpg" as glow
+import "apps/ios/Sources/Assets.xcassets/regen-filled-pause.imageset/icon.svg" as pauseGlyph
+
+export browse = frame {
+  left: 0px,
+  top: 0px,
+  width: 402px,
+  height: 874px,
+  fill: c.colors.SurfaceContent,
+  corner-radius: 44px,
+  overflow: .clip,
+  children: [nav, title, scroll, mini, tabs],
+
+  nav = frame : ui.navigation {
+    left: 0px,
+    top: 0px
+  }
+
+  title = text : ui.japanese {
+    left: 20px,
+    top: 112px,
+    contents: "ライブラリ",
+    font-size: 31,
+    font-style: "W7",
+    letter-spacing: -3%
+  }
+
+  scroll = frame {
+    left: 0px,
+    top: 172px,
+    width: 402px,
+    height: 536px,
+    layout: {stack: {direction: .column}},
+    overflow: .scroll,
+    padding: [0px, 20px]
+  }
+
+  mini = frame {
+    meta: {code: "apps/ios/Sources/PhoneRoot.swift#PhoneRoot.miniPlayer"},
+    left: 20px,
+    top: 716px,
+    width: 362px,
+    height: 60px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    fill: c.colors.SurfaceSidebar,
+    corner-radius: 30px,
+    padding: [0px, 16px],
+    children: [now, pause],
+
+    now = frame : r.track {
+      cover {
+        width: 36px,
+        height: 36px,
+        corner-radius: 7px
+      }
+
+      info {
+        song {
+          font-size: 15
+        }
+
+        artist {
+          font-size: 14
+        }
+
+        layout.stack.item-gap: 0
+      }
+    }
+
+    pause = frame : p.control {
+      width: 44px,
+      height: 44px,
+
+      glyph {
+        fill[0].color: c.colors.AccentColor,
+        width: 26px,
+        height: 26px,
+        contents: pauseGlyph
+      }
+    }
+  }
+
+  tabs = frame : ui.tabs {
+    left: 0px,
+    top: 784px
+  }
+}
+
+export tile = frame {
+  left: 500px,
+  top: 0px,
+  width: 171px,
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [cover, credit],
+
+  cover = shape {
+    width: 100%,
+    height: 171px,
+    fill: {image: {ref: glow}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px},
+    type: .rect,
+    corner-radius: 10px
+  }
+
+  credit = frame {
+    layout: {stack: {direction: .column, item-gap: 4px}},
+    children: [album, artist],
+
+    album = text {
+      fill: c.colors.PrimaryText,
+      contents: "Afterglow",
+      font-size: 16,
+      font-style: "Bold"
+    }
+
+    artist = text {
+      fill: c.colors.SecondaryText,
+      contents: "Mira Vale",
+      font-size: 14
+    }
+  }
+}
+
+export feature = frame : tile {
+  left: 500px,
+  top: 300px,
+  width: 228px,
+
+  cover {
+    height: 228px,
+    corner-radius: 12px
+  }
+
+  credit {
+    album {
+      font-size: 18
+    }
+
+    artist {
+      font-size: 15
+    }
+  }
+}
+
+export entry = frame {
+  left: 500px,
+  top: 660px,
+  width: 362px,
+  height: 76px,
+  layout: {stack: {align-items: .center, item-gap: 16px}},
+  children: [cover, detail],
+
+  cover = shape {
+    width: 56px,
+    height: 56px,
+    fill: {image: {ref: glow}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px},
+    type: .rect,
+    corner-radius: 7px
+  }
+
+  detail = frame {
+    width: 100%,
+    height: 100%,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .bottom},
+    children: [info, chevron],
+
+    info = frame {
+      layout: {stack: {direction: .column, item-gap: 4px}},
+      children: [name, subtitle],
+
+      name = text {
+        fill: c.colors.PrimaryText,
+        contents: "Afterglow",
+        font-size: 17,
+        font-style: "SemiBold"
+      }
+
+      subtitle = text : ui.japanese {
+        contents: "Mira Vale",
+        font-size: 14,
+        fill[0].color: c.colors.SecondaryText
+      }
+    }
+
+    chevron = asset {
+      width: 18px,
+      height: 18px,
+      fill: c.colors.SecondaryText,
+      contents: arrow
+    }
+  }
+}
+
+export musician = frame : entry {
+  left: 500px,
+  top: 800px,
+
+  cover {
+    corner-radius: 28px
+  }
+
+  detail {
+    info {
+      name {
+        contents: "Mira Vale"
+      }
+
+      subtitle {
+        contents: "3アルバム"
+      }
+    }
+  }
+}

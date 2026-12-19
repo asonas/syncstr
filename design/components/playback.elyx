@@ -1,0 +1,157 @@
+import "design/tokens/colors.elyx" as c
+import "design/components/recent.elyx" as r
+import "apps/macos/Assets.xcassets/regen-dots.imageset/icon.svg" as dots
+import "apps/macos/Assets.xcassets/regen-repeat.imageset/icon.svg" as repeatGlyph
+import "apps/macos/Assets.xcassets/regen-filled-play.imageset/icon.svg" as play
+
+export control = frame {
+  left: 0px,
+  top: 0px,
+  width: 36px,
+  height: 36px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: c.colors.SurfaceSidebar,
+  corner-radius: 40px,
+  children: glyph,
+
+  glyph = asset {
+    width: 20px,
+    height: 20px,
+    fill: c.colors.PrimaryText,
+    contents: repeatGlyph
+  }
+}
+
+export slider = frame {
+  left: 0px,
+  top: 88px,
+  width: 400px,
+  height: 6px,
+  fill: c.colors.SubtleSeparator,
+  corner-radius: 3px,
+  children: [played, thumb],
+
+  played = frame {
+    left: 0px,
+    width: 35%,
+    height: 6px,
+    fill: c.colors.AccentColor,
+    corner-radius: 3px
+  }
+
+  thumb = shape {
+    left: 133px,
+    top: -4px,
+    width: 14px,
+    height: 14px,
+    fill: c.colors.AccentColor,
+    type: .ellipse
+  }
+}
+
+export queueItem = frame {
+  meta: {code: "apps/macos/Syncstr.swift#MacTrackRow"},
+  left: 0px,
+  top: 160px,
+  width: 512px,
+  height: 64px,
+  layout: {stack: {align-items: .center, item-gap: 16px}},
+  border: {color: c.colors.SubtleSeparator, width: 0.5px, sides: .bottom},
+  padding: [0px, 8px],
+  children: [index, track, time, more],
+
+  index = text {
+    width: 24px,
+    fill: c.colors.SecondaryText,
+    contents: "1",
+    font-size: 13,
+    align: .center
+  }
+
+  track = frame : r.track {
+    width: 100%,
+    layout.stack.item-gap: 16px,
+
+    cover {
+      border[0].color: c.colors.SubtleSeparator,
+      border[0].width: 0.5px,
+      corner-radius: 6px
+    }
+
+    info {
+      artist {
+        font-size: 13
+      }
+
+      song {
+        font-size: 15
+      }
+    }
+  }
+
+  time = text {
+    width: 40px,
+    fill: c.colors.SecondaryText,
+    contents: "4:00",
+    font-size: 13,
+    align: .right
+  }
+
+  more = frame : control {
+    width: 32px,
+    height: 32px,
+    fill[0].color: opacity(c.colors.SurfaceContent, 0%),
+
+    glyph {
+      fill[0].color: c.colors.SecondaryText,
+      contents: dots
+    }
+  }
+}
+
+export currentItem = frame : queueItem {
+  left: 0px,
+  top: 280px,
+  corner-radius: 10px,
+  border[0].color: c.colors.ActionAccent,
+  border[0].sides: .nil,
+  border[0].width: 0px,
+  fill[0].color: c.colors.ActionAccent,
+  overrides: [insert(indicator, after = .nil)],
+
+  more {
+    glyph {
+      fill[0].color: .white
+    }
+  }
+
+  time {
+    fill[0].color: .white
+  }
+
+  track {
+    info {
+      artist {
+        fill[0].color: .white
+      }
+
+      song {
+        fill[0].color: .white
+      }
+    }
+  }
+
+  index {
+    display: .none
+  }
+
+  indicator = frame : control {
+    width: 24px,
+    fill[0].color: opacity(c.colors.ActionAccent, 0%),
+
+    glyph {
+      fill[0].color: .white,
+      contents: play
+    }
+  }
+}
