@@ -43,6 +43,9 @@ struct PhoneArtwork: View {
 
 struct PhoneNowPlaying: View {
     @ObservedObject var library: Library
+    /// Whether the window, not the sheet, is wider than tall. The iPad sheet
+    /// stays taller than wide even in a landscape window.
+    var landscape = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ScaledMetric(relativeTo: .body) private var metadataSize = 20.0
@@ -56,7 +59,7 @@ struct PhoneNowPlaying: View {
             if let track = library.current {
                 // A wide window shows the queue beside the player. Narrow and
                 // tall windows keep one column with the queue below.
-                if geometry.size.width >= 700 && geometry.size.width > geometry.size.height
+                if geometry.size.width >= 700 && landscape
                     && !dynamicTypeSize.isAccessibilitySize {
                     HStack(spacing: 0) {
                         ScrollView {

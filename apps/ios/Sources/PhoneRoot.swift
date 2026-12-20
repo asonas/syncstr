@@ -168,6 +168,7 @@ struct PhoneRoot: View {
 #endif
     @FocusState private var searchFocused: Bool
     @State private var width: CGFloat = 0
+    @State private var landscape = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -216,13 +217,14 @@ struct PhoneRoot: View {
         }
         .background(PhoneStyle.graphite)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
         .modifier(OfflineSaveRemoval(library: library, enabled: !page.showingNowPlaying))
         .sheet(item: $hostSetup) { HostConnectionView(transfer: library.transfer, request: $0) }
 #if DEBUG
         .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
 #endif
         .sheet(isPresented: $page.showingNowPlaying) {
-            PhoneNowPlaying(library: library)
+            PhoneNowPlaying(library: library, landscape: landscape)
                 // The default form sheet on iPad stays narrower than the 700 points the queue-beside layout needs.
                 .presentationSizing(.page)
                 .presentationDragIndicator(.visible)
