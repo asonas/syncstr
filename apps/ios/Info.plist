@@ -34,7 +34,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>NASのQRコードを読み取るために使用します。</string>
+	<string>Used to scan the QR code for your library host.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

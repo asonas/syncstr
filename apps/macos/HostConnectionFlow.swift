@@ -35,12 +35,12 @@ final class HostConnectionFlow: ObservableObject {
     private var operation: Task<Void, Never>?
 
     func editAddress() { phase = .entry }
-    func scannerFailed() { phase = .failure("カメラを起動できませんでした。アドレスを入力してください。") }
+    func scannerFailed() { phase = .failure(String(localized: "Couldn't start the camera. Enter the address instead.", comment: "Shown when the QR scanner fails.")) }
 
     static func message(for error: Error) -> String {
         switch error as? HostAPIError {
         case .notHost, .notRunning, .address: error.localizedDescription
-        default: "ホストに接続できませんでした。"
+        default: String(localized: "Couldn't connect to the host.")
         }
     }
 

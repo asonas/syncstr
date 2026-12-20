@@ -125,7 +125,7 @@ struct MusicFolder: Sendable {
                 }
             }
 #endif
-            let credit = artist ?? albumArtist ?? "アーティスト不明"
+            let credit = artist ?? albumArtist ?? String(localized: "Unknown Artist", comment: "Artist name when the track has none.")
             let group = identifier((albumArtist ?? credit) + "\0" + (album ?? parent.path))
             if let albumArtist { artists[group] = albumArtist }
             if artwork[group] == nil {

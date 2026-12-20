@@ -5,7 +5,7 @@ final class LibraryFlowTests: XCTestCase {
     func testAccessibilityTextUsesOneAlbumColumn() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         openAlbums(app)
         let first = album(app, 1).frame
@@ -95,7 +95,7 @@ final class LibraryFlowTests: XCTestCase {
     private func launchFixture() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launch()
         return app
     }

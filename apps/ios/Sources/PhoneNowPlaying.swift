@@ -58,7 +58,7 @@ struct PhoneNowPlaying: View {
                         HStack(spacing: 16) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(track.title).fontWeight(.bold)
-                                Text(track.artist ?? "アーティスト不明")
+                                Text(track.artist ?? String(localized: "Unknown Artist"))
                                     .foregroundStyle(PhoneStyle.secondary)
                             }
                             .font(.system(size: metadataSize))
@@ -67,22 +67,22 @@ struct PhoneNowPlaying: View {
                             if library.showsOfflineSaveControls {
                                 Menu {
                                     if library.isLocalCopyRemovalPending(track) {
-                                        Text("保存の解除待ち")
+                                        Text("Waiting to Remove Saved Copy")
                                     } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
                                        [.waiting, .wifi, .saving].contains(request.state) {
-                                        Text(request.state == .wifi ? "Wi-Fi接続待ち" : request.state == .saving ? "保存中" : "接続待ち")
-                                        Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
+                                        (request.state == .wifi ? Text("Waiting for Wi-Fi") : request.state == .saving ? Text("Saving") : Text("Waiting to Connect"))
+                                        Button(request.trackCount > 1 ? String(localized: "Cancel Album Save") : String(localized: "Cancel Save")) { library.transfer.cancelSave(request) }
                                     } else if library.localFiles[track.id] == nil
                                                 || library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed {
                                         if let request = library.saveRequest(for: [track], scope: "track:" + track.id), let failure = request.trackFailures[track.id] { Text(failure) }
-                                        Button(library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed ? "保存を再試行" : "この端末に保存") {
+                                        Button(library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed ? String(localized: "Retry Save") : String(localized: "Save to This Device")) {
                                             Task { await library.transfer.requestSave([track], scope: "track:" + track.id) }
                                         }
                                     } else {
-                                        Text("保存済み")
+                                        Text("Saved")
                                     }
                                     if library.canRemoveLocalCopy(track) && !library.isLocalCopyRemovalPending(track) {
-                                        Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }
+                                        Button("Remove from This Device", role: .destructive) { library.localCopiesToRemove = [track] }
                                     }
                                 } label: {
                                     // The original SVG has a 3 pt transparent inset on its right.
@@ -92,7 +92,7 @@ struct PhoneNowPlaying: View {
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("曲の操作")
+                                .accessibilityLabel("Track Actions")
                             }
                         }
                         .frame(minHeight: 52)
@@ -109,12 +109,12 @@ struct PhoneNowPlaying: View {
                                 .contentShape(Rectangle())
                                 .frame(height: 6)
                                 .disabled(!library.canSeek)
-                                .accessibilityLabel("再生位置")
-                                .accessibilityValue("\(time(library.position)) / \(time(library.duration))")
+                                .accessibilityLabel("Playback Position")
+                                .accessibilityValue(Text(verbatim: "\(time(library.position)) / \(time(library.duration))"))
                             HStack {
                                 Text(time(library.position))
                                 Spacer()
-                                Text("−\(time(max(0, library.duration - library.position)))")
+                                Text(verbatim: "−\(time(max(0, library.duration - library.position)))")
                             }
                             .font(.caption).monospacedDigit().foregroundStyle(PhoneStyle.secondary)
                         }
@@ -127,36 +127,36 @@ struct PhoneNowPlaying: View {
                                 RegenIcon(name: "filled-skip-back", size: 36).frame(width: 64, height: 64)
                                     .contentShape(Rectangle())
                             }
-                            .disabled(!library.canGoPrevious).accessibilityLabel("前の曲")
+                            .disabled(!library.canGoPrevious).accessibilityLabel("Previous Track")
                             Button { library.togglePlayback() } label: {
                                 RegenIcon(name: !library.loading && library.playing ? "filled-pause" : "filled-play", size: 48)
                                     .frame(width: 64, height: 64).contentShape(Rectangle())
                             }
                             .disabled(library.current == nil || library.loading)
-                            .accessibilityLabel(library.loading ? "再生" : library.playbackAction)
+                            .accessibilityLabel(library.loading ? String(localized: "Play") : library.playbackAction)
                             .accessibilityIdentifier("player-toggle")
                             Button { library.next() } label: {
                                 RegenIcon(name: "filled-skip-forward", size: 36).frame(width: 64, height: 64)
                                     .contentShape(Rectangle())
                             }
-                            .disabled(!library.canGoNext).accessibilityLabel("次の曲")
+                            .disabled(!library.canGoNext).accessibilityLabel("Next Track")
                         }
                         .buttonStyle(.plain)
                         VStack(spacing: 16) {
-                            Toggle("シャッフル", isOn: Binding(
+                            Toggle("Shuffle", isOn: Binding(
                                 get: { library.shuffled }, set: { library.setShuffle($0) }
                             ))
-                            Picker("リピート", selection: $library.repeatMode) {
+                            Picker("Repeat", selection: $library.repeatMode) {
                                 ForEach(PlaybackRepeat.allCases, id: \.self) { mode in
-                                    Text(mode.rawValue).tag(mode)
+                                    Text(mode.title).tag(mode)
                                 }
                             }.pickerStyle(.menu)
                             HStack(spacing: 8) {
-                                Text("音量")
+                                Text("Volume")
                                 Slider(value: Binding(
                                     get: { library.volume }, set: { library.setVolume($0) }
                                 ), in: 0...1)
-                                    .accessibilityLabel("音量")
+                                    .accessibilityLabel("Volume")
                             }
                         }
                         .padding(.horizontal, 20)
@@ -166,13 +166,13 @@ struct PhoneNowPlaying: View {
                         }
                         if let failure = library.playbackFailure {
                             Text(failure).padding(.horizontal, 20).padding(.top, 16)
-                            Button("再試行", action: library.resumePlayback).padding()
+                            Button("Try Again", action: library.resumePlayback).padding()
                             if let id = library.failedDiagnosticID {
                                 PlaybackDiagnosticCopyButton(attemptID: id, recorder: library.diagnostics).id(id)
                             }
                         }
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("再生キュー").font(.headline)
+                            Text("Playback Queue").font(.headline)
                             ForEach(library.queue) { queued in
                                 Button { library.play(queued) } label: {
                                     HStack {
@@ -189,9 +189,9 @@ struct PhoneNowPlaying: View {
                     .padding(.bottom, 32)
                 } else {
                     ContentUnavailableView {
-                        Label { Text("曲を選んでください") } icon: { RegenIcon(name: "music", size: 48) }
+                        Label { Text("Choose a Song") } icon: { RegenIcon(name: "music", size: 48) }
                     } description: {
-                        Text("ライブラリまたは検索から音楽を選べます。")
+                        Text("Choose music from your library or search.")
                     }
                 }
             }

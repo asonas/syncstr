@@ -397,7 +397,7 @@ final class OfflineSaveTests: XCTestCase {
         XCTAssertEqual(request.state, .failed)
         XCTAssertEqual(request.trackFailures, [
             entries[0].track.id: LocalMusicError.invalidData.localizedDescription,
-            entries[1].track.id: "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"
+            entries[1].track.id: "This song can't be saved because its details in the host library couldn't be read."
         ])
     }
 
@@ -872,7 +872,7 @@ final class OfflineSaveTests: XCTestCase {
         await fulfillment(of: [failed], timeout: 15)
         observation.cancel()
         transfer.stopSaveWorker()
-        let unusable = [entries[1].track.id: "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"]
+        let unusable = [entries[1].track.id: "This song can't be saved because its details in the host library couldn't be read."]
         XCTAssertEqual(transfer.saveRequests.first?.trackFailures, unusable)
         // The failure is in the queue file, so it is still there after a restart, when nothing remembers the repair.
         let reopened = LocalTransfer(store: store, pathMonitor: nil)
@@ -975,7 +975,7 @@ final class OfflineSaveTests: XCTestCase {
         let request = try XCTUnwrap(transfer.saveRequests.first)
         XCTAssertEqual(request.state, .failed)
         // The message was the last failure's. With two failed tracks it cannot be given to either, so neither names a cause.
-        XCTAssertEqual(request.trackFailures, ["track-2": "保存できませんでした", "track-gone": "保存できませんでした"])
+        XCTAssertEqual(request.trackFailures, ["track-2": "Couldn't save", "track-gone": "Couldn't save"])
         XCTAssertEqual(request.trackCount, 3)
         // A single failed track is the one the message was about.
         let single = try JSONDecoder().decode([OfflineSaveRequest].self, from: Data(old.replacingOccurrences(of: #","track-gone""#, with: "").utf8))

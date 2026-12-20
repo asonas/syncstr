@@ -12,24 +12,24 @@ struct PlaybackCommands: Commands {
     @FocusedObject private var library: Library?
 
     var body: some Commands {
-        CommandMenu("コントロール") {
-            Button(library?.playbackAction ?? "再生") {
+        CommandMenu("Controls") {
+            Button(library?.playbackAction ?? String(localized: "Play")) {
                 library?.togglePlayback()
             }
             .keyboardShortcut(.space, modifiers: [])
             .disabled(library?.current == nil)
-            Button("次のトラック") { library?.next() }
+            Button("Next Track") { library?.next() }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
                 .disabled(library?.canGoNext != true)
-            Button("前のトラック") { library?.previous() }
+            Button("Previous Track") { library?.previous() }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
                 .disabled(library?.canGoPrevious != true)
-            Button("シャッフルを切り替え") {
+            Button("Toggle Shuffle") {
                 if let library { library.setShuffle(!library.shuffled) }
             }
             .keyboardShortcut(.space, modifiers: .option)
             .disabled(library?.connected != true)
-            Button("現在の曲に移動") {
+            Button("Go to Current Song") {
 #if os(macOS)
                 NSApp.keyWindow?.makeFirstResponder(nil)
 #endif
@@ -38,39 +38,39 @@ struct PlaybackCommands: Commands {
             .keyboardShortcut("l", modifiers: .command)
             .disabled(library?.current == nil)
             Divider()
-            Button("音量を上げる") {
+            Button("Increase Volume") {
                 if let library { library.setVolume((library.volume * 100 + 10).rounded() / 100) }
             }
             .keyboardShortcut(.upArrow, modifiers: .command)
             .disabled(library == nil || library?.volume == 1)
-            Button("音量を下げる") {
+            Button("Decrease Volume") {
                 if let library { library.setVolume((library.volume * 100 - 10).rounded() / 100) }
             }
             .keyboardShortcut(.downArrow, modifiers: .command)
             .disabled(library == nil || library?.volume == 0)
-            Button("音量を最大に設定") { library?.setVolume(1) }
+            Button("Set Volume to Maximum") { library?.setVolume(1) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .shift])
                 .disabled(library == nil || library?.volume == 1)
-            Button("音量を最小に設定") { library?.setVolume(0) }
+            Button("Set Volume to Minimum") { library?.setVolume(0) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .shift])
                 .disabled(library == nil || library?.volume == 0)
             Divider()
-            Toggle("シャッフル", isOn: Binding(
+            Toggle("Shuffle", isOn: Binding(
                 get: { library?.shuffled ?? false },
                 set: { library?.setShuffle($0) }
             ))
             .disabled(library?.connected != true)
-            Picker("リピート", selection: Binding(
+            Picker("Repeat", selection: Binding(
                 get: { library?.repeatMode ?? .off },
                 set: { library?.repeatMode = $0 }
             )) {
                 ForEach(PlaybackRepeat.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(mode.title).tag(mode)
                 }
             }
             .disabled(library?.connected != true)
             Divider()
-            Button("戻る") {
+            Button("Back") {
 #if os(macOS)
                 NSApp.keyWindow?.makeFirstResponder(nil)
 #endif

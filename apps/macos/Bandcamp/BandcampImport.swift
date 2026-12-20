@@ -58,14 +58,14 @@ enum BandcampImport {
         var unmatched: [BandcampAlbum.Song] = []
         switch source {
         case .local(let url):
-            await progress("ファイルを読み込み中…")
+            await progress(String(localized: "Reading files…"))
             try Task.checkCancellation()
             try copyLocal(url, to: staging)
         case let .purchased(album, client, key, files):
             let songs = try await client.songs(in: album)
             var receipt = BandcampRecord(key: key, album: album.name, artist: album.artist)
             if let files {
-                await progress("購入済みの作品と照合中…")
+                await progress(String(localized: "Matching with the purchased release…"))
                 try Task.checkCancellation()
                 try copyLocal(files, to: staging)
                 unmatched = songs
@@ -74,7 +74,7 @@ enum BandcampImport {
             }
             for (index, song) in songs.enumerated() {
                 try Task.checkCancellation()
-                await progress("\(index + 1) / \(songs.count) 曲をダウンロード中…")
+                await progress(String(localized: "Downloading track \(index + 1) of \(songs.count)…"))
                 try Task.checkCancellation()
                 let temporary = staging.appendingPathComponent(".\(UUID().uuidString).audio")
                 try await client.download(song, to: temporary)
@@ -88,7 +88,7 @@ enum BandcampImport {
             record = receipt
         }
 
-        await progress("音源と重複を確認中…")
+        await progress(String(localized: "Checking audio and duplicates…"))
         try Task.checkCancellation()
         let audio = try MusicFolder.audioFiles(in: staging)
         guard !audio.isEmpty else { throw BandcampError.emptySelection }

@@ -333,7 +333,7 @@ import UIKit
 struct PlaybackDiagnosticCopyButton: View {
     let attemptID: String
     let recorder: PlaybackDiagnostics
-    var title = "診断ログをコピー"
+    var title = String(localized: "Copy Diagnostic Log")
     var onMissing: () -> Void = {}
     @State private var result: String?
     @State private var copying = false
@@ -345,17 +345,17 @@ struct PlaybackDiagnosticCopyButton: View {
                 let selected = attemptID
                 Task {
                     guard let json = await recorder.exportRetained(selected) else {
-                        result = "この記録はもう残っていません"
+                        result = String(localized: "This record is no longer available")
                         copying = false
                         onMissing()
                         return
                     }
 #if os(macOS)
                     NSPasteboard.general.clearContents()
-                    result = NSPasteboard.general.setString(json, forType: .string) ? "コピーしました" : "コピーできませんでした"
+                    result = NSPasteboard.general.setString(json, forType: .string) ? String(localized: "Copied") : String(localized: "Couldn't copy")
 #else
                     UIPasteboard.general.string = json
-                    result = "コピーしました"
+                    result = String(localized: "Copied")
 #endif
                     copying = false
                 }
@@ -378,35 +378,35 @@ struct PlaybackDiagnosticList: View {
             Section {
                 if let missing { Text(missing).foregroundStyle(.secondary) }
                 if traces.isEmpty {
-                    Text("再生の記録はまだありません。").foregroundStyle(.secondary)
+                    Text("No playback records yet.").foregroundStyle(.secondary)
                 }
                 ForEach(traces) { trace in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(trace.title).lineLimit(2)
                             HStack(spacing: 0) {
-                                Text("\(Self.started(trace))・")
+                                Text(verbatim: Self.started(trace) + Self.fieldSeparator)
                                 Text(Self.outcome(trace.outcome))
                                     .foregroundStyle(trace.outcome == "failed" ? Color.red : .secondary)
-                                Text("・\(trace.lastStage)")
+                                Text(verbatim: Self.fieldSeparator + trace.lastStage)
                             }
                             .font(.callout).foregroundStyle(.secondary)
                             if !trace.isComplete(persistenceFailed: persistenceFailed) {
-                                Text("一部の記録がありません").font(.callout).foregroundStyle(.secondary)
+                                Text("Some records are missing").font(.callout).foregroundStyle(.secondary)
                             }
                         }
                         Spacer(minLength: 0)
-                        PlaybackDiagnosticCopyButton(attemptID: trace.id, recorder: recorder, title: "コピー") {
-                            missing = "「\(trace.title)」の記録はもう残っていません"
+                        PlaybackDiagnosticCopyButton(attemptID: trace.id, recorder: recorder, title: String(localized: "Copy", comment: "Button that copies a diagnostic log.")) {
+                            missing = String(localized: "The record for \"\(trace.title)\" is no longer available")
                             Task { await load() }
                         }
-                            .accessibilityLabel("\(trace.title)の診断ログをコピー")
+                            .accessibilityLabel("Copy diagnostic log for \(trace.title)")
                     }
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if persistenceFailed { Text("診断ログを保存できませんでした。コピーできる記録が一部に限られる場合があります。") }
-                    Text("コピーした記録には曲名と端末の識別情報が含まれます。")
+                    if persistenceFailed { Text("Couldn't save the diagnostic log. Only some records may be available to copy.") }
+                    Text("Copied records include song titles and device identifiers.")
                 }.foregroundStyle(.secondary)
             }
         }
@@ -423,7 +423,7 @@ struct PlaybackDiagnosticList: View {
         .task { await load() }
 #endif
 #if os(iOS)
-        .navigationTitle("再生診断")
+        .navigationTitle("Playback Diagnostics")
         .refreshable { await load() }
 #endif
     }
@@ -433,6 +433,8 @@ struct PlaybackDiagnosticList: View {
         persistenceFailed = await recorder.hasPersistenceFailure()
     }
 
+    private static var fieldSeparator: String { String(localized: " · ", comment: "Separates the start time, outcome and last stage of a playback record.") }
+
     private static func started(_ trace: PlaybackDiagnosticTrace) -> String {
         guard let date = ISO8601DateFormatter().date(from: trace.started) else { return trace.started }
         return date.formatted(date: Calendar.current.isDateInToday(date) ? .omitted : .abbreviated, time: .shortened)
@@ -440,12 +442,12 @@ struct PlaybackDiagnosticList: View {
 
     private static func outcome(_ value: String) -> String {
         switch value {
-        case "active": "再生中・取得中"
-        case "failed": "失敗"
-        case "completed": "再生完了"
-        case "interrupted": "アプリ終了により中断"
-        case "cancelled": "キャンセル"
-        default: "停止"
+        case "active": String(localized: "Playing or Fetching", comment: "Playback attempt outcome.")
+        case "failed": String(localized: "Failed", comment: "Playback attempt outcome.")
+        case "completed": String(localized: "Finished", comment: "Playback attempt outcome.")
+        case "interrupted": String(localized: "Interrupted by quitting the app", comment: "Playback attempt outcome.")
+        case "cancelled": String(localized: "Cancelled", comment: "Playback attempt outcome.")
+        default: String(localized: "Stopped", comment: "Playback attempt outcome.")
         }
     }
 }

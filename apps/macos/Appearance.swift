@@ -6,9 +6,9 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .system: "システムに合わせる"
-        case .light: "ライト"
-        case .dark: "ダーク"
+        case .system: String(localized: "Match System", comment: "Appearance option.")
+        case .light: String(localized: "Light", comment: "Appearance option.")
+        case .dark: String(localized: "Dark", comment: "Appearance option.")
         }
     }
     var colorScheme: ColorScheme? {
@@ -46,7 +46,7 @@ struct AppearanceSettings: View {
     @AppStorage("appearance") private var preference = AppearancePreference.system
 
     var body: some View {
-        Picker("外観", selection: $preference) {
+        Picker("Appearance", selection: $preference) {
             ForEach(AppearancePreference.allCases) { appearance in
                 Text(appearance.title).tag(appearance)
             }
