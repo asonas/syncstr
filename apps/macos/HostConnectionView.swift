@@ -27,6 +27,7 @@ struct HostConnectionView: View {
         .accessibilityIdentifier("open-sample-library")
     }
     @State private var reading: Task<Void, Never>?
+    private var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var submitting: Bool {
         if case .connecting = flow.phase { return true }
         return false
@@ -58,29 +59,28 @@ struct HostConnectionView: View {
 #if os(iOS)
     private var connection: some View {
         NavigationStack {
-            Form {
+            Group {
                 switch flow.phase {
-                case .entry: entry
-                case .failure(let message):
-                    Text(message)
-                    entry
-                case .reading: ProgressView("ライブラリの情報を読み込み中…")
-                case .confirmation(let address, let info):
-                    Text("\(address.displayName) のライブラリ「\(info.name)」に接続しますか？")
-                    Button("接続") { confirm() }
-                    Button("アドレスを編集") { flow.editAddress() }
-                case .replacement(let address, let info):
-                    Text("この端末に表示するライブラリを、\(address.displayName) の「\(info.name)」に置き換えますか？")
-                    Button("置き換える", role: .destructive) { confirm(replacing: true) }
-                    Button("アドレスを編集") { flow.editAddress() }
-                case .connecting, .connected: ProgressView("ライブラリに接続中…")
+                case .entry: entry()
+                case .failure(let message): entry(error: message)
+                case .reading:
+                    ProgressView("ライブラリの情報を読み込み中…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .confirmation(let address, let info): confirmation(address, info: info, replacing: false)
+                case .replacement(let address, let info): confirmation(address, info: info, replacing: true)
+                case .connecting, .connected:
+                    ProgressView("ライブラリに接続中…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .formStyle(.grouped)
-            .navigationTitle("ホストに接続")
+            .background(PhoneStyle.graphite)
             .toolbar {
+                // The design draws only a back button: it closes the address
+                // step and returns from the confirmation to the address.
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("キャンセル", action: cancel).disabled(submitting)
+                    Button(action: back) {
+                        RegenIcon(name: "chevron-right").scaleEffect(x: -1)
+                    }
+                    .accessibilityLabel(confirming ? "アドレスを編集" : "キャンセル")
+                    .disabled(submitting)
                 }
             }
         }
@@ -156,8 +156,6 @@ struct HostConnectionView: View {
         }.padding(.top, 16)
     }
 
-    private var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
-
     @ViewBuilder private func confirmation(_ host: HostAddress, info: HostLibraryInfo, replacing: Bool) -> some View {
         SetupStep.heading(replacing ? "ライブラリを置き換えますか？" : "このライブラリに接続しますか？", size: 22)
         SetupStep.copy(replacing ? "このMacに表示するライブラリを「\(info.name)」に置き換えます。"
@@ -187,32 +185,164 @@ struct HostConnectionView: View {
 #endif
 
 #if os(iOS)
-    @ViewBuilder private var entry: some View {
-        Section("ホストのアドレス") {
-            TextField("ホストのアドレス", text: $address, prompt: Text("music.example.ts.net"))
-                .labelsHidden()
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .onSubmit { read(.text(address)) }
-            Button("ライブラリを確認") { read(.text(address)) }.disabled(address.isEmpty)
+    private var confirming: Bool {
+        switch flow.phase {
+        case .confirmation, .replacement: true
+        default: false
         }
-        Section {
-            sampleButton
-        } footer: {
-            Text("ホストをお持ちでない方は、ason.as のサンプル曲で再生やオフライン保存を試せます。")
-        }
-        if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
-            Button("QRコードを読み取る") {
-                Task {
-                    if await AVCaptureDevice.requestAccess(for: .video) { scanning = true }
-                    else { cameraDenied = true }
+    }
+
+    private func back() {
+        if confirming { flow.editAddress() } else { cancel() }
+    }
+
+    private func entry(error: String? = nil) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("ホストに接続").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text("音楽を管理している端末のQRコードを読み取るか、ホストのアドレスを入力してください。")
+                    .font(.callout).foregroundStyle(PhoneStyle.secondary)
+                    .padding(.top, 12)
+                HStack(spacing: 0) {
+                    setupTile("setup-server", size: 42)
+                    Spacer()
+                    HStack(spacing: 12) {
+                        ForEach(0..<3, id: \.self) { _ in Circle().fill(PhoneStyle.signal).frame(width: 6, height: 6) }
+                    }
+                    Spacer()
+                    setupTile("setup-phone", size: 48)
                 }
+                .frame(width: 246)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 48)
+                .accessibilityHidden(true)
+                if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
+                    Button {
+                        Task {
+                            if await AVCaptureDevice.requestAccess(for: .video) { scanning = true }
+                            else { cameraDenied = true }
+                        }
+                    } label: {
+                        setupButtonLabel("QRコードを読み取る", primary: false)
+                    }
+                    .padding(.top, 48)
+                }
+                if cameraDenied || AVCaptureDevice.authorizationStatus(for: .video) == .denied {
+                    Text("アドレスを入力するか、設定でカメラへのアクセスを許可してください。")
+                        .font(.footnote).foregroundStyle(PhoneStyle.secondary).padding(.top, 8)
+                }
+                Text("ホストのアドレス").font(.subheadline).padding(.top, 48)
+                TextField("ホストのアドレス", text: $address, prompt: Text("music.example.ts.net"))
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { if !trimmedAddress.isEmpty { read(.text(address)) } }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 54)
+                    .background(PhoneStyle.carbon, in: RoundedRectangle(cornerRadius: 14))
+                    .padding(.top, 12)
+                if let error {
+                    Text(error).font(.footnote).foregroundStyle(.red).padding(.top, 8)
+                }
+                Text("Tailscaleを使う場合は、この\(UIDevice.current.localizedModel)でもTailscaleをオンにしてください。")
+                    .font(.footnote).foregroundStyle(PhoneStyle.secondary)
+                    .padding(.top, 16)
+                // The welcome screen offers the sample too. Kept here for hosts
+                // changed later from Settings, which has no other way to it.
+                sampleButton.font(.footnote).foregroundStyle(PhoneStyle.signal).padding(.top, 8)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .frame(maxWidth: 440)
+            .frame(maxWidth: .infinity)
         }
-        if cameraDenied || AVCaptureDevice.authorizationStatus(for: .video) == .denied {
-            Text("アドレスを入力するか、設定でカメラへのアクセスを許可してください。")
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            Button { read(.text(address)) } label: { setupButtonLabel("ライブラリを確認", primary: true) }
+                .disabled(trimmedAddress.isEmpty)
+                .opacity(trimmedAddress.isEmpty ? 0.5 : 1)
+                .padding(.horizontal, 20).padding(.bottom, 8)
+                .frame(maxWidth: 440)
+                .background(PhoneStyle.graphite)
         }
+        .buttonStyle(.plain)
+    }
+
+    private func confirmation(_ host: HostAddress, info: HostLibraryInfo, replacing: Bool) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                RegenIcon(name: "circle-check", size: 60).foregroundStyle(PhoneStyle.signal)
+                    .frame(width: 100, height: 100)
+                    .background(PhoneStyle.carbon, in: Circle())
+                    .accessibilityHidden(true)
+                    .padding(.top, 72)
+                Text(replacing ? "ライブラリを\n置き換えますか？" : "このライブラリに\n接続しますか？")
+                    .font(.title.bold()).multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 40)
+                HStack(spacing: 16) {
+                    RegenIcon(name: "layers", size: 26).foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(PhoneStyle.button, in: RoundedRectangle(cornerRadius: 13))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(info.name).font(.system(size: 19, weight: .bold))
+                        Text(host.displayName).font(.subheadline).foregroundStyle(PhoneStyle.secondary)
+                    }
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(minHeight: 84)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(PhoneStyle.carbon, in: RoundedRectangle(cornerRadius: 18))
+                .accessibilityElement(children: .combine)
+                .padding(.top, 32)
+                Text(replacing ? "この\(UIDevice.current.localizedModel)に表示するライブラリを「\(info.name)」に置き換えます。"
+                     : "名前とアドレスを確認してください。\n接続後に曲とプレイリストを読み込みます。")
+                    .font(.subheadline).foregroundStyle(PhoneStyle.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 24)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: 440)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 16) {
+                if replacing {
+                    Button(role: .destructive) { confirm(replacing: true) } label: {
+                        Text("置き換える").font(.headline).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(.red, in: Capsule())
+                    }
+                } else {
+                    Button { confirm() } label: { setupButtonLabel("接続", primary: true) }
+                }
+                Button { flow.editAddress() } label: { setupButtonLabel("アドレスを編集", primary: false) }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 8)
+            .frame(maxWidth: 440)
+            .background(PhoneStyle.graphite)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func setupTile(_ image: String, size: CGFloat) -> some View {
+        Image(image).renderingMode(.template).resizable().scaledToFit()
+            .frame(width: size, height: size)
+            .foregroundStyle(PhoneStyle.signal)
+            .frame(width: 88, height: 88)
+            .background(PhoneStyle.carbon, in: RoundedRectangle(cornerRadius: 26))
+    }
+
+    private func setupButtonLabel(_ title: String, primary: Bool) -> some View {
+        Text(title).font(.headline)
+            .foregroundStyle(primary ? Color.white : PhoneStyle.signal)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(primary ? PhoneStyle.button : PhoneStyle.carbon, in: Capsule())
+            .contentShape(Capsule())
     }
 #endif
 
