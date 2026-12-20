@@ -332,7 +332,7 @@ struct LibraryView: View {
         }
     }
 
-    private static let gridColumns = [GridItem(.adaptive(minimum: 200), spacing: 20, alignment: .top)]
+    private static let gridColumns = [GridItem(.adaptive(minimum: 196), spacing: 20, alignment: .top)]
 
     private var albums: some View {
         ScrollView {
@@ -752,7 +752,7 @@ struct LibraryView: View {
     }
 
     private func playButton(_ tracks: [Track]) -> some View {
-        let controlsCurrent = library.controlsFolderAlbum(tracks)
+        let controlsCurrent = library.controlsAlbum(tracks)
         let pause = controlsCurrent && (library.playing || library.loading)
         return Button {
             if controlsCurrent { library.togglePlayback() }
@@ -850,6 +850,10 @@ struct LibraryView: View {
                     .frame(width: 180)
             }
             .frame(maxWidth: .infinity)
+            // The floating player, which shows progress elsewhere, is hidden on this page.
+            if library.loading {
+                ProgressView(library.playbackLoadingLabel).controlSize(.small).frame(maxWidth: .infinity)
+            }
             if let failure = library.playbackFailure {
                 Text(failure).foregroundStyle(Studio.fog)
                 Button("再試行", action: library.resumePlayback)

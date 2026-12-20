@@ -546,8 +546,9 @@ final class Library: ObservableObject {
         restorePlayback()
     }
 
-    func controlsFolderAlbum(_ tracks: [Track]) -> Bool {
-        guard musicFolder != nil, let current, tracks.first?.albumKey == current.albumKey else { return false }
+    /// Whether the queue is exactly these tracks, so a Play action for them should pause instead of restarting.
+    func controlsAlbum(_ tracks: [Track]) -> Bool {
+        guard let current, tracks.first?.albumKey == current.albumKey else { return false }
         return orderedQueue.elementsEqual(tracks) { $0.id == $1.id }
     }
 #endif
