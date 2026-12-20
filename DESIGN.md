@@ -49,6 +49,13 @@ reference. Album artwork is library content and does not change with appearance.
 Outline artwork inside its rounded bounds with a single physical pixel of the
 adaptive separator color so white artwork remains distinct from light content.
 
+Artwork corner radii follow the [Elyx screens](design/screens/README.md) and
+scale with the cover: 4 points in album details and the Mac album grid, 6 in
+queue rows, 7 in list rows and the iPhone mini-player, 10 in iPhone album
+tiles, 12 in the Recently Added shelf, and 14 in the full players. Artist rows
+use a circular cover. `ArtworkRadius` in the shared appearance file holds these
+values. They replace the 4-pixel image radius of the later web reference.
+
 ## iPhone UI Guidance
 
 In the playlist browser on iPhone and iPad, list folders first at each level. Sort folder names and the combined list of smart playlist snapshots and regular playlists in the same UTF-8 byte order as the Mac sidebar.
@@ -60,6 +67,10 @@ The [iOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK5L
 - In the full player, inset artwork 20 points from each edge. Inset metadata and seeking 32 points from the leading edge and 20 from the trailing edge. Align the visible trailing edge of the original Regen dots SVG with artwork and seeking, accounting for its 3-point transparent inset separately from its 44-point hit target.
 - Group title and artist with 4-point spacing and equal text size, emphasizing the title with weight. Use 20 points between artwork, metadata, and seeking; use 32 points before and between transport controls. Transport targets are 64 points with 36-point skip icons and a 48-point play/pause icon.
 - Center album artwork and metadata above Play and the track list. Keep mini-player artwork small and its playback action separate from opening the player.
+- The full player places Shuffle, Previous, Play/Pause, Next, and Repeat in one row. Play/Pause is a 64-point Button Blue circle with a white icon; Shuffle and Repeat are 44-point circles on the sidebar surface and use the accent color when active. Repeat still cycles off, all, and one, and marks one with a small “1”. Seeking uses the accent color. Volume is an icon and slider below the transport. Queue rows show the position, cover, title, artist, and duration; the current row uses Button Blue with white text.
+- In compact width, Recently Added shows the newest month as a horizontally scrolling shelf of large covers and earlier months as rows. Wider layouts and accessibility text sizes keep the month grid. The library landing page keeps its category links above this content. Artist rows show a circular cover and the album count.
+- A first launch with no library shows a welcome page with Connect to Host and the sample library. Both enter the existing inspect-then-confirm connection flow.
+- Choose layouts from the available space. A window at least 700 points wide keeps the library list beside the album opened from it, and a wide player shows the queue beside the controls. Narrowing the window returns to one pane with the same album, queue, and position. iPad keeps its category sidebar.
 - Use original SVGs from `kazdenc/regen-icons` for app-owned icons. Native system chrome remains system-managed. Artwork comes from the library, not the fictional Figma fixture.
 - Treat safe areas, native control metrics, icon optical offsets, and touch-target sizes as constraints rather than spacing tokens. Verify normal text, long text, accessibility text sizes, and narrow screens on iOS 27. Physical-device playback remains a separate check.
 
@@ -110,6 +121,7 @@ The [macOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK
 - Communicate selection and playback through backgrounds, colors, and icons. Do not repeat visually apparent state with “Selected” or “Playing” text. Supply VoiceOver labels and accessibility attributes such as selection state.
 - Show waiting, sending, failure, and other states needed to choose the next action. This is not a blanket rule to remove status text.
 - Keep Recently Added, albums, artists, tracks, hidden albums, and the host's playlists in the persistent sidebar, each destination with its own icon. List playlists as a folder tree under a “Playlists” caption, with folders first at each level. Sort folders by name and sort smart playlist snapshots together with regular playlists by name. Compare UTF-8 bytes so ASCII names use case-sensitive ASCII order. A folder row expands in place, a playlist row opens the playlist detail, which reuses the album detail layout and track rows. Pin “Refresh Library” below the scrolling list. Do not add a heading that repeats the brand or a button to close the sidebar.
+- The macOS Now Playing view places a 400-point cover, title, artist and album, seeking, transport, and volume in a 400-point column beside the queue when the content is at least 800 points wide, and stacks them otherwise. It carries its own transport, so the floating player is hidden while it is open. Queue rows show the cover with the title above the artist; the heading shows only the track count.
 - In the macOS Now Playing view, Shuffle and Repeat are circular, icon-only buttons like Back. An active mode uses the accent color. Repeat cycles through off, all, and one, and marks one with a small “1”. Shuffle keeps the SF Symbol exception; Repeat and the volume icon beside the trailing volume slider are Regen icons. Search there filters the queue by title and artist without changing the library search, and clears when the view closes.
 - Put host connection controls in Settings on both platforms. Keep save progress and cancellation visible.
 

@@ -69,7 +69,10 @@ struct LibraryView: View {
                     content.frame(maxWidth: .infinity, maxHeight: .infinity)
                         .ignoresSafeArea(.container, edges: .top)
                         .overlay(alignment: .bottom) {
-                            if library.current != nil { playbackBar.padding(.horizontal, 20).padding(.bottom, 20) }
+                            // The full player carries its own transport.
+                            if library.current != nil && !browser.page.showingNowPlaying {
+                                playbackBar.padding(.horizontal, 20).padding(.bottom, 20)
+                            }
                         }
                 }
             } else {
@@ -755,72 +758,125 @@ struct LibraryView: View {
     }
 
     private var nowPlaying: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if let current = library.current {
-                    HStack(spacing: 20) {
-                        Artwork(url: artworkURL(current.coverArt)).frame(width: 120, height: 120)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(current.title).font(.system(size: 28, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                            Text(current.artist ?? "アーティスト不明").foregroundStyle(Studio.fog)
-                        }
+        GeometryReader { geometry in
+            if let current = library.current {
+                let artwork = min(400, max(160, geometry.size.height - 320))
+                // Wide content places the queue beside the player; narrow
+                // content stacks them in one scrolling column.
+                if geometry.size.width >= 800 {
+                    HStack(alignment: .top, spacing: 48) {
+                        ScrollView { nowPlayingDeck(current, artwork: artwork).padding(.vertical, 20) }
+                            .frame(width: 400)
+                        ScrollView { nowPlayingQueue.padding(.vertical, 20) }
                     }
-                    seeking
-                    HStack(spacing: 16) {
-                        Button { library.setShuffle(!library.shuffled) } label: {
-                            Image(systemName: "shuffle").frame(width: 32, height: 32)
-                                .foregroundStyle(library.shuffled ? Studio.signal : AppearanceColors.primary)
-                        }
-                        .buttonBorderShape(.circle)
-                        .syncstrHelp("シャッフル")
-                        .accessibilityLabel("シャッフル")
-                        .accessibilityAddTraits(library.shuffled ? .isSelected : [])
-                        Button { library.repeatMode = library.repeatMode.next } label: {
-                            MacIcon("repeat").frame(width: 32, height: 32)
-                                .foregroundStyle(library.repeatMode == .off ? AppearanceColors.primary : Studio.signal)
-                                .overlay(alignment: .topTrailing) {
-                                    if library.repeatMode == .one {
-                                        Text("1").font(.system(size: 10, weight: .bold)).foregroundStyle(Studio.signal)
-                                    }
-                                }
-                        }
-                        .buttonBorderShape(.circle)
-                        .syncstrHelp("リピート: \(library.repeatMode.rawValue)")
-                        .accessibilityLabel("リピート")
-                        .accessibilityValue(library.repeatMode.rawValue)
-                        Spacer(minLength: 0)
-                        HStack(spacing: 8) {
-                            MacIcon("volume").foregroundStyle(Studio.fog)
-                            Slider(value: Binding(
-                                get: { library.volume }, set: { library.setVolume($0) }
-                            ), in: 0...1) { Text("音量") }
-                                .labelsHidden()
-                                .frame(width: 180)
-                        }
-                    }
-                    let rows = Array(library.queue.enumerated()).filter { _, track in
-                        queueSearch.isEmpty || track.title.localizedStandardContains(queueSearch)
-                            || (track.artist ?? "アーティスト不明").localizedStandardContains(queueSearch)
-                    }
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows, id: \.element.id) { index, track in
-                            MacTrackRow(library: library, track: track, index: index, play: { library.play(track) }, showArtist: false)
-                                .overlay(alignment: .bottom) { rule }
-                        }
-                    }
-                    if rows.isEmpty && !queueSearch.isEmpty {
-                        Text("一致する曲がありません。").foregroundStyle(Studio.fog)
-                    }
-                    if let failure = library.playbackFailure {
-                        Text(failure).foregroundStyle(Studio.fog)
-                        Button("再試行", action: library.resumePlayback)
-                        if let id = library.failedDiagnosticID {
-                            PlaybackDiagnosticCopyButton(attemptID: id, recorder: library.diagnostics).id(id)
-                        }
+                    .padding(.horizontal, 32)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 32) {
+                            nowPlayingDeck(current, artwork: min(artwork, 240)).frame(maxWidth: 400)
+                                .frame(maxWidth: .infinity)
+                            nowPlayingQueue
+                        }.padding(32)
                     }
                 }
-            }.padding(32)
-        }.safeAreaPadding(.bottom, 120)
+            }
+        }
+    }
+
+    private func nowPlayingDeck(_ current: Track, artwork: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Artwork(url: artworkURL(current.coverArt), radius: ArtworkRadius.player)
+                .frame(width: artwork, height: artwork)
+                .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(current.title).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
+                Text("\(current.artist ?? "アーティスト不明")  ·  \(current.albumDisplayTitle)")
+                    .font(.system(size: 17)).foregroundStyle(Studio.fog)
+            }
+            .lineLimit(2)
+            .syncstrHelp("\(current.title)\n\(current.artist ?? "アーティスト不明")")
+            seeking
+            HStack(spacing: 0) {
+                deckButton("シャッフル", action: { library.setShuffle(!library.shuffled) }) {
+                    Image(systemName: "shuffle")
+                        .foregroundStyle(library.shuffled ? Studio.signal : AppearanceColors.primary)
+                }
+                .accessibilityAddTraits(library.shuffled ? .isSelected : [])
+                Spacer(minLength: 8)
+                deckButton("前の曲", fill: .clear, action: library.previous) { MacIcon("filled-skip-back", size: 28) }
+                    .disabled(!library.canGoPrevious)
+                Spacer(minLength: 8)
+                deckButton(library.loading ? "再生" : library.playbackAction, size: 60, fill: Studio.button,
+                           action: library.togglePlayback) {
+                    MacIcon(!library.loading && library.playing ? "filled-pause" : "filled-play", size: 32)
+                        .foregroundStyle(.white)
+                }
+                .disabled(library.loading)
+                Spacer(minLength: 8)
+                deckButton("次の曲", fill: .clear, action: library.next) { MacIcon("filled-skip-forward", size: 28) }
+                    .disabled(!library.canGoNext)
+                Spacer(minLength: 8)
+                deckButton("リピート: \(library.repeatMode.rawValue)", action: { library.repeatMode = library.repeatMode.next }) {
+                    MacIcon("repeat")
+                        .foregroundStyle(library.repeatMode == .off ? AppearanceColors.primary : Studio.signal)
+                        .overlay(alignment: .topTrailing) {
+                            if library.repeatMode == .one {
+                                Text("1").font(.system(size: 10, weight: .bold)).foregroundStyle(Studio.signal)
+                                    .offset(x: 6, y: -6)
+                            }
+                        }
+                }
+                .accessibilityLabel("リピート")
+                .accessibilityValue(library.repeatMode.rawValue)
+            }
+            HStack(spacing: 8) {
+                MacIcon("volume").foregroundStyle(Studio.fog)
+                Slider(value: Binding(
+                    get: { library.volume }, set: { library.setVolume($0) }
+                ), in: 0...1) { Text("音量") }
+                    .labelsHidden()
+                    .frame(width: 180)
+            }
+            .frame(maxWidth: .infinity)
+            if let failure = library.playbackFailure {
+                Text(failure).foregroundStyle(Studio.fog)
+                Button("再試行", action: library.resumePlayback)
+                if let id = library.failedDiagnosticID {
+                    PlaybackDiagnosticCopyButton(attemptID: id, recorder: library.diagnostics).id(id)
+                }
+            }
+        }
+    }
+
+    private func deckButton<Label: View>(_ title: String, size: CGFloat = 36, fill: Color = Studio.carbon,
+                                         action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+        Button(action: action) {
+            label().frame(width: size, height: size).background(fill, in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .syncstrHelp(title)
+    }
+
+    private var nowPlayingQueue: some View {
+        let rows = Array(library.queue.enumerated()).filter { _, track in
+            queueSearch.isEmpty || track.title.localizedStandardContains(queueSearch)
+                || (track.artist ?? "アーティスト不明").localizedStandardContains(queueSearch)
+        }
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            Text("\(library.queue.count)曲").font(.system(size: 13)).foregroundStyle(Studio.fog)
+                .padding(.horizontal, 8).padding(.bottom, 16)
+            ForEach(rows, id: \.element.id) { index, track in
+                MacTrackRow(library: library, track: track, index: index, play: { library.play(track) },
+                            showArtist: false, showsCover: true)
+                    .overlay(alignment: .bottom) {
+                        if library.current?.id != track.id { rule }
+                    }
+            }
+            if rows.isEmpty && !queueSearch.isEmpty {
+                Text("一致する曲がありません。").foregroundStyle(Studio.fog).padding(8)
+            }
+        }
     }
 
     private func artworkURL(_ id: String?) -> URL? {
@@ -891,7 +947,7 @@ struct LibraryView: View {
             HStack(spacing: 8) {
                 Text(playbackTime(library.position))
                 Spacer(minLength: 0)
-                Text(playbackTime(library.duration))
+                Text("−" + playbackTime(max(0, library.duration - library.position)))
             }.font(.system(size: 12)).monospacedDigit().foregroundStyle(Studio.fog)
         }
     }
@@ -932,6 +988,7 @@ private struct MacTrackRow: View {
     var showAlbum = false
     var dense = false
     var striped = false
+    var showsCover = false
     @State private var isHovered = false
 
     var body: some View {
@@ -949,7 +1006,18 @@ private struct MacTrackRow: View {
                             else { Text("\(index + 1)").foregroundStyle(Studio.fog) }
                         }.frame(width: 24).accessibilityHidden(true)
                     }
-                    Text(track.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    if showsCover {
+                        Artwork(url: track.coverArt.flatMap { library.artworkURL(for: $0) }, radius: ArtworkRadius.queue)
+                            .frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(track.title).font(.system(size: 15, weight: .medium))
+                            Text(track.artist ?? "アーティスト不明").font(.system(size: 13)).foregroundStyle(secondary)
+                        }
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(track.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     if showArtist {
                         Text(track.artist ?? "アーティスト不明").foregroundStyle(secondary)
                             .font(.system(size: showAlbum ? 14 : 12)).lineLimit(1)
@@ -963,7 +1031,7 @@ private struct MacTrackRow: View {
                     Text(playbackTime(track.duration ?? 0)).monospacedDigit().foregroundStyle(secondary)
                         .font(.system(size: 12))
                         .frame(width: 40, alignment: .trailing)
-                }.frame(maxWidth: .infinity, minHeight: dense ? 32 : 48).contentShape(Rectangle())
+                }.frame(maxWidth: .infinity, minHeight: dense ? 32 : showsCover ? 64 : 48).contentShape(Rectangle())
             }.buttonStyle(.plain)
                 .accessibilityLabel("\(track.title)、\(track.artist ?? "アーティスト不明")、\(playbackTime(track.duration ?? 0))")
                 .accessibilityAddTraits(library.current?.id == track.id ? .isSelected : [])
@@ -1009,7 +1077,7 @@ private struct MacTrackRow: View {
         .padding(.horizontal, 8)
         .background {
             TrackHoverDecoration(hovered: $isHovered) { hovered in
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: showsCover ? 10 : 4)
                     .fill(selected ? (dense ? Studio.control : Studio.button)
                           : hovered ? Studio.control
                           : striped ? Studio.carbon : Color.clear)
@@ -1130,15 +1198,16 @@ private struct ArtworkFill: View {
 }
 
 private struct ArtworkChrome: ViewModifier {
+    var radius = ArtworkRadius.detail
     @Environment(\.displayScale) private var displayScale
 
     func body(content: Content) -> some View {
         content
             .aspectRatio(1, contentMode: .fit)
             .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .clipShape(RoundedRectangle(cornerRadius: radius))
             .overlay {
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: radius)
                     .strokeBorder(AppearanceColors.separator, lineWidth: 1 / displayScale)
             }
             .accessibilityHidden(true)
@@ -1147,8 +1216,9 @@ private struct ArtworkChrome: ViewModifier {
 
 private struct Artwork: View {
     let url: URL?
+    var radius = ArtworkRadius.detail
 
-    var body: some View { ArtworkFill(url: url).modifier(ArtworkChrome()) }
+    var body: some View { ArtworkFill(url: url).modifier(ArtworkChrome(radius: radius)) }
 }
 
 private struct PlaylistCover: View {

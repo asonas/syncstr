@@ -31,6 +31,17 @@ enum AppearanceColors {
     static let action = Color("ActionAccent")
 }
 
+/// Corner radii for album artwork. Larger covers take larger radii; the
+/// album detail and the Mac grid keep the 4-point radius.
+enum ArtworkRadius {
+    static let detail: CGFloat = 4
+    static let queue: CGFloat = 6
+    static let row: CGFloat = 7
+    static let grid: CGFloat = 10
+    static let shelf: CGFloat = 12
+    static let player: CGFloat = 14
+}
+
 struct AppAppearance: ViewModifier {
     @AppStorage("appearance") private var preference = AppearancePreference.system
 

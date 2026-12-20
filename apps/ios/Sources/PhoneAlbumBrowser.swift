@@ -70,12 +70,14 @@ struct PhoneAlbumBrowser: View {
             searchFocused = false
             open(album)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                PhoneArtwork(url: album.coverArt.flatMap { library.artworkURL(for: $0) })
-                Text(album.title).font(.subheadline.bold()).foregroundStyle(AppearanceColors.primary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                Text(album.artist).font(.subheadline).foregroundStyle(PhoneStyle.secondary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            VStack(alignment: .leading, spacing: 8) {
+                PhoneArtwork(url: album.coverArt.flatMap { library.artworkURL(for: $0) }, radius: ArtworkRadius.grid)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(album.title).font(.callout.bold()).foregroundStyle(AppearanceColors.primary)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    Text(album.artist).font(.subheadline).foregroundStyle(PhoneStyle.secondary)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                }
             }
             .padding(4)
             .contentShape(Rectangle())

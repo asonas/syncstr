@@ -16,6 +16,7 @@ struct RegenIcon: View {
 
 struct PhoneArtwork: View {
     let url: URL?
+    var radius = ArtworkRadius.detail
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -31,9 +32,9 @@ struct PhoneArtwork: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .clipShape(RoundedRectangle(cornerRadius: radius))
         .overlay {
-            RoundedRectangle(cornerRadius: 4)
+            RoundedRectangle(cornerRadius: radius)
                 .strokeBorder(AppearanceColors.separator, lineWidth: 1 / displayScale)
         }
         .accessibilityHidden(true)
@@ -43,157 +44,43 @@ struct PhoneArtwork: View {
 struct PhoneNowPlaying: View {
     @ObservedObject var library: Library
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var metadataSize = 18.0
+    @ScaledMetric(relativeTo: .body) private var metadataSize = 20.0
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
-                if let track = library.current {
-                    VStack(spacing: 0) {
-                        PhoneArtwork(url: track.coverArt.flatMap { library.artworkURL(for: $0) })
-                            .frame(width: artworkSize(in: geometry.size))
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 20)
-                        HStack(spacing: 16) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(track.title).fontWeight(.bold)
-                                Text(track.artist ?? "アーティスト不明")
-                                    .foregroundStyle(PhoneStyle.secondary)
-                            }
-                            .font(.system(size: metadataSize))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            if library.showsOfflineSaveControls {
-                                Menu {
-                                    if library.isLocalCopyRemovalPending(track) {
-                                        Text("保存の解除待ち")
-                                    } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
-                                       [.waiting, .wifi, .saving].contains(request.state) {
-                                        Text(request.state == .wifi ? "Wi-Fi接続待ち" : request.state == .saving ? "保存中" : "接続待ち")
-                                        Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
-                                    } else if library.localFiles[track.id] == nil
-                                                || library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed {
-                                        if let request = library.saveRequest(for: [track], scope: "track:" + track.id), let failure = request.trackFailures[track.id] { Text(failure) }
-                                        Button(library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed ? "保存を再試行" : "この端末に保存") {
-                                            Task { await library.transfer.requestSave([track], scope: "track:" + track.id) }
-                                        }
-                                    } else {
-                                        Text("保存済み")
-                                    }
-                                    if library.canRemoveLocalCopy(track) && !library.isLocalCopyRemovalPending(track) {
-                                        Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }
-                                    }
-                                } label: {
-                                    // The original SVG has a 3 pt transparent inset on its right.
-                                    RegenIcon(name: "dots")
-                                        .offset(x: 3)
-                                        .frame(width: 44, height: 44, alignment: .trailing)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("曲の操作")
-                            }
+            if let track = library.current {
+                // A wide window shows the queue beside the player. Narrow and
+                // tall windows keep one column with the queue below.
+                if geometry.size.width >= 700 && geometry.size.width > geometry.size.height
+                    && !dynamicTypeSize.isAccessibilitySize {
+                    HStack(spacing: 0) {
+                        ScrollView {
+                            deck(track, in: CGSize(width: geometry.size.width / 2, height: geometry.size.height))
+                                .frame(maxWidth: 440).frame(maxWidth: .infinity)
+                                .padding(.vertical, 32)
                         }
-                        .frame(minHeight: 52)
-                        .padding(.leading, 32)
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 20)
-
-                        VStack(spacing: 8) {
-                            Slider(value: Binding(get: { min(library.position, max(library.duration, 1)) }, set: { library.seek(to: $0) }),
-                                   in: 0...max(library.duration, 1))
-                                .sliderThumbVisibility(.hidden)
-                                .tint(.secondary)
-                                .frame(height: 44)
-                                .contentShape(Rectangle())
-                                .frame(height: 6)
-                                .disabled(!library.canSeek)
-                                .accessibilityLabel("再生位置")
-                                .accessibilityValue("\(time(library.position)) / \(time(library.duration))")
-                            HStack {
-                                Text(time(library.position))
-                                Spacer()
-                                Text("−\(time(max(0, library.duration - library.position)))")
-                            }
-                            .font(.caption).monospacedDigit().foregroundStyle(PhoneStyle.secondary)
-                        }
-                        .padding(.leading, 32)
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 32)
-
-                        HStack(spacing: 32) {
-                            Button { library.previous() } label: {
-                                RegenIcon(name: "filled-skip-back", size: 36).frame(width: 64, height: 64)
-                                    .contentShape(Rectangle())
-                            }
-                            .disabled(!library.canGoPrevious).accessibilityLabel("前の曲")
-                            Button { library.togglePlayback() } label: {
-                                RegenIcon(name: !library.loading && library.playing ? "filled-pause" : "filled-play", size: 48)
-                                    .frame(width: 64, height: 64).contentShape(Rectangle())
-                            }
-                            .disabled(library.current == nil || library.loading)
-                            .accessibilityLabel(library.loading ? "再生" : library.playbackAction)
-                            .accessibilityIdentifier("player-toggle")
-                            Button { library.next() } label: {
-                                RegenIcon(name: "filled-skip-forward", size: 36).frame(width: 64, height: 64)
-                                    .contentShape(Rectangle())
-                            }
-                            .disabled(!library.canGoNext).accessibilityLabel("次の曲")
-                        }
-                        .buttonStyle(.plain)
-                        VStack(spacing: 16) {
-                            Toggle("シャッフル", isOn: Binding(
-                                get: { library.shuffled }, set: { library.setShuffle($0) }
-                            ))
-                            Picker("リピート", selection: $library.repeatMode) {
-                                ForEach(PlaybackRepeat.allCases, id: \.self) { mode in
-                                    Text(mode.rawValue).tag(mode)
-                                }
-                            }.pickerStyle(.menu)
-                            HStack(spacing: 8) {
-                                Text("音量")
-                                Slider(value: Binding(
-                                    get: { library.volume }, set: { library.setVolume($0) }
-                                ), in: 0...1)
-                                    .accessibilityLabel("音量")
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 32)
-                        if library.loading {
-                            ProgressView(library.playbackLoadingLabel).padding(.top, 16)
-                        }
-                        if let failure = library.playbackFailure {
-                            Text(failure).padding(.horizontal, 20).padding(.top, 16)
-                            Button("再試行", action: library.resumePlayback).padding()
-                            if let id = library.failedDiagnosticID {
-                                PlaybackDiagnosticCopyButton(attemptID: id, recorder: library.diagnostics).id(id)
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("再生キュー").font(.headline)
-                            ForEach(library.queue) { queued in
-                                Button { library.play(queued) } label: {
-                                    HStack {
-                                        Text(queued.title).frame(maxWidth: .infinity, alignment: .leading)
-                                        if library.current?.id == queued.id { RegenIcon(name: "activity", size: 20) }
-                                    }.frame(minHeight: 44).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(library.current?.id == queued.id ? .isSelected : [])
-                            }
-                        }.padding(20)
+                        .frame(width: geometry.size.width / 2)
+                        Divider()
+                        ScrollView { queue.padding(20) }
                     }
-                    .padding(.top, 64)
-                    .padding(.bottom, 32)
                 } else {
-                    ContentUnavailableView {
-                        Label { Text("曲を選んでください") } icon: { RegenIcon(name: "music", size: 48) }
-                    } description: {
-                        Text("ライブラリまたは検索から音楽を選べます。")
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            deck(track, in: geometry.size)
+                            queue.padding(20)
+                        }
+                        .frame(maxWidth: 440).frame(maxWidth: .infinity)
+                        .padding(.top, 64)
+                        .padding(.bottom, 32)
                     }
                 }
+            } else {
+                ContentUnavailableView {
+                    Label { Text("曲を選んでください") } icon: { RegenIcon(name: "music", size: 48) }
+                } description: {
+                    Text("ライブラリまたは検索から音楽を選べます。")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .modifier(OfflineSaveRemoval(library: library))
@@ -201,8 +88,235 @@ struct PhoneNowPlaying: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
+    private func deck(_ track: Track, in size: CGSize) -> some View {
+        VStack(spacing: 0) {
+            PhoneArtwork(url: track.coverArt.flatMap { library.artworkURL(for: $0) }, radius: ArtworkRadius.player)
+                .frame(width: artworkSize(in: size))
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(track.title).fontWeight(.bold)
+                    Text(track.artist ?? "アーティスト不明")
+                        .foregroundStyle(PhoneStyle.secondary)
+                }
+                .font(.system(size: metadataSize))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                if library.showsOfflineSaveControls {
+                    Menu {
+                        if library.isLocalCopyRemovalPending(track) {
+                            Text("保存の解除待ち")
+                        } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
+                           [.waiting, .wifi, .saving].contains(request.state) {
+                            Text(request.state == .wifi ? "Wi-Fi接続待ち" : request.state == .saving ? "保存中" : "接続待ち")
+                            Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
+                        } else if library.localFiles[track.id] == nil
+                                    || library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed {
+                            if let request = library.saveRequest(for: [track], scope: "track:" + track.id), let failure = request.trackFailures[track.id] { Text(failure) }
+                            Button(library.saveRequest(for: [track], scope: "track:" + track.id)?.state == .failed ? "保存を再試行" : "この端末に保存") {
+                                Task { await library.transfer.requestSave([track], scope: "track:" + track.id) }
+                            }
+                        } else {
+                            Text("保存済み")
+                        }
+                        if library.canRemoveLocalCopy(track) && !library.isLocalCopyRemovalPending(track) {
+                            Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }
+                        }
+                    } label: {
+                        // The original SVG has a 3 pt transparent inset on its right.
+                        RegenIcon(name: "dots")
+                            .offset(x: 3)
+                            .frame(width: 44, height: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("曲の操作")
+                }
+            }
+            .frame(minHeight: 52)
+            .padding(.leading, 32)
+            .padding(.trailing, 20)
+            .padding(.bottom, 20)
+
+            VStack(spacing: 8) {
+                Slider(value: Binding(get: { min(library.position, max(library.duration, 1)) }, set: { library.seek(to: $0) }),
+                       in: 0...max(library.duration, 1))
+                    .sliderThumbVisibility(.hidden)
+                    .tint(PhoneStyle.signal)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
+                    .frame(height: 6)
+                    .disabled(!library.canSeek)
+                    .accessibilityLabel("再生位置")
+                    .accessibilityValue("\(time(library.position)) / \(time(library.duration))")
+                HStack {
+                    Text(time(library.position))
+                    Spacer()
+                    Text("−\(time(max(0, library.duration - library.position)))")
+                }
+                .font(.caption).monospacedDigit().foregroundStyle(PhoneStyle.secondary)
+            }
+            .padding(.leading, 32)
+            .padding(.trailing, 20)
+            .padding(.bottom, 32)
+
+            transport
+            HStack(spacing: 8) {
+                RegenIcon(name: "volume", size: 22).foregroundStyle(PhoneStyle.secondary)
+                Slider(value: Binding(
+                    get: { library.volume }, set: { library.setVolume($0) }
+                ), in: 0...1)
+                    .tint(PhoneStyle.secondary)
+                    .accessibilityLabel("音量")
+            }
+            .frame(maxWidth: 280)
+            .padding(.horizontal, 20)
+            .padding(.top, 32)
+            if library.loading {
+                ProgressView(library.playbackLoadingLabel).padding(.top, 16)
+            }
+            if let failure = library.playbackFailure {
+                Text(failure).padding(.horizontal, 20).padding(.top, 16)
+                Button("再試行", action: library.resumePlayback).padding()
+                if let id = library.failedDiagnosticID {
+                    PlaybackDiagnosticCopyButton(attemptID: id, recorder: library.diagnostics).id(id)
+                }
+            }
+        }
+    }
+
+    private var transport: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                shuffleButton
+                Spacer(minLength: 8)
+                previousButton
+                Spacer(minLength: 8)
+                toggleButton
+                Spacer(minLength: 8)
+                nextButton
+                Spacer(minLength: 8)
+                repeatButton
+            }
+            VStack(spacing: 16) {
+                HStack(spacing: 32) { previousButton; toggleButton; nextButton }
+                HStack(spacing: 32) { shuffleButton; repeatButton }
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+    }
+
+    private var previousButton: some View {
+        Button { library.previous() } label: {
+            RegenIcon(name: "filled-skip-back", size: 36).frame(width: 64, height: 64)
+                .contentShape(Rectangle())
+        }
+        .disabled(!library.canGoPrevious).accessibilityLabel("前の曲")
+    }
+
+    private var toggleButton: some View {
+        Button { library.togglePlayback() } label: {
+            RegenIcon(name: !library.loading && library.playing ? "filled-pause" : "filled-play", size: 48)
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 64)
+                .background(PhoneStyle.button, in: Circle())
+                .contentShape(Circle())
+        }
+        .disabled(library.current == nil || library.loading)
+        .accessibilityLabel(library.loading ? "再生" : library.playbackAction)
+        .accessibilityIdentifier("player-toggle")
+    }
+
+    private var nextButton: some View {
+        Button { library.next() } label: {
+            RegenIcon(name: "filled-skip-forward", size: 36).frame(width: 64, height: 64)
+                .contentShape(Rectangle())
+        }
+        .disabled(!library.canGoNext).accessibilityLabel("次の曲")
+    }
+
+    private var shuffleButton: some View {
+        Button { library.setShuffle(!library.shuffled) } label: {
+            Image(systemName: "shuffle").font(.system(size: 18, weight: .medium))
+                .foregroundStyle(library.shuffled ? PhoneStyle.signal : AppearanceColors.primary)
+                .frame(width: 44, height: 44)
+                .background(PhoneStyle.carbon, in: Circle())
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("シャッフル")
+        .accessibilityAddTraits(library.shuffled ? .isSelected : [])
+        .accessibilityIdentifier("player-shuffle")
+    }
+
+    private var repeatButton: some View {
+        Button { library.repeatMode = library.repeatMode.next } label: {
+            RegenIcon(name: "repeat", size: 20)
+                .foregroundStyle(library.repeatMode == .off ? AppearanceColors.primary : PhoneStyle.signal)
+                .frame(width: 44, height: 44)
+                .background(PhoneStyle.carbon, in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if library.repeatMode == .one {
+                        Text("1").font(.system(size: 11, weight: .bold)).foregroundStyle(PhoneStyle.signal)
+                            .padding(.trailing, 6).padding(.top, 4)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("リピート")
+        .accessibilityValue(library.repeatMode.rawValue)
+        .accessibilityIdentifier("player-repeat")
+    }
+
+    private var queue: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("再生キュー").font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(Array(library.queue.enumerated()), id: \.element.id) { index, queued in
+                let current = library.current?.id == queued.id
+                Button { library.play(queued) } label: {
+                    HStack(spacing: 16) {
+                        Group {
+                            if current {
+                                RegenIcon(name: library.playing ? "activity" : "filled-play", size: 20)
+                            } else {
+                                Text("\(index + 1)").font(.footnote).monospacedDigit()
+                                    .foregroundStyle(PhoneStyle.secondary)
+                            }
+                        }
+                        .frame(width: 24)
+                        PhoneArtwork(url: queued.coverArt.flatMap { library.artworkURL(for: $0) }, radius: ArtworkRadius.queue)
+                            .frame(width: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(queued.title).font(.subheadline.weight(.semibold))
+                            Text(queued.artist ?? "アーティスト不明").font(.footnote)
+                                .foregroundStyle(current ? Color.white : PhoneStyle.secondary)
+                        }
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if let duration = queued.duration {
+                            Text(time(duration)).font(.footnote).monospacedDigit()
+                                .foregroundStyle(current ? Color.white : PhoneStyle.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 58)
+                    .foregroundStyle(current ? Color.white : AppearanceColors.primary)
+                    .background(current ? PhoneStyle.button : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(alignment: .bottom) {
+                        if !current { Divider() }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(current ? .isSelected : [])
+            }
+        }
+    }
+
     private func artworkSize(in size: CGSize) -> CGFloat {
-        min(max(0, size.width - 40), dynamicTypeSize.isAccessibilitySize ? 120 : max(120, size.height - 280))
+        min(max(0, size.width - 40), dynamicTypeSize.isAccessibilitySize ? 120 : min(362, max(96, size.height - 320)))
     }
 
     private func time(_ seconds: Double) -> String {
