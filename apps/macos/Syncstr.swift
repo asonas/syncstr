@@ -1063,18 +1063,17 @@ private struct MacTrackRow: View {
             }.buttonStyle(.plain)
                 .accessibilityLabel("\(track.title)、\(track.artist ?? "アーティスト不明")、\(playbackTime(track.duration ?? 0))")
                 .accessibilityAddTraits(library.current?.id == track.id ? .isSelected : [])
-            ZStack(alignment: .leading) {
-                Color.clear
-                if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
-                   request.state != .complete && !library.hasManagedCopy(track) {
-                    Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
-                        .syncstrHelp(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます", detail: true)
-                } else if library.localFiles[track.id] != nil {
-                    Text("保存済み")
+            // Queue rows have no save column, so the title keeps the space;
+            // a pending save still shows beside the duration.
+            if showsCover {
+                saveStatus.fixedSize()
+            } else {
+                ZStack(alignment: .leading) {
+                    Color.clear
+                    saveStatus
                 }
+                .frame(width: Self.saveStatusColumnWidth)
             }
-            .frame(width: Self.saveStatusColumnWidth)
-            .font(.caption).foregroundStyle(.secondary)
             Menu {
                 Button("再生", action: play)
                 if library.showsOfflineSaveControls {
@@ -1113,6 +1112,23 @@ private struct MacTrackRow: View {
         }
         .onHover { isHovered = $0 }
         .syncstrHelp("\(track.title)\n\(track.artist ?? "アーティスト不明")")
+    }
+
+    @ViewBuilder private var saveStatus: some View {
+        Group {
+            if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
+               request.state != .complete && !library.hasManagedCopy(track) {
+                Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
+                    .syncstrHelp(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます", detail: true)
+            } else if library.localFiles[track.id] != nil {
+                if showsCover {
+                    MacIcon("circle-check", size: 16).accessibilityLabel("保存済み").syncstrHelp("保存済み")
+                } else {
+                    Text("保存済み")
+                }
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 }
 

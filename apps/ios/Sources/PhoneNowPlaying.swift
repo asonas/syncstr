@@ -44,7 +44,12 @@ struct PhoneArtwork: View {
 struct PhoneNowPlaying: View {
     @ObservedObject var library: Library
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ScaledMetric(relativeTo: .body) private var metadataSize = 20.0
+
+    // Phone landscape has no design. Long credits there stay on one line
+    // each so the transport remains on screen; VoiceOver reads them in full.
+    private var short: Bool { verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize }
 
     var body: some View {
         GeometryReader { geometry in
@@ -57,7 +62,7 @@ struct PhoneNowPlaying: View {
                         ScrollView {
                             deck(track, in: CGSize(width: geometry.size.width / 2, height: geometry.size.height))
                                 .frame(maxWidth: 440).frame(maxWidth: .infinity)
-                                .padding(.vertical, 32)
+                                .padding(.vertical, short ? 16 : 32)
                         }
                         .frame(width: geometry.size.width / 2)
                         Divider()
@@ -102,6 +107,7 @@ struct PhoneNowPlaying: View {
                         .foregroundStyle(PhoneStyle.secondary)
                 }
                 .font(.system(size: metadataSize))
+                .lineLimit(short ? 1 : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 if library.showsOfflineSaveControls {
@@ -160,7 +166,7 @@ struct PhoneNowPlaying: View {
             }
             .padding(.leading, 32)
             .padding(.trailing, 20)
-            .padding(.bottom, 32)
+            .padding(.bottom, short ? 16 : 32)
 
             transport
             HStack(spacing: 8) {
@@ -173,7 +179,7 @@ struct PhoneNowPlaying: View {
             }
             .frame(maxWidth: 280)
             .padding(.horizontal, 20)
-            .padding(.top, 32)
+            .padding(.top, short ? 16 : 32)
             if library.loading {
                 ProgressView(library.playbackLoadingLabel).padding(.top, 16)
             }
