@@ -388,7 +388,6 @@ struct PlaybackDiagnosticList: View {
                                 Text("\(Self.started(trace))・")
                                 Text(Self.outcome(trace.outcome))
                                     .foregroundStyle(trace.outcome == "failed" ? Color.red : .secondary)
-                                Text("・\(trace.lastStage)")
                             }
                             .font(.callout).foregroundStyle(.secondary)
                             if !trace.isComplete(persistenceFailed: persistenceFailed) {
@@ -403,6 +402,11 @@ struct PlaybackDiagnosticList: View {
                             .accessibilityLabel("\(trace.title)の診断ログをコピー")
                     }
                 }
+            } header: {
+#if os(macOS)
+                // On iOS the navigation title already names the page.
+                Text("再生診断")
+#endif
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     if persistenceFailed { Text("診断ログを保存できませんでした。コピーできる記録が一部に限られる場合があります。") }

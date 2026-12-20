@@ -9,14 +9,14 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            Tab("一般", systemImage: "gearshape", value: 0) {
+            Tab("一般", image: "regen-settings", value: 0) {
                 settingsForm {
                     Section { AppearanceSettings() }
                     SupportLinks()
                     Section { AppVersionRow() }
                 }
             }
-            Tab("ライブラリ", systemImage: "music.note.house", value: 1) {
+            Tab("ライブラリ", image: "regen-layers", value: 1) {
                 settingsForm {
                     if let folder = library.musicFolder {
                         Section {
@@ -40,8 +40,10 @@ struct SettingsView: View {
                             }
                         }
                     } else if library.transfer.hostConnection != nil {
-                        LibrarySettingsSection(library: library) { hostSetup = $0 }
+                        Section { HostConnectionSettings(library: library) { hostSetup = $0 } }
+                            .buttonStyle(.borderless)
                     }
+                } footer: {
                     HStack(spacing: 16) {
                         Button("フォルダを選ぶ…") { library.chooseMusicFolder { dismiss() } }
                             .buttonStyle(.link).foregroundStyle(Studio.signal)
@@ -56,13 +58,13 @@ struct SettingsView: View {
                     }
                 }
             }
-            Tab("保存と容量", systemImage: "internaldrive", value: 2) {
+            Tab("保存と容量", image: "settings-disk", value: 2) {
                 settingsForm {
                     SavedMusicSettingsSection(library: library)
                     PlaybackCacheSettingsSection(library: library)
                 }
             }
-            Tab("詳細", systemImage: "stethoscope", value: 3) {
+            Tab("詳細", image: "regen-activity", value: 3) {
                 PlaybackDiagnosticList(recorder: library.diagnostics)
             }
         }
@@ -81,6 +83,17 @@ struct SettingsView: View {
         Form {
             content()
             if let message = library.message { Section { Text(message).textSelection(.enabled) } }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// The footer sits below the grouped panels, as in the Library tab of the Elyx settings design.
+    private func settingsForm<Content: View, Footer: View>(@ViewBuilder _ content: () -> Content,
+                                                          @ViewBuilder footer: () -> Footer) -> some View {
+        Form {
+            content()
+            if let message = library.message { Section { Text(message).textSelection(.enabled) } }
+            Section { } footer: { footer() }
         }
         .formStyle(.grouped)
     }

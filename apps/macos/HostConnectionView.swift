@@ -262,6 +262,7 @@ struct HostConnectionSettings: View {
                     }
                 }
             }.disabled(transfer.busy)
+            .foregroundStyle(AppearanceColors.accent)
             if transfer.changedHostLibrary != nil {
                 Button("ホストの新しいライブラリを確認") {
                     open(HostSetupRequest(input: .text(host.address.origin.absoluteString)))
@@ -269,12 +270,12 @@ struct HostConnectionSettings: View {
             }
 #if os(macOS)
             HStack {
-                Button("ホストを変更…") { open(HostSetupRequest()) }
+                Button("ホストを変更…") { open(HostSetupRequest()) }.foregroundStyle(AppearanceColors.accent)
                 Spacer()
                 disconnectButton("接続を解除…")
             }
 #else
-            Button("ホストを変更") { open(HostSetupRequest()) }
+            Button("ホストを変更") { open(HostSetupRequest()) }.foregroundStyle(AppearanceColors.accent)
             disconnectButton("接続を解除")
 #endif
             if let message { Text(message).font(.callout) }
@@ -285,6 +286,7 @@ struct HostConnectionSettings: View {
 
     private func disconnectButton(_ title: String) -> some View {
         Button(title, role: .destructive) { disconnecting = true }
+            .foregroundStyle(.red)
             .alert("接続を解除しますか？", isPresented: $disconnecting) {
                 Button("キャンセル", role: .cancel) {}
                 Button("接続を解除", role: .destructive) {
