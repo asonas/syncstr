@@ -497,6 +497,11 @@ struct PhoneRoot: View {
         ScrollView {
             recentAlbumGrid.padding(20)
         }
+        .overlay {
+            if library.recentlyAddedSections.isEmpty {
+                ContentUnavailableView("音楽はまだありません", systemImage: "square.stack")
+            }
+        }
         .background(PhoneStyle.graphite)
         .navigationTitle("最近追加した項目")
     }
