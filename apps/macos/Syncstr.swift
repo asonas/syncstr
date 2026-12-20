@@ -601,12 +601,12 @@ struct LibraryView: View {
                         ForEach(browser.artists, id: \.self) { artist in
                             Button { browser.page.selectedArtist = artist } label: {
                                 HStack(spacing: 8) {
-                                    MacIcon("users").foregroundStyle(Studio.fog)
-                                        .frame(width: 32, height: 32).background(Studio.control, in: Circle())
-                                    Text(artist).lineLimit(1)
+                                    Artwork(url: artworkURL(library.albums(for: artist).first?.coverArt), radius: 18)
+                                        .frame(width: 36, height: 36)
+                                    Text(artist).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                                     Spacer(minLength: 0)
                                 }
-                                .padding(.horizontal, 8).frame(height: 48)
+                                .padding(.horizontal, 8).frame(height: 52)
                                 .background(browser.page.selectedArtist == artist ? Studio.button : Color.clear,
                                             in: RoundedRectangle(cornerRadius: 8))
                                 .contentShape(Rectangle())
@@ -637,7 +637,7 @@ struct LibraryView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(artist).font(.system(size: 28, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                        Text(artist).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
                         Text("\(albums.count)枚のアルバム、\(tracks.count)曲")
                             .font(.system(size: 12)).foregroundStyle(Studio.fog)
 #if DEBUG
@@ -654,29 +654,25 @@ struct LibraryView: View {
                     ForEach(albums) { album in
                         let songs = library.musicFolder != nil && album.artist == artist
                             ? album.tracks : album.tracks.filter { ($0.artist ?? "アーティスト不明") == artist }
-                        let wide = geometry.size.width >= 800
-                        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
+                        let wide = geometry.size.width >= 480
+                        let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 20))
                                           : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
-                        layout {
-                            Artwork(url: artworkURL(album.coverArt))
-                                .frame(width: min(wide ? 360 : 200, max(120, geometry.size.width - 64)))
-                            VStack(alignment: .leading, spacing: 20) {
-                                ViewThatFits(in: .horizontal) {
-                                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 20) {
+                            layout {
+                                Artwork(url: artworkURL(album.coverArt), radius: ArtworkRadius.grid)
+                                    .frame(width: min(184, max(120, geometry.size.width - 64)))
+                                VStack(alignment: .leading, spacing: 32) {
+                                    VStack(alignment: .leading, spacing: 4) {
                                         artistAlbumTitle(album)
-                                        Spacer(minLength: 0)
-                                        playButton(songs)
+                                        Text("\(songs.count)曲").font(.system(size: 14)).foregroundStyle(Studio.fog)
                                     }
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        artistAlbumTitle(album)
-                                        playButton(songs)
-                                    }
-                                }
-                                // Virtualize albums, keeping each visible album's height stable.
-                                VStack(spacing: 0) {
-                                    trackRowContents(songs, showArtist: false)
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
+                                    artistAlbumActions(album, songs: songs)
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            // Virtualize albums, keeping each visible album's height stable.
+                            VStack(spacing: 0) {
+                                trackRowContents(songs, showArtist: false)
+                            }
                         }
                     }
                 }.padding(32)
@@ -686,9 +682,25 @@ struct LibraryView: View {
 
     private func artistAlbumTitle(_ album: Album) -> some View {
         Button { browser.openAlbum(album.id) } label: {
-            Text(album.title).font(.system(size: 20, weight: .semibold))
+            Text(album.title).font(.system(size: 23, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
         }.buttonStyle(.plain)
+    }
+
+    private func artistAlbumActions(_ album: Album, songs: [Track]) -> some View {
+        HStack(spacing: 8) {
+            Button { library.startAlbum(songs, shuffled: true) } label: {
+                Image(systemName: "shuffle").frame(width: 36, height: 36)
+                    .background(Studio.control, in: Circle()).contentShape(Circle())
+            }
+            .buttonStyle(.plain).foregroundStyle(AppearanceColors.primary)
+            .accessibilityLabel("アルバムをシャッフル再生")
+            playButton(songs)
+            // A save covers the whole album, so offer it only when the artist's songs are the album.
+            if library.showsOfflineSaveControls && songs.map(\.id) == album.tracks.map(\.id) {
+                OfflineSaveControls(library: library, tracks: songs, scope: "album:" + album.id, iconOnly: true)
+            }
+        }.disabled(songs.isEmpty)
     }
 
     private var songs: some View {
