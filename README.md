@@ -64,6 +64,7 @@ The earlier Win32 cluster client uses its own visibility controls.
 | Automated regression checks and reproducible Simulators | [PR/push verification](.github/workflows/verification.yml), [weekly and manual Simulator workflow](.github/workflows/weekly-simulator.yml), [Simulator schedule, manual runs, and results](apps/ios/README.md#verification), [headless verification](headless/README.md#verification) |
 | Advisory PR quality and intent review | [Jevlint setup, API key, and review limitations](docs/agents/jevlint.md) |
 | API contract gate design | [OpenAPI contracts, breaking-change rules, and Jev decision rule](docs/api-contract-gate-design.md) |
+| English and Japanese UI text | [Localization guide](docs/localization.md), [Apple String Catalog](apps/macos/Localizable.xcstrings), [Android strings](apps/android/app/src/main/res/values/strings.xml), [Windows GPUI messages](apps/desktop/src/i18n.rs) |
 | UI and icon design | [DESIGN.md](DESIGN.md), which distinguishes UI colors from icon colors; [current, prototype, reference, and archive index](docs/design-status.md) |
 | Earlier UI prototype | [Apple MVP operation model](https://github.com/asonas/syncstr/tree/be9fd4d9f06fca3676ec0426dbfe4b6606aae0ea/prototypes/apple-mvp-operation-model), [decision #5](https://github.com/asonas/syncstr/issues/5). The prototype is preserved on a separate branch, outside main |
 | Interpreting design decisions | [Domain docs](docs/agents/domain.md) |
