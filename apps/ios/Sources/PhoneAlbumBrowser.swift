@@ -79,7 +79,6 @@ struct PhoneAlbumBrowser: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
             }
-            .padding(4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

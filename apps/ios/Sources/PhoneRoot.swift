@@ -184,6 +184,8 @@ struct PhoneRoot: View {
 #endif
         .sheet(isPresented: $page.showingNowPlaying) {
             PhoneNowPlaying(library: library)
+                // The default form sheet on iPad stays narrower than the 700 points the queue-beside layout needs.
+                .presentationSizing(.page)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(PhoneStyle.graphite)
         }
@@ -254,9 +256,9 @@ struct PhoneRoot: View {
             if library.connected { recentAlbums } else { catalog }
         case .albums:
             if library.connected {
-                PhoneAlbumBrowser(library: library, path: $page.path, openedID: $openedAlbumID)
+                PhoneAlbumBrowser(library: library, path: browserPath, openedID: $openedAlbumID)
             } else { catalog }
-        case .hidden: PhoneAlbumBrowser(library: library, path: $page.path, openedID: $openedAlbumID, hidden: true)
+        case .hidden: PhoneAlbumBrowser(library: library, path: browserPath, openedID: $openedAlbumID, hidden: true)
         case .artists: artistList
         case .songs: songList(library.catalogTracks).navigationTitle("曲")
         case .playlists: PlaylistBrowser(library: library)
@@ -379,6 +381,10 @@ struct PhoneRoot: View {
             get: { paneAlbum == nil ? page.path : Array(page.path.dropLast()) },
             set: { page.path = $0 })
     }
+
+    // Opening an album from the list replaces the one in the pane rather than
+    // pushing it onto the list. The iPad split view has no pane.
+    private var browserPath: Binding<[PhoneRoute]> { usesSidebar ? $page.path : listPath }
 
     private var welcome: some View {
         ScrollView {

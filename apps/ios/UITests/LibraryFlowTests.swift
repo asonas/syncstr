@@ -27,7 +27,8 @@ final class LibraryFlowTests: XCTestCase {
         }
         XCTAssertTrue(artists.waitForExistence(timeout: 5))
         artists.tap()
-        app.buttons["Fixture Ensemble"].tap()
+        // The row label also carries the album count, so match the stable identifier.
+        app.buttons["artist-Fixture Ensemble"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Album ")).firstMatch.waitForExistence(timeout: 5))
         let options = XCTMeasureOptions()
         options.iterationCount = 3
