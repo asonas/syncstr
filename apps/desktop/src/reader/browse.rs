@@ -100,6 +100,7 @@ impl Reader {
     }
     pub(super) fn artist_header(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
 
         let oldest = self.oldest;
         let mut group = div()
@@ -117,7 +118,7 @@ impl Reader {
                     .child(self.artist.clone().unwrap_or_default()),
             );
         let mut actions = div().flex().flex_wrap().gap_2();
-        for (shuffle, label) in [(false, "全曲再生"), (true, "シャッフル")] {
+        for (shuffle, label) in [(false, tr.play_all), (true, tr.shuffle)] {
             actions = actions.child(
                 button(label, label)
                     .px_4()
@@ -133,13 +134,17 @@ impl Reader {
         }
         group = group.child(
             actions.child(
-                button("year", "発売年の並び順を変更")
+                button("year", tr.sort_year_order)
                     .h(px(36.))
                     .px_2()
                     .gap_2()
                     .text_color(rgb(c.accent))
                     .child(icon("album-sort", 16., c.accent))
-                    .child(if oldest { "古い順" } else { "新しい順" })
+                    .child(if oldest {
+                        tr.oldest_first
+                    } else {
+                        tr.newest_first
+                    })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.oldest = !this.oldest;
                         this.rebuild();
@@ -151,6 +156,7 @@ impl Reader {
     }
     pub(super) fn row(&mut self, i: usize, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let lib = self.library.clone();
         let Some(row) = self.rows.get(i) else {
             return div().into_any_element();
@@ -171,14 +177,14 @@ impl Reader {
                         .text_size(px(24.))
                         .line_height(px(32.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("最近追加した項目"),
+                        .child(tr.recently_added),
                 )
                 .child(
-                    button("see-all", "最近追加した項目をすべて見る")
+                    button("see-all", tr.see_all_recent)
                         .h(px(32.))
                         .gap_1()
                         .text_color(rgb(c.accent))
-                        .child("すべて見る")
+                        .child(tr.see_all)
                         .child(icon("chevron-right", 16., c.accent))
                         .on_click(cx.listener(|this, _, w, cx| this.navigate(Page::Recent, w, cx))),
                 )
@@ -205,7 +211,7 @@ impl Reader {
                     .lyrics
                     .clone()
                     .or_else(|| t.and_then(|t| lib.lyrics.get(&t.logical_id).cloned()))
-                    .unwrap_or_else(|| "この曲に歌詞はありません".into());
+                    .unwrap_or_else(|| tr.no_lyrics.into());
                 div()
                     .px_8()
                     .py_4()
@@ -263,9 +269,9 @@ impl Reader {
                                 let total = album.tracks.len();
                                 s.child(div().text_xs().text_color(rgb(c.accent)).child(
                                     if count == total {
-                                        format!("全{total}曲を保存済み")
+                                        (tr.grid_saved_all)(total)
                                     } else {
-                                        format!("{total}曲中{count}曲を保存済み")
+                                        (tr.grid_saved_partial)(count, total)
                                     },
                                 ))
                             })
@@ -317,20 +323,20 @@ impl Reader {
                                     .child(
                                         div().text_xs().text_color(rgb(c.secondary)).child(
                                             self.year(album)
-                                                .map(|y| format!("{y}年"))
-                                                .unwrap_or_else(|| "発売年不明".into()),
+                                                .map(tr.year_label)
+                                                .unwrap_or_else(|| tr.year_unknown.into()),
                                         ),
                                     ),
                             )
                             .child(
-                                button(("artist-play", index), "再生")
+                                button(("artist-play", index), tr.play)
                                     .h(px(36.))
                                     .w(px(112.))
                                     .bg(rgb(BLUE))
                                     .text_color(rgb(0xffffff))
                                     .gap_2()
                                     .child(icon("filled-play", 16., 0xffffff))
-                                    .child("再生")
+                                    .child(tr.play)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.start(start.clone(), 0, false);
                                         cx.notify()
@@ -383,11 +389,11 @@ impl Reader {
                             && !matches!(self.page, Page::Artists | Page::Home),
                         |s| {
                             s.child(if count == 0 {
-                                "検索結果がありません".to_string()
+                                tr.no_results.to_string()
                             } else if self.query.is_empty() && duration > 0 {
-                                format!("{count}曲 / {}分", duration.div_ceil(60))
+                                (tr.tracks_and_minutes)(count, duration.div_ceil(60))
                             } else {
-                                format!("{count}曲")
+                                (tr.tracks_count)(count)
                             })
                         },
                     )
@@ -397,6 +403,7 @@ impl Reader {
     }
     fn detail(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let lib = self.library.clone();
         let tracks = self.tracks.clone();
         let wide = self.width >= 640.;
@@ -444,7 +451,7 @@ impl Reader {
                 (
                     p.name.clone(),
                     if p.conflicted {
-                        "プレイリストが競合しています".into()
+                        tr.playlist_conflicted.into()
                     } else {
                         String::new()
                     },
@@ -492,7 +499,7 @@ impl Reader {
             .child(title.clone());
         if now && let Some(id) = origin.clone() {
             metadata = metadata.child(
-                button("now-album", format!("{title}のアルバムを開く"))
+                button("now-album", (tr.open_album_of)(&title))
                     .w_full()
                     .hover(|s| s.text_color(rgb(c.accent)))
                     .child(heading)
@@ -533,19 +540,22 @@ impl Reader {
         if now {
             metadata = metadata.child(self.full_controls(cx));
         } else {
-            let mut info = format!("{}曲", tracks.len());
+            let mut info = (tr.tracks_count)(tracks.len());
             if self.local()
                 && let Some(year) = year
             {
-                info = format!("{year}年  ·  {info}");
+                info = format!("{}  ·  {info}", (tr.year_label)(year));
             }
             if let Some(total) = tracks.iter().map(|t| t.seconds).sum::<Option<u64>>()
                 && total > 0
             {
                 if self.local() && total >= 60 {
-                    info.push_str(&format!("  ·  {}分", total / 60));
+                    info.push_str(&format!("  ·  {}", (tr.minutes)(total / 60)));
                 } else {
-                    info.push_str(&format!("  ·  {}分{}秒", total / 60, total % 60));
+                    info.push_str(&format!(
+                        "  ·  {}",
+                        (tr.minutes_seconds)(total / 60, total % 60)
+                    ));
                 }
             }
             metadata = metadata
@@ -572,6 +582,7 @@ impl Reader {
             .into_any_element()
     }
     pub(super) fn headings(&self) -> AnyElement {
+        let tr = crate::i18n::strings();
         div()
             .h(px(32.))
             .px_8()
@@ -581,12 +592,12 @@ impl Reader {
             .items_center()
             .text_color(rgb(self.palette.secondary))
             .text_size(px(12.))
-            .child(div().flex_1().child("タイトル"))
-            .child(div().w(relative(0.24)).child("アーティスト"))
+            .child(div().flex_1().child(tr.column_title))
+            .child(div().w(relative(0.24)).child(tr.column_artist))
             .when(self.width >= 640., |s| {
-                s.child(div().w(relative(0.27)).child("アルバム"))
+                s.child(div().w(relative(0.27)).child(tr.column_album))
             })
-            .child(div().w(px(56.)).text_right().child("時間"))
+            .child(div().w(px(56.)).text_right().child(tr.column_time))
             .child(div().w(px(60.)))
             .into_any_element()
     }
@@ -599,6 +610,7 @@ impl Reader {
     ) -> AnyElement {
         let t = &tracks[index];
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let songs = self.page == Page::Songs;
         let artist = self.page == Page::Artists;
         let current = self.is_current(t, index);
@@ -612,19 +624,19 @@ impl Reader {
         let failed = pending && self.saves.failures.contains_key(&t.logical_id);
         let needs_host = self.offline && !saved;
         let status = if !t.available {
-            "利用不可"
+            tr.track_unavailable
         } else if saved {
-            "保存済み"
+            tr.track_saved
         } else if transferring {
-            "保存中"
+            tr.track_saving
         } else if pending && self.cellular {
-            "Wi-Fi接続待ち"
+            tr.track_waiting_wifi
         } else if failed {
-            "保存失敗"
+            tr.track_save_failed
         } else if pending {
-            "保存待ち"
+            tr.track_save_pending
         } else if needs_host {
-            "接続が必要"
+            tr.needs_connection
         } else {
             ""
         };
@@ -736,7 +748,7 @@ impl Reader {
                     div()
                         .text_xs()
                         .text_color(rgb(secondary))
-                        .child("接続が必要"),
+                        .child(tr.needs_connection),
                 );
             }
         }
@@ -776,7 +788,7 @@ impl Reader {
                 .child(t.seconds.map(time).unwrap_or_default()),
         );
         if !t.available {
-            line = line.child(div().text_xs().child("利用不可"));
+            line = line.child(div().text_xs().child(tr.track_unavailable));
         } else {
             let track = t.clone();
             let state = if saved {
@@ -812,22 +824,19 @@ impl Reader {
                             ))
                         })
                         .when(needs_host && wide_status && state.is_none(), |s| {
-                            s.child(div().text_xs().child("接続が必要"))
+                            s.child(div().text_xs().child(tr.needs_connection))
                         }),
                 )
                 .child(
-                    button(
-                        ("options", index),
-                        format!("{}のメニュー {status}", t.title),
-                    )
-                    .size(px(32.))
-                    .rounded_full()
-                    .child(icon("dots", 20., if active { 0xffffff } else { c.text }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.popup = Some(actions::Popup::Track(track.clone()));
-                        cx.notify();
-                    })),
+                    button(("options", index), (tr.track_menu)(&t.title, status))
+                        .size(px(32.))
+                        .rounded_full()
+                        .child(icon("dots", 20., if active { 0xffffff } else { c.text }))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.popup = Some(actions::Popup::Track(track.clone()));
+                            cx.notify();
+                        })),
                 );
         }
         if self.page == Page::Now {
@@ -835,12 +844,12 @@ impl Reader {
                 line = line.child(div().w(px(36.)).flex_none());
             } else {
                 line = line.child(
-                    button(("delete", index), "キューから削除")
+                    button(("delete", index), tr.remove_from_queue)
                         .h(px(32.))
                         .w(px(36.))
                         .text_xs()
                         .text_color(rgb(c.accent))
-                        .child("削除")
+                        .child(tr.remove)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.queue.edit(index, None);

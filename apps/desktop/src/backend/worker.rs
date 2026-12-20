@@ -1,4 +1,5 @@
 use crate::backend::{Command, Event, SaveJob, audio, host, local};
+use crate::i18n::{SaveScope, strings};
 use crate::profile::{Profile, Snapshot, read_json, write_json};
 
 struct Worker {
@@ -30,7 +31,7 @@ pub fn run(
         .truncate(false)
         .open(root.join("profile.lock"))?;
     fs2::FileExt::try_lock_exclusive(&lock)
-        .map_err(|_| anyhow::anyhow!("This profile is already open."))?;
+        .map_err(|_| anyhow::anyhow!(strings().profile_in_use))?;
     let selected: Option<std::path::PathBuf> = read_json(&root.join("folder.json"))?.flatten();
     let profile = if selected.is_none() {
         Profile::load(&root)?
@@ -46,7 +47,7 @@ pub fn run(
         ));
         let _ = events.try_send(Event::Saves(saved.saves.clone()));
         let _ = events.try_send(Event::Listening(saved.listening()?));
-        let _ = events.try_send(Event::Message("前回のライブラリを表示しています".into()));
+        let _ = events.try_send(Event::Message(strings().previous_library_shown.into()));
     }
     let mut worker = Worker {
         root,
@@ -87,9 +88,11 @@ pub fn run(
                 continue;
             };
             if let Err(e) = result {
-                let _ = worker.events.try_send(Event::Message(format!(
-                    "お気に入りと履歴を保存できません。{e}"
-                )));
+                let _ = worker
+                    .events
+                    .try_send(Event::Message((strings().listening_save_failed)(
+                        &e.to_string(),
+                    )));
             }
             continue;
         }
@@ -150,9 +153,9 @@ pub fn run(
 fn reason(error: &anyhow::Error) -> String {
     if let Some(e) = error.downcast_ref::<reqwest::Error>() {
         if e.is_timeout() {
-            "ホストからの応答がタイムアウトしました。".into()
+            strings().host_timeout.into()
         } else {
-            "ホストに接続できません。ネットワークとTailscaleを確認してください。".into()
+            strings().host_unreachable.into()
         }
     } else {
         error.to_string()
@@ -201,10 +204,7 @@ impl Worker {
             }
             let _ = self.events.try_send(Event::Saves(profile.saves.clone()));
         }
-        anyhow::ensure!(
-            failed == 0,
-            "{failed}曲の保存に失敗しました。曲のメニューで理由を確認できます。"
-        );
+        anyhow::ensure!(failed == 0, (strings().save_failures)(failed));
         Ok(())
     }
 
@@ -253,7 +253,7 @@ impl Worker {
                 if !pins.is_empty() {
                     self.save(
                         SaveJob {
-                            scope: "未完了の曲",
+                            scope: SaveScope::Pending,
                             pins: pins.iter().cloned().collect(),
                         },
                         true,
@@ -264,9 +264,10 @@ impl Worker {
             }
             Command::Play(track) => {
                 if let Some(folder) = &self.folder {
-                    let asset = folder.files.get(&track.id).ok_or_else(|| {
-                        anyhow::anyhow!("音源が見つかりません。ライブラリを更新してください。")
-                    })?;
+                    let asset = folder
+                        .files
+                        .get(&track.id)
+                        .ok_or_else(|| anyhow::anyhow!(strings().audio_not_found))?;
                     self.audio.send(audio::Command::Play {
                         asset: asset.clone(),
                         generation: ticket,
@@ -279,8 +280,8 @@ impl Worker {
                 let profile = self
                     .profile
                     .as_mut()
-                    .ok_or_else(|| anyhow::anyhow!("ホストに接続してください"))?;
-                anyhow::ensure!(track.available, "この音源は利用できません");
+                    .ok_or_else(|| anyhow::anyhow!(strings().connect_to_host))?;
+                anyhow::ensure!(track.available, strings().audio_unavailable);
                 let pin = track.pin();
                 let asset = profile.prepare_playback(&self.client, &pin).await?;
                 self.audio.send(audio::Command::Play {

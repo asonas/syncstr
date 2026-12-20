@@ -65,7 +65,7 @@ pub struct SearchInput {
 impl SearchInput {
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
-            label: "Search tracks",
+            label: crate::i18n::strings().search_tracks,
             field_id: "track-search",
             search_icon: false,
             focus: cx.focus_handle().tab_stop(true),
@@ -381,7 +381,7 @@ impl Render for SearchInput {
             .role(Role::TextInput)
             .accessibility_id(self.field_id)
             .aria_label(if self.field_id == "host-address" {
-                "ホストのアドレス"
+                crate::i18n::strings().host_address_label
             } else {
                 self.label
             })

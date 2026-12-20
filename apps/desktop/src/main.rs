@@ -1,5 +1,6 @@
 #[cfg(windows)]
 mod backend;
+mod i18n;
 #[cfg(windows)]
 mod icons;
 mod model;
@@ -15,6 +16,7 @@ mod windows_player;
 use gpui::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 
 fn main() {
+    i18n::init();
     let app = gpui_platform::application();
     #[cfg(windows)]
     let app = app.with_assets(icons::Icons);
@@ -34,7 +36,7 @@ fn main() {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(480.), px(400.))),
             titlebar: Some(gpui::TitlebarOptions {
-                title: Some("Syncstr Desktop".into()),
+                title: Some(i18n::strings().app_title.into()),
                 ..Default::default()
             }),
             ..Default::default()

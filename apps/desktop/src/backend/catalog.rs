@@ -133,7 +133,10 @@ impl Organization {
         } else {
             self.track_aliases.get(current)
         } {
-            anyhow::ensure!(visited.insert(current), "Cyclic catalog alias");
+            anyhow::ensure!(
+                visited.insert(current),
+                crate::i18n::strings().catalog_alias_cycle
+            );
             current = next;
         }
         Ok(current)
@@ -208,7 +211,7 @@ impl Catalog {
         use super::{Album, PlaylistView};
         anyhow::ensure!(
             !self.id.is_empty() && !self.marker.is_empty(),
-            "Missing catalog identity"
+            crate::i18n::strings().catalog_identity_missing
         );
         let org = &self.organization;
         let retired: HashSet<_> = org.choices.iter().flat_map(|c| &c.parents).collect();
@@ -261,7 +264,7 @@ impl Catalog {
                         "mp3" | "m4a" | "aac" | "flac" | "wav" | "aiff" | "aif" | "alac"
                     )
                     && valid_hash(&entry.sha256),
-                "Invalid track in host catalog"
+                crate::i18n::strings().catalog_invalid_track
             );
             let canonical = org.resolve(&meta.id, false)?;
             let album = overrides
@@ -301,7 +304,7 @@ impl Catalog {
                     .copied()
                     .or(entries[0].1.track.album.as_deref())
                     .filter(|s| !s.is_empty())
-                    .unwrap_or("アルバム未設定"),
+                    .unwrap_or(crate::i18n::strings().unknown_album),
             );
             let hidden = hidden.contains(id);
             let cover = manual
@@ -351,7 +354,7 @@ impl Catalog {
                     t.artist
                         .as_deref()
                         .filter(|s| !s.is_empty())
-                        .unwrap_or("アーティスト不明"),
+                        .unwrap_or(crate::i18n::strings().unknown_artist),
                 );
                 if !credits.contains(&artist) {
                     credits.push(artist.clone())
@@ -378,7 +381,8 @@ impl Catalog {
                 tracks.push(track);
             }
             let multiple = explicit.is_none() && credits.len() > 1;
-            let artist = explicit.unwrap_or_else(|| credits.join("、"));
+            let artist =
+                explicit.unwrap_or_else(|| credits.join(crate::i18n::strings().artist_separator));
             let detail_artist = if multiple {
                 "V.A.".into()
             } else {

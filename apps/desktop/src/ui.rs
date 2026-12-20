@@ -104,10 +104,11 @@ impl Desktop {
 }
 impl Render for Desktop {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = crate::i18n::strings();
         let button_label = if self.playback.is_playing {
-            "Pause"
+            t.pause
         } else {
-            "Play"
+            t.play
         };
         let status = || {
             self.playback
@@ -115,18 +116,13 @@ impl Render for Desktop {
                 .as_ref()
                 .and_then(|id| self.tracks.iter().find(|track| &track.id == id))
                 .map(|track| {
-                    format!(
-                        "{}: {} — {}",
-                        if self.playback.is_playing {
-                            "Now playing"
-                        } else {
-                            "Paused"
-                        },
-                        track.title,
-                        track.artist
-                    )
+                    if self.playback.is_playing {
+                        (t.demo_now_playing)(&track.title, &track.artist)
+                    } else {
+                        (t.demo_paused)(&track.title, &track.artist)
+                    }
                 })
-                .unwrap_or_else(|| "No track playing".to_owned())
+                .unwrap_or_else(|| t.demo_idle.to_owned())
         };
         let status = status();
         let view = cx.entity();
@@ -134,7 +130,7 @@ impl Render for Desktop {
             .id("desktop")
             .key_context("Desktop")
             .role(Role::Application)
-            .aria_label("Syncstr Desktop")
+            .aria_label(t.app_title)
             .on_action(cx.listener(|_, _: &Tab, window, cx| window.focus_next(cx)))
             .on_action(cx.listener(|_, _: &PreviousTab, window, cx| window.focus_prev(cx)))
             .size_full()
@@ -145,7 +141,7 @@ impl Render for Desktop {
             .bg(rgb(0xffffff))
             .text_color(rgb(0x202126))
             .text_size(px(16.))
-            .child(div().text_xl().child("Tracks (demo)"))
+            .child(div().text_xl().child(t.demo_heading))
             .child(self.search.clone())
             .child(
                 div()
@@ -155,7 +151,7 @@ impl Render for Desktop {
                     .tab_stop(true)
                     .role(Role::ListBox)
                     .accessibility_id("track-list")
-                    .aria_label("Tracks")
+                    .aria_label(t.tracks_label)
                     .aria_size_of_set(self.filtered.len())
                     .border_1()
                     .border_color(rgb(0xedeff3))
@@ -192,7 +188,7 @@ impl Render for Desktop {
                         .size_full(),
                     )
                     .when(self.filtered.is_empty(), |list| {
-                        list.child(div().p_4().child("No matching tracks"))
+                        list.child(div().p_4().child(t.no_matching_tracks))
                     })
                     .when(!self.filtered.is_empty(), |list| {
                         list.child(

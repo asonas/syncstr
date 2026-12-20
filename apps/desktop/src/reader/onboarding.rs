@@ -20,7 +20,7 @@ impl Reader {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("開く".into()),
+            prompt: Some(crate::i18n::strings().open_folder_prompt.into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(result) = paths.await else { return };
@@ -32,7 +32,10 @@ impl Reader {
                         }
                     }
                     Ok(None) => {}
-                    Err(error) => this.message = format!("フォルダを選べませんでした。{error}"),
+                    Err(error) => {
+                        this.message =
+                            (crate::i18n::strings().folder_pick_failed)(&error.to_string())
+                    }
                 }
                 cx.notify();
             });
@@ -67,7 +70,7 @@ impl Reader {
                     format!("https://{input}")
                 };
                 if crate::backend::host::origin(&url).is_err() {
-                    self.message = "ホスト名またはHTTPSアドレスを入力してください。".into();
+                    self.message = crate::i18n::strings().enter_host_address.into();
                 } else {
                     self.command(Command::Check(url));
                 }
@@ -104,7 +107,8 @@ impl Reader {
     fn pill(&self, label: &'static str, width: f32, primary: bool) -> gpui::Stateful<gpui::Div> {
         button(label, label)
             .rounded_full()
-            .w(px(width))
+            .min_w(px(width))
+            .px_4()
             .h(px(36.))
             .font_weight(FontWeight::SEMIBOLD)
             .when(primary, |s| {
@@ -139,7 +143,8 @@ impl Reader {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         button("choose-folder", label)
-            .w(px(236.))
+            .min_w(px(236.))
+            .px_4()
             .h(px(48.))
             .rounded_full()
             .gap_2()
@@ -154,6 +159,7 @@ impl Reader {
 
     pub(super) fn onboarding(&self, height: f32, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let t = crate::i18n::strings();
         let settings =
             self.page == Page::Settings && matches!(self.setup, Setup::Start | Setup::Sharing);
         let dialog = matches!(
@@ -208,7 +214,7 @@ impl Reader {
         };
         if self.fatal {
             return frame
-                .child(heading("ライブラリを開けません".into()))
+                .child(heading(t.library_unavailable.into()))
                 .child(message())
                 .into_any_element();
         }
@@ -240,9 +246,9 @@ impl Reader {
                     *done as f32 / *total as f32
                 };
                 let status = if *total == 0 {
-                    "音楽ファイルを探しています…".into()
+                    t.scan_searching.into()
                 } else {
-                    format!("{done} / {total} 曲")
+                    (t.scan_progress)(*done, *total)
                 };
                 main = main
                     .when(height >= 600., |s| s.pb(px(64.)))
@@ -250,7 +256,7 @@ impl Reader {
                     .child(
                         column()
                             .gap_4()
-                            .child(heading("曲を読み込んでいます".into()))
+                            .child(heading(t.scan_heading.into()))
                             .child(
                                 div()
                                     .max_w_full()
@@ -301,7 +307,7 @@ impl Reader {
                             ),
                     )
                     .child(
-                        self.pill("キャンセル", 132., false)
+                        self.pill(t.cancel, 132., false)
                             .on_click(cx.listener(|this, _, w, cx| this.close_setup(w, cx))),
                     );
             }
@@ -311,22 +317,18 @@ impl Reader {
                         column()
                             .gap_4()
                             .child(icon("folder", 64., c.secondary))
-                            .child(heading(format!("「{name}」に曲が見つかりません")))
-                            .child(
-                                div()
-                                    .text_color(rgb(c.secondary))
-                                    .child("音楽ファイルが入ったフォルダを選んでください。"),
-                            ),
+                            .child(heading((t.scan_empty_heading)(name)))
+                            .child(div().text_color(rgb(c.secondary)).child(t.scan_empty_hint)),
                     )
                     .child(
                         column()
                             .gap_2()
-                            .child(self.folder_button("別のフォルダを選ぶ…", cx))
+                            .child(self.folder_button(t.choose_another_folder, cx))
                             .child(
                                 self.link(if self.library.id.is_empty() {
-                                    "最初の画面に戻る"
+                                    t.back_to_start
                                 } else {
-                                    "戻る"
+                                    t.back
                                 })
                                 .on_click(cx.listener(|this, _, w, cx| this.close_setup(w, cx))),
                             ),
@@ -337,8 +339,8 @@ impl Reader {
                 let description = column()
                     .gap_1()
                     .text_color(rgb(c.secondary))
-                    .child("音楽フォルダを選ぶと、アルバムやアーティストごとに曲が並びます。")
-                    .child("元のファイルは移動もコピーもしません。");
+                    .child(t.welcome_line_1)
+                    .child(t.welcome_line_2);
                 main =
                     main.pt(px(48.))
                         .child(
@@ -356,14 +358,14 @@ impl Reader {
                         .child(
                             column()
                                 .gap_4()
-                                .child(heading("このPCの音楽を聴く".into()))
+                                .child(heading(t.welcome_heading.into()))
                                 .child(description),
                         )
                         .child(
                             column()
                                 .gap_2()
-                                .child(self.folder_button("フォルダを選ぶ…", cx))
-                                .child(self.link("別の端末のライブラリに接続…").on_click(
+                                .child(self.folder_button(t.choose_folder, cx))
+                                .child(self.link(t.connect_other_device).on_click(
                                     cx.listener(|this, _, w, cx| this.edit_address(w, cx)),
                                 )),
                         );
@@ -377,6 +379,7 @@ impl Reader {
 
     fn connection(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let t = crate::i18n::strings();
         let confirm = matches!(self.setup, Setup::Confirm(..));
         let mut buttons = div().w_full().flex().items_center().gap_2();
         let mut panel = div()
@@ -407,8 +410,8 @@ impl Reader {
         if let Setup::Confirm(url, info) = &self.setup {
             panel = panel
                 .child(header(
-                    format!("「{}」に接続しますか？", info.name),
-                    format!("接続すると、このPCで「{}」の曲を聴けます。", info.name),
+                    (t.confirm_title)(&info.name),
+                    (t.confirm_subtitle)(&info.name),
                 ))
                 .child(
                     div()
@@ -442,17 +445,14 @@ impl Reader {
                 );
             if !self.busy {
                 buttons = buttons.child(
-                    self.link("アドレスを編集")
+                    self.link(t.edit_address)
                         .px_2()
                         .on_click(cx.listener(|this, _, w, cx| this.edit_address(w, cx))),
                 );
             }
         } else {
             panel = panel
-                .child(header(
-                    "ライブラリに接続".into(),
-                    "音楽を管理している端末のアドレスを入力してください。".into(),
-                ))
+                .child(header(t.connect_title.into(), t.connect_subtitle.into()))
                 .child(
                     div()
                         .flex()
@@ -463,11 +463,11 @@ impl Reader {
                                 .text_color(rgb(c.secondary))
                                 .text_size(px(12.))
                                 .line_height(px(16.))
-                                .child("ホストのアドレス"),
+                                .child(t.host_address_label),
                         )
                         .child(self.address.clone())
                         .child(
-                            self.link("別の端末のライブラリを開く方法")
+                            self.link(t.how_to_open)
                                 .justify_start()
                                 .h(px(28.))
                                 .on_click(cx.listener(|this, _, w, cx| {
@@ -482,15 +482,15 @@ impl Reader {
                 );
         }
         let label = match (confirm, self.busy) {
-            (true, true) => "接続中…",
-            (true, false) => "接続",
-            (false, true) => "確認中…",
-            (false, false) => "ライブラリを確認",
+            (true, true) => t.connecting,
+            (true, false) => t.connect,
+            (false, true) => t.checking,
+            (false, false) => t.check_library,
         };
         buttons = buttons
             .child(div().flex_1())
             .child(
-                self.pill("キャンセル", 112., false)
+                self.pill(t.cancel, 112., false)
                     .on_click(cx.listener(|this, _, w, cx| this.close_setup(w, cx))),
             )
             .child(
@@ -512,6 +512,7 @@ impl Reader {
 
     fn library_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let t = crate::i18n::strings();
         let card = || {
             div()
                 .bg(rgb(c.surface))
@@ -537,7 +538,7 @@ impl Reader {
                     .gap_2()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(icon("layers", 20., c.accent))
-                    .child("ライブラリ"),
+                    .child(t.sidebar_library),
             )
             .child(
                 card()
@@ -554,9 +555,9 @@ impl Reader {
                             .border_color(rgb(c.border))
                             .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(
                                 if self.local() {
-                                    "このPCの音楽フォルダ"
+                                    t.library_folder_here
                                 } else {
-                                    "接続中のライブラリ"
+                                    t.library_connected
                                 },
                             ))
                             .child(div().flex_1())
@@ -574,11 +575,15 @@ impl Reader {
                             ),
                     )
                     .child(
-                        div().flex().justify_between().child("曲数").child(
-                            div()
-                                .text_color(rgb(c.secondary))
-                                .child(format!("{}曲", self.library.tracks.len())),
-                        ),
+                        div()
+                            .flex()
+                            .justify_between()
+                            .child(t.track_total_label)
+                            .child(
+                                div()
+                                    .text_color(rgb(c.secondary))
+                                    .child((t.tracks_count)(self.library.tracks.len())),
+                            ),
                     ),
             );
         if self.local() {
@@ -592,30 +597,21 @@ impl Reader {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child("ほかの端末でも音楽を聴く"),
-                            )
-                            .child(
-                                div()
-                                    .text_color(rgb(c.secondary))
-                                    .child("このPCの曲は自動では共有されません。"),
-                            ),
+                            .child(div().font_weight(FontWeight::MEDIUM).child(t.share_title))
+                            .child(div().text_color(rgb(c.secondary)).child(t.share_hint)),
                     )
-                    .child(
-                        self.pill("設定方法を見る…", 144., false)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.setup = Setup::Sharing;
-                                cx.notify();
-                            })),
-                    ),
+                    .child(self.pill(t.show_setup, 144., false).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.setup = Setup::Sharing;
+                            cx.notify();
+                        },
+                    ))),
             );
         }
         panel
             .when(self.busy || !self.message.is_empty(), |s| {
                 s.child(div().text_color(rgb(c.secondary)).child(if self.busy {
-                    "処理の完了後にライブラリを変更できます。".to_string()
+                    t.settings_busy.to_string()
                 } else {
                     self.message.clone()
                 }))
@@ -626,18 +622,18 @@ impl Reader {
                     .gap_4()
                     .items_center()
                     .child(
-                        self.link("フォルダを選ぶ…")
+                        self.link(t.choose_folder)
                             .when(self.busy, |s| s.opacity(0.5))
                             .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
                     )
                     .child(
-                        self.link("別の端末のライブラリに接続…")
+                        self.link(t.connect_other_device)
                             .when(self.busy, |s| s.opacity(0.5))
                             .on_click(cx.listener(|this, _, w, cx| this.edit_address(w, cx))),
                     )
                     .child(div().flex_1())
                     .child(
-                        self.pill("完了", 96., true)
+                        self.pill(t.done, 96., true)
                             .on_click(cx.listener(|this, _, w, cx| this.close_setup(w, cx))),
                     ),
             )
@@ -647,50 +643,15 @@ impl Reader {
     fn guide(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
         let sharing = matches!(self.setup, Setup::Sharing);
+        let t = crate::i18n::strings();
         let (title, subtitle, steps, back) = if sharing {
-            (
-                "ほかの端末でも音楽を聴く",
-                "曲を共有するには、音楽を配信する端末（ホスト）が必要です。",
-                [
-                    (
-                        "ホストを用意する",
-                        "MacやNASにSyncstr Headlessを設定し、聴きたい曲を登録します。\n曲を聴くときはホストの電源を入れておきます。",
-                    ),
-                    (
-                        "Tailscaleで端末をつなぐ",
-                        "両方の端末を同じTailscaleネットワークに接続します。\nホストでTailscale Serveを設定し、HTTPSアドレスを確認します。",
-                    ),
-                    (
-                        "聴きたい端末でSyncstrを開く",
-                        "「別の端末のライブラリに接続」からアドレスを入力し、\nライブラリ名を確認して接続します。",
-                    ),
-                ],
-                "設定に戻る",
-            )
+            (t.share_title, t.share_subtitle, t.share_steps, t.share_back)
         } else {
-            (
-                "別の端末のライブラリを開く方法",
-                "すでに音楽を共有している端末がある場合の手順です。",
-                [
-                    (
-                        "ホストのアドレスを確認する",
-                        "音楽を共有している端末（ホスト）の管理者に、\nSyncstrの接続用アドレスを確認してください。",
-                    ),
-                    (
-                        "このPCからホストに接続できるようにする",
-                        "Tailscaleを使っている場合は、このPCでもオンにします。",
-                    ),
-                    (
-                        "ライブラリを開く",
-                        "アドレスを入力して「ライブラリを確認」を選びます。\n表示されたライブラリ名が合っていれば「接続」を押します。",
-                    ),
-                ],
-                "入力に戻る",
-            )
+            (t.how_to_open, t.help_subtitle, t.help_steps, t.help_back)
         };
         let mut actions = div().flex().items_center();
         if !sharing {
-            actions = actions.child(self.link("このPCの音楽を聴く").px_2().on_click(cx.listener(
+            actions = actions.child(self.link(t.welcome_heading).px_2().on_click(cx.listener(
                 |this, _, w, cx| {
                     this.setup = Setup::Start;
                     w.focus(&this.focus, cx);

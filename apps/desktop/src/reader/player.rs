@@ -19,7 +19,7 @@ impl Reader {
             playable.into()
         };
         if tracks.is_empty() {
-            self.message = "再生できる曲がありません。ホストへの接続を確認してください。".into();
+            self.message = crate::i18n::strings().nothing_to_play.into();
             return;
         }
         self.queue = queue::Queue::new(tracks, selected, shuffle);
@@ -67,7 +67,7 @@ impl Reader {
                 return;
             }
         }
-        self.message = "再生できる保存済みの曲がありません".into();
+        self.message = crate::i18n::strings().no_saved_to_play.into();
     }
     pub(super) fn toggle(&mut self) {
         match self.playback {
@@ -80,11 +80,11 @@ impl Reader {
     pub(super) fn activate(&mut self, tracks: Arc<[Track]>, index: usize) {
         let t = &tracks[index];
         if !t.available {
-            self.message = "このバージョンの音源は利用できません".into();
+            self.message = crate::i18n::strings().version_unavailable.into();
         } else if self.is_current(t, index) {
             self.toggle();
         } else if self.offline && !self.saved(t) {
-            self.message = "未保存の曲です。ホストに接続し、ライブラリを更新してください。".into();
+            self.message = crate::i18n::strings().not_saved_hint.into();
         } else if self.page == Page::Now {
             self.play_at(index);
         } else {
@@ -103,12 +103,13 @@ impl Reader {
     }
     pub(super) fn transport(&self, full: bool, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let mut controls = div().flex().flex_none().items_center().gap_2();
         let preparing = matches!(self.playback, Playback::Preparing);
         if full {
             let shuffled = self.queue.shuffled();
             controls = controls.child(
-                button("shuffle-queue", "シャッフル")
+                button("shuffle-queue", tr.shuffle)
                     .size(px(40.))
                     .rounded_full()
                     .aria_selected(shuffled)
@@ -128,7 +129,7 @@ impl Reader {
             );
         }
         for (i, symbol, label) in [
-            (0, "filled-skip-back", "前の曲"),
+            (0, "filled-skip-back", tr.previous_track),
             (
                 1,
                 if matches!(self.playback, Playback::Playing) {
@@ -137,14 +138,14 @@ impl Reader {
                     "filled-play"
                 },
                 if preparing {
-                    "再生準備を中止"
+                    tr.cancel_preparing
                 } else if matches!(self.playback, Playback::Playing) {
-                    "一時停止"
+                    tr.pause
                 } else {
-                    "再生"
+                    tr.play
                 },
             ),
-            (2, "filled-skip-forward", "次の曲"),
+            (2, "filled-skip-forward", tr.next_track),
         ] {
             controls = controls.child(
                 button(("transport", i as usize), label)
@@ -171,7 +172,7 @@ impl Reader {
             controls = controls.child(
                 button(
                     "repeat",
-                    ["リピートなし", "全曲リピート", "1曲リピート"][self.repeat as usize],
+                    [tr.repeat_off, tr.repeat_all, tr.repeat_one][self.repeat as usize],
                 )
                 .relative()
                 .size(px(40.))
@@ -262,6 +263,7 @@ impl Reader {
     }
     pub(super) fn full_controls(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let mut group = div().w_full().flex().flex_col().gap_2();
         let mut options =
             div()
@@ -270,7 +272,7 @@ impl Reader {
                 .items_center()
                 .gap_2()
                 .child(icon("volume", 18., c.secondary));
-        for (label, delta) in [("音量を下げる", -5), ("音量を上げる", 5)] {
+        for (label, delta) in [(tr.volume_down, -5), (tr.volume_up, 5)] {
             options = options.child(
                 button(label, label)
                     .size(px(28.))
@@ -294,21 +296,21 @@ impl Reader {
         }
         options = options
             .child(
-                button("output", "Windows の出力先を選択")
+                button("output", tr.choose_output)
                     .h(px(32.))
                     .px_2()
                     .text_color(rgb(c.accent))
                     .hover(|s| s.bg(rgb(c.control)))
-                    .child("出力先")
+                    .child(tr.output)
                     .on_click(|_, _, cx| cx.open_url("ms-settings:sound")),
             )
             .child(
-                button("lyrics", "歌詞")
+                button("lyrics", tr.lyrics)
                     .h(px(32.))
                     .px_2()
                     .text_color(rgb(c.accent))
                     .when(self.show_lyrics, |s| s.bg(rgb(c.control)))
-                    .child("歌詞")
+                    .child(tr.lyrics)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.show_lyrics = true;
                         this.rebuild();
@@ -316,12 +318,12 @@ impl Reader {
                     })),
             )
             .child(
-                button("queue", "再生キュー")
+                button("queue", tr.playback_queue)
                     .h(px(32.))
                     .px_2()
                     .text_color(rgb(c.accent))
                     .when(!self.show_lyrics, |s| s.bg(rgb(c.control)))
-                    .child("キュー")
+                    .child(tr.queue)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.show_lyrics = false;
                         this.rebuild();
@@ -340,9 +342,9 @@ impl Reader {
                         .flex()
                         .gap_4()
                         .child(
-                            button("retry", "再試行")
+                            button("retry", tr.retry)
                                 .text_color(rgb(c.accent))
-                                .child("再試行")
+                                .child(tr.retry)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.play_at(this.queue.current);
                                     cx.notify()
@@ -350,9 +352,9 @@ impl Reader {
                         )
                         .when(!self.local(), |s| {
                             s.child(
-                                button("open-saved", "保存済みの曲を選ぶ")
+                                button("open-saved", tr.choose_saved_track)
                                     .text_color(rgb(c.accent))
-                                    .child("保存済みの曲を選ぶ")
+                                    .child(tr.choose_saved_track)
                                     .on_click(cx.listener(|this, _, w, cx| {
                                         this.navigate(Page::Saved, w, cx)
                                     })),
@@ -361,10 +363,10 @@ impl Reader {
                 );
         } else if matches!(self.playback, Playback::Preparing) {
             group = group.child(
-                button("cancel-play", "再生準備を中止")
+                button("cancel-play", tr.cancel_preparing)
                     .justify_start()
                     .text_color(rgb(c.accent))
-                    .child("音源を取得中…　中止")
+                    .child(tr.fetching_audio)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.stop();
                         cx.notify()
@@ -377,8 +379,8 @@ impl Reader {
         let queue = self.queue.tracks.clone();
         let t = &queue[self.queue.current];
         let info = match self.playback {
-            Playback::Failed(_) => "再生できません · 詳細".to_owned(),
-            Playback::Preparing => "再生準備中…".to_owned(),
+            Playback::Failed(_) => crate::i18n::strings().mini_failed.to_owned(),
+            Playback::Preparing => crate::i18n::strings().mini_preparing.to_owned(),
             _ => t.artist.clone(),
         };
         let c = self.palette;
