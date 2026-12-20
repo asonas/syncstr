@@ -36,7 +36,7 @@ struct SettingsView: View {
                                 }
                                 Spacer()
                                 Button("設定方法を見る…") { sharing = true }
-                                    .buttonStyle(OnboardingButton(width: 144, primary: false))
+                                    .buttonStyle(OnboardingButton(width: 144, primary: false, height: 36))
                             }
                         }
                     } else if library.transfer.hostConnection != nil {
@@ -54,7 +54,7 @@ struct SettingsView: View {
                                 .disabled(library.folderSetup != nil || library.restoringSession || library.transfer.busy)
                         }
                         Spacer()
-                        Button("完了") { dismiss() }.buttonStyle(OnboardingButton(width: 96))
+                        Button("完了") { dismiss() }.buttonStyle(OnboardingButton(width: 96, height: 32))
                     }
                 }
             }
@@ -75,7 +75,7 @@ struct SettingsView: View {
         .onChange(of: library.showLibrarySettings, initial: true) { _, show in
             if show { selectedTab = 1; library.showLibrarySettings = false }
         }
-        .sheet(isPresented: $sharing) { SetupGuide(sharing: true) { sharing = false } }
+        .sheet(isPresented: $sharing) { SetupGuide { sharing = false } }
         .sheet(item: $hostSetup) { HostConnectionView(transfer: library.transfer, request: $0) }
     }
 

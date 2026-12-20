@@ -135,12 +135,18 @@ Follow Music.app's information placement: group the album title, artist, and tra
 - Abbreviate an aggregate of multiple track artists to `V.A.` in the detail header. Preserve a consistent, explicit album artist, full credits in browsing, and individual track artists.
 - In album track rows, show Play in place of the track number when hovered or when the track is current. Preserve the existing playback action. Follow the [approved track selection design](https://www.figma.com/design/KtfBubkg9KiK5LuLHIm8Qt?node-id=103-1142): Iron background on hover, Button Blue background with white text and icons for the current row. Keep song-table row styling separate.
 
+### Onboarding
+
+- Follow `macos-onboarding.elyx`. Windows at least 800 points wide show a 372-point column with the logo and covers beside a 372-point step column, 48 points from it. Narrower windows stack the logo above the step.
+- Welcome, folder scanning, the host address, confirmation and help are steps in this column, not sheets. Connecting to a host from Settings keeps the same steps in a sheet.
+- The confirmation step draws no Cancel button; Edit Address returns to the address step and Escape cancels.
+
 ### Settings
 
 The [approved settings proposal](https://www.figma.com/design/KtfBubkg9KiK5LuLHIm8Qt?node-id=200-3) groups the settings by what a host reader manages.
 
 - iPhone and iPad use one native `Form`: Library, Saved Music, Playback Cache, Appearance, then Playback Diagnostics and the version. Appearance and diagnostics open their own screens.
-- The Mac Settings window uses tabs: General (appearance, version), Library, Storage (saved music, playback cache), and Advanced (playback diagnostics). Tab icons are SF Symbols because the tab bar is native window chrome.
+- The Mac Settings window uses tabs: General (appearance, version), Library, Storage (saved music, playback cache), and Advanced (playback diagnostics). Tab icons follow the Elyx settings design: the Regen settings, layers and activity glyphs, and the design's disk glyph for Storage. The Library tab puts Choose Folder and Done below its panel; the host actions are blue and red text.
 - Library shows the library name and host address, track count, last refresh time, Refresh Library, Change Host, and Disconnect. Without a host it shows only Connect to Host. Checking a changed host library appears only after a refresh finds one.
 - Saved music and the playback cache are separate sections. The separation tells that saved music does not count toward the cache limit; do not add a caption for it. The automatic cellular transfer toggle sits in Saved Music on iPhone and iPad.
 - Let grouping and placement explain. Add a caption only where an action's result could be misread: the diagnostics footer says copied records include track titles and device identifiers, and deleting all saved music or disconnecting asks for confirmation. Clearing the cache keeps the playing file and needs no confirmation.

@@ -44,6 +44,8 @@ struct LibraryView: View {
 
     @Environment(\.openSettings) private var openSettings
     @State private var hostSetup: HostSetupRequest?
+    // Onboarding shows the host steps in its own window rather than a sheet.
+    @State private var onboardingHost: HostSetupRequest?
     @State private var artworkAlbum: Album?
     @State private var artworkFailure: String?
     @State private var albumScrollPosition = ScrollPosition(idType: String.self)
@@ -55,11 +57,13 @@ struct LibraryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if library.folderSetup != nil || (!library.connected && !library.restoringSession) {
+            if showsOnboarding {
 #if DEBUG
-                OnboardingView(library: library, explore: { bandcamp = BandcampRequest() }) { hostSetup = HostSetupRequest() }
+                OnboardingView(library: library, explore: { bandcamp = BandcampRequest() },
+                               connect: { onboardingHost = HostSetupRequest() }, hostSetup: onboardingHost) { onboardingHost = nil }
 #else
-                OnboardingView(library: library) { hostSetup = HostSetupRequest() }
+                OnboardingView(library: library, connect: { onboardingHost = HostSetupRequest() },
+                               hostSetup: onboardingHost) { onboardingHost = nil }
 #endif
             } else if library.connected {
                 HStack(spacing: 0) {
@@ -115,6 +119,7 @@ struct LibraryView: View {
         .toolbarBackground(.hidden, for: .windowToolbar)
         .task { await library.restoreLibrary() }
         .onChange(of: browser.page.showingNowPlaying) { queueSearch = "" }
+        .onChange(of: showsOnboarding) { _, showing in if !showing { onboardingHost = nil } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await library.restoreLibrary() }
             if library.transfer.hasHostActivity { library.transfer.refreshConnection() }
@@ -122,7 +127,10 @@ struct LibraryView: View {
         .modifier(OfflineSaveRemoval(library: library))
         .onOpenURL { url in
             library.cancelFolderSetup()
-            if let hostSetup { hostSetup.input = .link(url) }
+            if showsOnboarding {
+                if let onboardingHost { onboardingHost.input = .link(url) }
+                else { onboardingHost = HostSetupRequest(input: .link(url)) }
+            } else if let hostSetup { hostSetup.input = .link(url) }
             else { hostSetup = HostSetupRequest(input: .link(url)) }
         }
         .sheet(item: $artworkAlbum) { album in ArtworkPickerSheet(library: library, album: album) }
@@ -135,6 +143,10 @@ struct LibraryView: View {
         .sheet(item: $hostSetup) { request in
             HostConnectionView(transfer: library.transfer, request: request)
         }
+    }
+
+    private var showsOnboarding: Bool {
+        library.folderSetup != nil || (!library.connected && !library.restoringSession)
     }
 
     private var rule: some View { Rectangle().fill(Studio.iron).frame(height: 1) }

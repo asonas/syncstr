@@ -14,6 +14,8 @@ final class HostSetupRequest: ObservableObject, Identifiable {
 struct HostConnectionView: View {
     @ObservedObject var transfer: LocalTransfer
     @ObservedObject var request: HostSetupRequest
+    /// Set when the steps sit inside another view instead of a sheet.
+    var close: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @StateObject private var flow = HostConnectionFlow()
     @State private var address = ""
@@ -78,7 +80,7 @@ struct HostConnectionView: View {
             .navigationTitle("ホストに接続")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("キャンセル") { reading?.cancel(); dismiss() }.disabled(submitting)
+                    Button("キャンセル", action: cancel).disabled(submitting)
                 }
             }
         }
@@ -95,85 +97,92 @@ struct HostConnectionView: View {
     }
 #else
     @ViewBuilder private var connection: some View {
-        if showingHelp {
-            SetupGuide(sharing: false) { showingHelp = false }
-        } else {
-            VStack(alignment: .leading, spacing: 32) {
-                switch flow.phase {
-                case .entry: addressForm()
-                case .failure(let message): addressForm(error: message)
-                case .reading:
-                    ProgressView("ライブラリの情報を読み込み中…").frame(maxWidth: .infinity)
-                    HStack { Spacer(); cancelButton }
-                case .confirmation(let address, let info): confirmation(address, info: info, replacing: false)
-                case .replacement(let address, let info): confirmation(address, info: info, replacing: true)
-                case .connecting, .connected:
-                    ProgressView("ライブラリに接続中…").frame(maxWidth: .infinity)
+        Group {
+            if showingHelp {
+                HostConnectionHelp { showingHelp = false }
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch flow.phase {
+                    case .entry: addressForm()
+                    case .failure(let message): addressForm(error: message)
+                    case .reading:
+                        ProgressView("ライブラリの情報を読み込み中…").frame(maxWidth: .infinity)
+                        HStack { Spacer(); cancelButton }
+                    case .confirmation(let address, let info): confirmation(address, info: info, replacing: false)
+                    case .replacement(let address, let info): confirmation(address, info: info, replacing: true)
+                    case .connecting, .connected:
+                        ProgressView("ライブラリに接続中…").frame(maxWidth: .infinity)
+                    }
                 }
+                .frame(width: SetupStep.width, alignment: .leading)
+                // The confirmation step draws no Cancel button; Escape still cancels.
+                .onExitCommand { if !submitting { cancel() } }
             }
-            .font(.system(size: 14)).padding(32)
-            .frame(width: 496).frame(minHeight: 340)
-            .syncstrTooltips()
         }
+        .font(.system(size: 14))
+        .padding(close == nil ? 32 : 0)
+        .frame(minHeight: close == nil ? 340 : nil)
+        .syncstrTooltips()
     }
 
     private var cancelButton: some View {
-        Button("キャンセル") { reading?.cancel(); dismiss() }
+        Button("キャンセル", action: cancel)
             .buttonStyle(OnboardingButton(width: 112, primary: false)).keyboardShortcut(.cancelAction)
     }
 
     @ViewBuilder private func addressForm(error: String? = nil) -> some View {
+        SetupStep.heading("ライブラリに接続", size: 25)
+        SetupStep.copy("音楽を管理する端末のアドレスを入力します。")
         VStack(alignment: .leading, spacing: 8) {
-            Text("ライブラリに接続").font(.system(size: 20, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            Text("音楽を管理している端末のアドレスを入力してください。").foregroundStyle(Studio.fog)
-        }
-        VStack(alignment: .leading, spacing: 8) {
-            Text("ホストのアドレス").font(.system(size: 12)).foregroundStyle(Studio.fog)
+            Text("ホストのアドレス").font(.system(size: 13)).foregroundStyle(Studio.fog)
             TextField("ホストのアドレス", text: $address, prompt: Text("music.example.ts.net"))
-                .labelsHidden().textFieldStyle(.roundedBorder).controlSize(.extraLarge)
+                .labelsHidden().textFieldStyle(.plain).font(.system(size: 15))
+                .padding(.horizontal, 16).frame(height: 40)
+                .background(Studio.carbon, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(AppearanceColors.separator))
                 .focused($editingAddress).task { editingAddress = true }
+                .onSubmit { if !trimmedAddress.isEmpty { read(.text(address)) } }
             if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
-            HStack(spacing: 16) {
-                Button("別の端末のライブラリを開く方法") { showingHelp = true }
-                sampleButton
-            }.buttonStyle(.link).foregroundStyle(Studio.signal)
         }
+        SetupStep.link("別の端末のライブラリを開く方法") { showingHelp = true }
+        SetupStep.link("サンプルライブラリを試す") { read(.text(HostAddress.samples.origin.absoluteString)) }
+            .accessibilityIdentifier("open-sample-library")
         HStack(spacing: 8) {
             Spacer()
             cancelButton
             Button("ライブラリを確認") { read(.text(address)) }
                 .buttonStyle(OnboardingButton(width: 152)).keyboardShortcut(.defaultAction)
-                .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
+                .disabled(trimmedAddress.isEmpty)
+        }.padding(.top, 16)
     }
 
+    private var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     @ViewBuilder private func confirmation(_ host: HostAddress, info: HostLibraryInfo, replacing: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(replacing ? "ライブラリを置き換えますか？" : "「\(info.name)」に接続しますか？")
-                .font(.system(size: 20, weight: .semibold)).lineLimit(2).accessibilityAddTraits(.isHeader)
-            Text(replacing ? "このMacに表示するライブラリを「\(info.name)」に置き換えます。"
-                 : "接続すると、このMacで「\(info.name)」の曲を聴けます。")
-                .foregroundStyle(Studio.fog).lineLimit(3)
-        }
+        SetupStep.heading(replacing ? "ライブラリを置き換えますか？" : "このライブラリに接続しますか？", size: 22)
+        SetupStep.copy(replacing ? "このMacに表示するライブラリを「\(info.name)」に置き換えます。"
+                       : "名前とアドレスを確認してください。接続後に曲とプレイリストを読み込みます。")
         HStack(spacing: 16) {
-            MacIcon("layers", size: 24).foregroundStyle(Studio.signal)
+            MacIcon("layers", size: 26).foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(AppearanceColors.action, in: RoundedRectangle(cornerRadius: 13))
             VStack(alignment: .leading, spacing: 4) {
-                Text(info.name).fontWeight(.medium)
-                Text(host.displayName).foregroundStyle(Studio.fog)
+                Text(info.name).font(.system(size: 19, weight: .bold))
+                Text(host.displayName).font(.system(size: 15)).foregroundStyle(Studio.fog)
             }.lineLimit(2).textSelection(.enabled).syncstrHelp("\(info.name)\n\(host.displayName)")
         }
-        .padding(16).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-        .background(Studio.carbon, in: RoundedRectangle(cornerRadius: 8))
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+        .padding(.horizontal, 16).padding(.vertical, 4)
+        .background(Studio.carbon, in: RoundedRectangle(cornerRadius: 12))
         HStack(spacing: 8) {
-            Button("アドレスを編集") { flow.editAddress() }.buttonStyle(.link).foregroundStyle(Studio.signal)
+            SetupStep.link("アドレスを編集") { flow.editAddress() }
             Spacer()
-            cancelButton
             if replacing {
                 Button("置き換える", role: .destructive) { confirm(replacing: true) }.controlSize(.large)
             } else {
-                Button("接続") { confirm() }.buttonStyle(OnboardingButton(width: 92)).keyboardShortcut(.defaultAction)
+                Button("接続") { confirm() }.buttonStyle(OnboardingButton(width: 112)).keyboardShortcut(.defaultAction)
             }
-        }
+        }.padding(.top, 16)
     }
 #endif
 
@@ -216,11 +225,20 @@ struct HostConnectionView: View {
         reading = Task { await flow.read(input, using: transfer) }
     }
 
+    private func cancel() {
+        reading?.cancel()
+        finish()
+    }
+
+    private func finish() {
+        if let close { close() } else { dismiss() }
+    }
+
     private func confirm(replacing: Bool = false) {
         guard !submitting else { return }
         reading = Task {
             await flow.confirm(using: transfer, replacing: replacing)
-            if !Task.isCancelled, case .connected = flow.phase { dismiss() }
+            if !Task.isCancelled, case .connected = flow.phase { finish() }
         }
     }
 }
