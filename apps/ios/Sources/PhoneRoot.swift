@@ -40,6 +40,45 @@ enum PhoneRoute: Hashable, Codable {
     case playlist(String)
 }
 
+// With the album pane open, the list column leaves out the album the pane
+// shows, and the album an artist page was opened from. Returning from that
+// artist restores its album to the pane, so one Back pops only one page:
+// popping twice during one transition left the album in both columns.
+enum PaneRoutes {
+    /// The list column's routes. `inPane` tells whether the pane can show an album.
+    static func list(_ path: [PhoneRoute], inPane: (String) -> Bool) -> [PhoneRoute] {
+        var routes: [PhoneRoute] = []
+        for (index, route) in path.enumerated() {
+            if case let .album(id) = route, inPane(id) {
+                let next = path.indices.contains(index + 1) ? path[index + 1] : nil
+                if next == nil { continue }
+                if case let .artist(_, origin)? = next, origin == id { continue }
+            }
+            routes.append(route)
+        }
+        return routes
+    }
+
+    /// The full path after the list column changed from `path`'s list to `list`.
+    static func path(from list: [PhoneRoute], replacing path: [PhoneRoute],
+                     inPane: (String) -> Bool) -> [PhoneRoute] {
+        let previous = Self.list(path, inPane: inPane)
+        if list == previous { return path }
+        var routes: [PhoneRoute] = []
+        for route in list {
+            if case let .artist(_, origin?) = route, inPane(origin), routes.last != .album(origin) {
+                routes.append(.album(origin))
+            }
+            routes.append(route)
+        }
+        if list.count < previous.count, Array(previous.prefix(list.count)) == list,
+           case let .artist(_, origin?) = previous[list.count], inPane(origin) {
+            routes.append(.album(origin))
+        }
+        return routes
+    }
+}
+
 struct PhonePage: LibraryPage {
     var tab = PhoneTab.library
     var section = TabletSection.recent
@@ -377,9 +416,10 @@ struct PhoneRoot: View {
     // With the album pane showing, the list stack ends at the page that
     // opened the album. Narrowing the window pushes the album onto it again.
     private var listPath: Binding<[PhoneRoute]> {
-        Binding(
-            get: { paneAlbum == nil ? page.path : Array(page.path.dropLast()) },
-            set: { page.path = $0 })
+        let inPane = { (id: String) in showsAlbumPane && library.album(id: id) != nil }
+        return Binding(
+            get: { PaneRoutes.list(page.path, inPane: inPane) },
+            set: { page.path = PaneRoutes.path(from: $0, replacing: page.path, inPane: inPane) })
     }
 
     // Opening an album from the list replaces the one in the pane rather than
