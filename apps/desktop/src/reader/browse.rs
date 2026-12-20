@@ -834,7 +834,7 @@ impl Reader {
                         .child(icon("dots", 20., if active { 0xffffff } else { c.text }))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.popup = Some(actions::Popup::Track(track.clone()));
+                            this.popup = Some(actions::Popup::Track(Box::new(track.clone())));
                             cx.notify();
                         })),
                 );

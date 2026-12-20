@@ -3,7 +3,7 @@ use crate::i18n::SaveScope;
 
 #[derive(Clone)]
 pub(super) enum Popup {
-    Track(Track),
+    Track(Box<Track>),
     Cancel(SaveJob),
     Remove(SaveJob),
 }
@@ -61,7 +61,7 @@ impl Reader {
         };
         match popup {
             Popup::Track(track) => {
-                let t = track.clone();
+                let t = (**track).clone();
                 panel = panel
                     .child(
                         div()

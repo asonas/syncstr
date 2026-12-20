@@ -26,6 +26,7 @@ pub enum Locale {
 impl Locale {
     /// Maps a BCP 47 or POSIX locale tag (`ja-JP`, `ja_JP.UTF-8`) to a
     /// supported language. Anything that is not Japanese is English.
+    #[cfg(any(not(windows), test))]
     pub fn from_tag(tag: &str) -> Self {
         let primary = tag
             .trim()
