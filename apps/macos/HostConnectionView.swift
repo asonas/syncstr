@@ -235,12 +235,21 @@ struct HostConnectionSettings: View {
 
     var body: some View {
         if let host = transfer.hostConnection {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(host.name)
-                Text(host.address.displayName).font(.callout).foregroundStyle(.secondary)
+            HStack(spacing: 16) {
+                Image("regen-layers").resizable().renderingMode(.template).scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(AppearanceColors.action, in: RoundedRectangle(cornerRadius: 13))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(host.name).font(.system(size: 19, weight: .bold))
+                    Text(host.address.displayName).font(.system(size: 15)).foregroundStyle(.secondary)
+                }
             }
+            .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
-            LabeledContent("曲数") { Text(library.tracks.count, format: .number) }
+            LabeledContent("曲数") { Text("\(library.tracks.count.formatted())曲") }
             if let refreshed = transfer.hostRefreshedAt {
                 LabeledContent("最終更新") { Text(refreshed, format: .relative(presentation: .named)) }
             }
@@ -258,22 +267,34 @@ struct HostConnectionSettings: View {
                     open(HostSetupRequest(input: .text(host.address.origin.absoluteString)))
                 }
             }
-            Button("接続先を変える") { open(HostSetupRequest()) }
-            Button("接続を解除", role: .destructive) { disconnecting = true }
-                .alert("接続を解除しますか？", isPresented: $disconnecting) {
-                    Button("キャンセル", role: .cancel) {}
-                    Button("接続を解除", role: .destructive) {
-                        Task {
-                            do { try await transfer.disconnectHost(); message = nil }
-                            catch {
-                                if !isHostCancellation(error) { message = "接続を解除できませんでした。" }
-                            }
-                        }
-                    }
-                } message: { Text("この端末に保存した音楽は、接続を解除した後も再生できます。") }
+#if os(macOS)
+            HStack {
+                Button("ホストを変更…") { open(HostSetupRequest()) }
+                Spacer()
+                disconnectButton("接続を解除…")
+            }
+#else
+            Button("ホストを変更") { open(HostSetupRequest()) }
+            disconnectButton("接続を解除")
+#endif
             if let message { Text(message).font(.callout) }
         } else {
             Button("ホストに接続") { open(HostSetupRequest()) }
         }
+    }
+
+    private func disconnectButton(_ title: String) -> some View {
+        Button(title, role: .destructive) { disconnecting = true }
+            .alert("接続を解除しますか？", isPresented: $disconnecting) {
+                Button("キャンセル", role: .cancel) {}
+                Button("接続を解除", role: .destructive) {
+                    Task {
+                        do { try await transfer.disconnectHost(); message = nil }
+                        catch {
+                            if !isHostCancellation(error) { message = "接続を解除できませんでした。" }
+                        }
+                    }
+                }
+            } message: { Text("この端末に保存した音楽は、接続を解除した後も再生できます。") }
     }
 }
