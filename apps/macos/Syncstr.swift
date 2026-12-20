@@ -332,7 +332,7 @@ struct LibraryView: View {
         }
     }
 
-    private static let gridColumns = [GridItem(.adaptive(minimum: 180), spacing: 20, alignment: .top)]
+    private static let gridColumns = [GridItem(.adaptive(minimum: 200), spacing: 20, alignment: .top)]
 
     private var albums: some View {
         ScrollView {
@@ -361,7 +361,7 @@ struct LibraryView: View {
     private func albumGridItems(_ albums: [Album]) -> some View {
         ForEach(albums) { album in
             gridCard(title: album.title, subtitle: album.artist, openLabel: "アルバムを開く",
-                     open: { browser.openAlbum(album.id) }, menu: { artworkMenu(album) }) { Artwork(url: artworkURL(album.coverArt)) }
+                     open: { browser.openAlbum(album.id) }, menu: { artworkMenu(album) }) { Artwork(url: artworkURL(album.coverArt), radius: ArtworkRadius.grid) }
                 .id(album.id)
         }
     }
@@ -400,8 +400,8 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 8) {
                 cover()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 14)).lineLimit(2)
-                    Text(subtitle).font(.system(size: 12)).foregroundStyle(Studio.fog).lineLimit(1)
+                    Text(title).font(.system(size: 15, weight: .bold)).lineLimit(2)
+                    Text(subtitle).font(.system(size: 13)).foregroundStyle(Studio.fog).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
             }
@@ -759,11 +759,11 @@ struct LibraryView: View {
             else { library.startAlbum(tracks) }
         } label: {
             HStack(spacing: 8) {
-                MacIcon(pause ? "filled-pause" : "filled-play", size: 16)
-                Text(pause ? "一時停止" : "再生")
+                MacIcon(pause ? "filled-pause" : "filled-play", size: 18)
+                Text(pause ? "一時停止" : "再生").font(.system(size: 14))
             }
-                .frame(width: 128, height: 36)
-                .background(Studio.button, in: RoundedRectangle(cornerRadius: 8))
+                .frame(width: 112, height: 36)
+                .background(Studio.button, in: Capsule())
                 .foregroundStyle(.white)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(tracks.isEmpty)

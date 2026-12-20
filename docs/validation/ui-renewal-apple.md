@@ -1,6 +1,6 @@
 # UI renewal checks: macOS, iPhone and iPad
 
-These checks cover the uncommitted Apple part of the Elyx UI renewal described
+These checks cover the Apple part of the Elyx UI renewal described
 in the [handoff note](../ui-renewal-apple-handoff.md). Builds and the macOS unit
 tests have passed. Everything below still needs a person or a Simulator to look
 at the screen. Record each result as PASS, FAIL with what was seen, or BLOCKED
@@ -49,14 +49,40 @@ Open an album, play a track, then open Now Playing from the floating player.
 - [ ] A loading track shows progress. A failed track shows the reason, Retry
       and the diagnostic copy button.
 
+### Artist browser
+
+- [ ] Artist rows are 52 points tall with the first album's cover in a
+      36-point circle and the name in semibold. An artist with no cover shows
+      the placeholder.
+- [ ] Each album shows a 184-point cover beside its title, track count and
+      Shuffle, Play and Save, with the tracks below. In a narrow detail pane
+      the cover stacks above the title.
+- [ ] Save appears only when the artist's songs are the whole album, and its
+      state matches the album detail page.
+- [ ] Shuffle and Play start the artist's songs from that album.
+
+### Album grid and Play
+
+- [ ] Albums and Recently Added show covers with a 10-point radius, a
+      15-point bold title and a 13-point artist. At the design's window width
+      the grid has four 200-point columns.
+- [ ] Play in album, playlist and artist details is a 112-by-36-point
+      capsule. While the album plays it reads 一時停止 and fits the capsule.
+
+### Settings
+
+- [ ] The Library tab shows the host in a row with a blue 48-point tile, the
+      name in bold and the address below.
+- [ ] The track count reads, for example, 1,248曲.
+- [ ] **ホストを変更…** and **接続を解除…** share one row. Disconnect still asks
+      for confirmation.
+
 ### Other Mac screens
 
 These screens were not changed. Compare each with its Elyx design and list the
 visual differences before adjusting them.
 
-- [ ] Library grid, including album cover radius
-- [ ] Artist browser
-- [ ] Settings: General, Library, Storage and Advanced
+- [ ] Settings: General, Storage and Advanced
 - [ ] Onboarding and connection
 
 ## iPhone
@@ -90,7 +116,8 @@ visual differences before adjusting them.
 - [ ] Accessibility text sizes replace the shelf with the month grid.
 - [ ] Artist rows show a circular cover and the album count.
 - [ ] Album tiles and album detail match their designs.
-- [ ] Settings matches its design.
+- [ ] Settings matches its design: the host row with a blue tile, the
+      track count with 曲, **ホストを変更** and **接続を解除**.
 
 ### List beside the album
 
