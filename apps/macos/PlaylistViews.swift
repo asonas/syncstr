@@ -18,7 +18,7 @@ struct PlaylistBrowser: View {
     @ObservedObject var library: Library
     var parent: String? = nil
 
-    private var title: String { parent == nil ? "すべてのプレイリスト" : library.playlists.first { $0.id == parent }?.name ?? "フォルダ" }
+    private var title: String { parent == nil ? String(localized: "All Playlists") : library.playlists.first { $0.id == parent }?.name ?? String(localized: "Folder") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -38,7 +38,7 @@ struct PlaylistBrowser: View {
     }
 
     private var actions: some View {
-        Button("更新", action: library.transfer.refreshConnection)
+        Button("Refresh", action: library.transfer.refreshConnection)
             .disabled(library.transfer.hostConnection == nil)
     }
 
@@ -47,18 +47,18 @@ struct PlaylistBrowser: View {
         let playlistsStart = children.firstIndex { $0.kind != "folder" } ?? children.endIndex
         return List {
             if children.isEmpty {
-                Text(library.refreshingPlaylists ? "プレイリストを同期中…" : "プレイリストはありません")
+                (library.refreshingPlaylists ? Text("Syncing playlists…") : Text("No playlists"))
                     .foregroundStyle(.secondary)
             }
-            section("フォルダ", documents: children[..<playlistsStart])
-            section("プレイリスト", documents: children[playlistsStart...])
+            section("Folders", documents: children[..<playlistsStart])
+            section("Playlists", documents: children[playlistsStart...])
         }
         .scrollContentBackground(.hidden)
         .background(AppearanceColors.content)
     }
 
     @ViewBuilder
-    private func section(_ title: String, documents: ArraySlice<PlaylistDocument>) -> some View {
+    private func section(_ title: LocalizedStringKey, documents: ArraySlice<PlaylistDocument>) -> some View {
         if !documents.isEmpty {
             Section(title) {
                 ForEach(documents) { document in
@@ -67,8 +67,8 @@ struct PlaylistBrowser: View {
                             PlaylistArtwork(library: library, document: document).frame(width: 48, height: 48)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(document.name)
-                                if document.kind != "folder" { Text("\(document.items.count)曲").font(.caption).foregroundStyle(.secondary) }
-                                if library.playlistConflicts.contains(document.id) { Text("競合があります").font(.caption).foregroundStyle(.secondary) }
+                                if document.kind != "folder" { Text("\(document.items.count) tracks").font(.caption).foregroundStyle(.secondary) }
+                                if library.playlistConflicts.contains(document.id) { Text("Has a conflict").font(.caption).foregroundStyle(.secondary) }
                             }
                         }
                         .padding(.vertical, 4)
@@ -122,7 +122,7 @@ struct PlaylistDetail: View {
                         heading
                     }
                 }.padding(.vertical, 16)
-                if library.playlistConflicts.contains(document.id) { Text("同じプレイリストに異なる取り込みがあります。解決するまで再生できません。") }
+                if library.playlistConflicts.contains(document.id) { Text("This playlist has conflicting imports. It can't be played until the conflict is resolved.") }
             }
             ForEach(document.items.filter { search.isEmpty || $0.title.localizedStandardContains(search) || ($0.artist?.localizedStandardContains(search) ?? false) }) { item in
                 Button {
@@ -134,14 +134,14 @@ struct PlaylistDetail: View {
                             if let artist = item.artist { Text(artist).font(.caption).foregroundStyle(.secondary) }
                         }
                         Spacer()
-                        if library.playlistTrack(item) == nil { Text("未解決").font(.caption).foregroundStyle(.secondary) }
+                        if library.playlistTrack(item) == nil { Text("Unresolved").font(.caption).foregroundStyle(.secondary) }
                     }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(library.playlistTrack(item) == nil || library.playlistConflicts.contains(document.id))
             }
         }
-        .searchable(text: $search, prompt: "プレイリストを検索")
+        .searchable(text: $search, prompt: "Search Playlists")
         .scrollContentBackground(.hidden)
         .background(AppearanceColors.content)
         .navigationTitle(document.name)
@@ -150,14 +150,14 @@ struct PlaylistDetail: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(document.name).font(.title2.bold())
-            Text("\(document.items.count)曲・再生可能 \(playable.count)曲").font(.caption).foregroundStyle(.secondary)
-            if document.kind == "snapshot" { Text("取り込み時点の曲一覧です。条件の自動更新には未対応です。").font(.caption).foregroundStyle(.secondary) }
+            Text("\(document.items.count) tracks · \(playable.count) playable").font(.caption).foregroundStyle(.secondary)
+            if document.kind == "snapshot" { Text("A snapshot of the tracks at import time. Automatic updates from rules aren't supported.").font(.caption).foregroundStyle(.secondary) }
             HStack(spacing: 16) {
                 Button { library.startAlbum(playable.map(\.track), shuffled: true) } label: {
                     Image(systemName: "shuffle").frame(width: 44, height: 44)
-                }.buttonStyle(.plain).accessibilityLabel("シャッフル再生")
+                }.buttonStyle(.plain).accessibilityLabel("Shuffle Play")
                 Button { library.startAlbum(playable.map(\.track)) } label: {
-                    Label { Text("再生") } icon: { Image("regen-filled-play").renderingMode(.template) }.frame(maxWidth: .infinity, minHeight: 32)
+                    Label { Text("Play") } icon: { Image("regen-filled-play").renderingMode(.template) }.frame(maxWidth: .infinity, minHeight: 32)
                 }.buttonStyle(.borderedProminent)
                 if library.showsOfflineSaveControls {
                     OfflineSaveControls(library: library, tracks: playable.map(\.track), scope: "playlist:" + document.id, iconOnly: true).frame(width: 44)

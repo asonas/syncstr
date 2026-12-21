@@ -68,16 +68,16 @@ enum HostAPIError: LocalizedError, Equatable {
     case address, notHost, notRunning, notFound, method, rateLimited(Int?), storage, stale, invalidImage, status(Int)
     var errorDescription: String? {
         switch self {
-        case .address: "HTTPSのホストアドレスを確認してください。"
-        case .notHost: "このアドレスにSyncstrライブラリが見つかりません。"
-        case .notRunning: "ホストでSyncstrを起動してください。"
-        case .notFound: "ホストに要求した項目が見つかりません。"
-        case .method: "このホストでは要求した操作を利用できません。"
-        case .rateLimited: "ホストが混み合っています。しばらくしてから再試行してください。"
-        case .storage: "ホストがライブラリを読み込めませんでした。"
-        case .stale: "ライブラリが更新されました。もう一度お試しください。"
-        case .invalidImage: "この画像は使えません。JPEGに変換できる画像を選んでください。"
-        case .status(let code): "ホストから取得できませんでした（\(code)）。"
+        case .address: String(localized: "Check the host's HTTPS address.")
+        case .notHost: String(localized: "No Syncstr library was found at this address.")
+        case .notRunning: String(localized: "Start Syncstr on the host.")
+        case .notFound: String(localized: "The host couldn't find the requested item.")
+        case .method: String(localized: "This host doesn't support the requested action.")
+        case .rateLimited: String(localized: "The host is busy. Try again in a moment.")
+        case .storage: String(localized: "The host couldn't read the library.")
+        case .stale: String(localized: "The library was updated. Try again.")
+        case .invalidImage: String(localized: "This image can't be used. Choose an image that can be converted to JPEG.")
+        case .status(let code): String(localized: "Couldn't get a response from the host (\(code)).")
         }
     }
 }

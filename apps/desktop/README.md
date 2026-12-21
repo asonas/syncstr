@@ -11,16 +11,16 @@ and simulated playback with 5,000 fictional tracks.
 1. Join the host's Tailscale network. The tailnet policy must allow this
    device to reach its HTTPS service.
 2. Enter the origin, for example `https://music.example.ts.net`, and choose
-   **ホストを確認** or press Enter. You can also pass `--host <https-origin>`.
-3. Check the library name and address, then choose **ライブラリを開く**.
-   Use **設定** to connect to another library. A failed connection leaves
+   **Check library** or press Enter. You can also pass `--host <https-origin>`.
+3. Check the library name and address, then choose **Connect**.
+   Use **Settings** to connect to another library. A failed connection leaves
    the previous catalog in place.
 
 ## Browse and play
 
 The Windows reader follows the [macOS library layout](../../DESIGN.md#macos-ui-guidance)
 inside a standard Windows window. The library opens with recently added
-albums. Choose **すべて見る** for the complete list by month. Search here for
+albums. Choose **See all** for the complete list by month. Search here for
 artists, albums and tracks together, or use search within a section. The
 sidebar also lists favorites, saved albums, listening history and host
 playlists. Favorites and recent tracks are local to this library and profile.
@@ -28,7 +28,7 @@ History updates when playback starts. The album grid keeps its columns when
 scrolling and switches to one column at Windows text scales of 150% or more.
 
 Open an album to see tracks in disc and track order. Click a track to start
-playback or choose **再生** to start with the first available track. Playlist
+playback or choose **Play** to start with the first available track. Playlist
 items retain their order and individual identity. A playable item must match
 both the canonical track ID and the exact audio hash. Unavailable items remain
 visible and are skipped during playback.
@@ -41,11 +41,11 @@ retry a failed track or choose saved music. Click the title there to open
 the album or the artist to browse releases, change year order and play or
 shuffle the artist's music. Unknown years sort last. The app uses catalog
 tags and reads embedded dates and lyrics from verified audio when available.
-**出力先** opens Windows sound settings. Volume changes apply to this player.
+**Output** opens Windows sound settings. Volume changes apply to this player.
 
 Use **…** on a track to change its favorite or save state, play it next or
 append it to the queue. Adding to an empty queue starts playback. In the
-full player, drag the right handle to reorder tracks or choose **削除** on
+full player, drag the right handle to reorder tracks or choose **Remove** on
 another entry to remove it from the queue. Editing the queue preserves the
 current occurrence and position, including when a song appears twice.
 Browsing, searching and sorting leave the queue intact.
@@ -58,13 +58,13 @@ separate profile. Earlier v5 catalogs, credentials and saved files remain
 separate. This client does not migrate those files.
 
 The last catalog opens immediately on restart and refreshes in the background.
-**この端末に保存済み** shows fully and partially saved albums. After a failed
+**Saved on this device** shows fully and partially saved albums. After a failed
 connection, album playback skips unsaved tracks. A temporary playback cache
 entry does not count as a save.
 
-Use **…** to save a track or the download button beside **再生** to save the
+Use **…** to save a track or the download button beside **Play** to save the
 remaining tracks in an album or playlist. Cancelling a group save keeps
-completed tracks. Start the save again to finish the rest. **ライブラリを更新**
+completed tracks. Start the save again to finish the rest. **Refresh library**
 retries pending saves after a successful refresh. Automatic retries wait on
 cellular connections. Use the track menu to inspect a failure, retry manually
 or withdraw the request. Confirming removal of a saved copy stops the affected
@@ -79,6 +79,22 @@ headless library, including a conditional refresh and offline replay of
 verified bytes. Run `cargo +1.99.1 run --locked --example windows_audio`
 to check native decoding, pause, seeking and resume with a generated WAV. The example
 is muted unless you pass `-- --audible`.
+
+## Language
+
+The interface is available in English and Japanese. The app follows the
+Windows display language (the first preferred UI language); any other language
+falls back to English. There is no in-app language setting. Set
+`SYNCSTR_LANG=en` or `SYNCSTR_LANG=ja` to override the language, for example
+when testing. On macOS and other non-Windows builds the demo reads
+`LC_ALL`, `LC_MESSAGES` and `LANG` instead.
+
+All user-visible text lives in `src/i18n.rs` (the `Strings` struct) and one
+table per language: `src/i18n/en.rs` is the source and `src/i18n/ja.rs` the
+translation. Each table must define every message, so a missing translation
+fails to compile. To add a language, add a `Locale` variant and a table, and
+select it in `strings_for`. User data, host names and the product name are
+not translated.
 
 ## Build and test
 

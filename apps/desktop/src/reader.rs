@@ -43,12 +43,13 @@ enum Page {
 }
 impl Page {
     fn search(&self) -> &'static str {
+        let t = crate::i18n::strings();
         match self {
-            Self::Home => "ライブラリを検索",
-            Self::Artists => "アーティストを検索",
-            Self::Recent | Self::Saved | Self::Albums | Self::Hidden => "アルバムを検索",
-            Self::Now => "キューを検索",
-            _ => "曲を検索",
+            Self::Home => t.search_library,
+            Self::Artists => t.search_artists,
+            Self::Recent | Self::Saved | Self::Albums | Self::Hidden => t.search_albums,
+            Self::Now => t.search_queue,
+            _ => t.search_tracks,
         }
     }
 }
@@ -146,12 +147,13 @@ enum Playback {
 }
 impl Playback {
     fn label(&self) -> &'static str {
+        let t = crate::i18n::strings();
         match self {
-            Self::Stopped => "停止中",
-            Self::Preparing => "再生準備中",
-            Self::Playing => "再生中",
-            Self::Paused => "一時停止中",
-            Self::Failed(_) => "再生できません",
+            Self::Stopped => t.state_stopped,
+            Self::Preparing => t.state_preparing,
+            Self::Playing => t.state_playing,
+            Self::Paused => t.state_paused,
+            Self::Failed(_) => t.state_failed,
         }
     }
 }
@@ -679,7 +681,8 @@ impl Reader {
                                 self.rows.push(Row::ArtistLink(i));
                             }
                             if !albums.is_empty() {
-                                self.rows.push(Row::Caption("アルバム".into()));
+                                self.rows
+                                    .push(Row::Caption(crate::i18n::strings().albums.into()));
                             }
                             self.tracks = lib.tracks.clone();
                         }
@@ -701,11 +704,11 @@ impl Reader {
                             .added
                             .and_then(chrono::DateTime::from_timestamp_millis)
                             .map(|d| {
-                                d.with_timezone(&chrono::Local)
-                                    .format("%Y年%-m月")
-                                    .to_string()
+                                use chrono::Datelike as _;
+                                let local = d.with_timezone(&chrono::Local);
+                                (crate::i18n::strings().month_year)(local.year(), local.month())
                             })
-                            .unwrap_or_else(|| "追加日不明".into());
+                            .unwrap_or_else(|| crate::i18n::strings().date_added_unknown.into());
                         if previous.as_ref() != Some(&label) {
                             self.rows.push(Row::Caption(label.clone()));
                             previous = Some(label);
@@ -808,7 +811,8 @@ impl Reader {
                     || matches(&t.album)
                 {
                     if first && self.page == Page::Home {
-                        self.rows.push(Row::Caption("曲".into()));
+                        self.rows
+                            .push(Row::Caption(crate::i18n::strings().songs.into()));
                         first = false;
                     }
                     self.rows.push(Row::Track(i));

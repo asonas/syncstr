@@ -5,7 +5,7 @@ final class AppearanceFlowTests: XCTestCase {
     func testRelaunchInSettingsKeepsTheAlbumUnderneath() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
         app.launch()
         let album = app.buttons.containing(.staticText, identifier: "Album 1").firstMatch
@@ -28,7 +28,7 @@ final class AppearanceFlowTests: XCTestCase {
     func testLightLibraryAndPlayerUnderSystemAppearance() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture", "--reset-appearance"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture", "--reset-appearance"]
         app.launch()
         openSettings(app)
         capture(app, "Initial system appearance")
@@ -48,7 +48,7 @@ final class AppearanceFlowTests: XCTestCase {
     func testAppearanceChangesImmediatelyAndSurvivesRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture", "--reset-appearance"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture", "--reset-appearance"]
         app.launch()
         openSettings(app)
         let picker = app.buttons["appearance-picker"]
@@ -64,7 +64,7 @@ final class AppearanceFlowTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 15), .completed)
         capture(app, "Light current track")
         app.terminate()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launch()
         openSettings(app)
         XCTAssertTrue(picker.waitForExistence(timeout: 5))

@@ -24,7 +24,10 @@ pub fn start(
     let join = std::thread::spawn(move || {
         let result = run(receive, events.clone(), generation, muted);
         if let Err(error) = result {
-            let _ = events.try_send(super::Event::Message(format!("Windows audio: {error}")));
+            let _ = events.try_send(super::Event::Message((crate::i18n::strings()
+                .audio_engine_error)(
+                &error.to_string()
+            )));
         }
     });
     (send, join)
@@ -61,7 +64,7 @@ fn run(
                     Err(error) => {
                         let _ = events.try_send(super::Event::Failed(
                             request,
-                            format!("音源を開けませんでした。{error}"),
+                            (crate::i18n::strings().audio_open_failed)(&error.to_string()),
                         ));
                     }
                 }
@@ -89,7 +92,7 @@ fn run(
                 current = None;
                 let _ = events.try_send(super::Event::Failed(
                     key,
-                    format!("音源を再生できませんでした。{error}"),
+                    (crate::i18n::strings().audio_play_failed)(&error.to_string()),
                 ));
                 continue;
             }

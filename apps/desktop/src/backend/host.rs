@@ -1,4 +1,5 @@
 use crate::backend::catalog::{Catalog, Entry};
+use crate::i18n::strings;
 use std::time::Duration;
 
 #[derive(Clone, serde::Deserialize)]
@@ -8,7 +9,7 @@ pub struct Info {
 }
 
 pub fn origin(input: &str) -> anyhow::Result<String> {
-    let invalid = "Enter an HTTPS host address without a path, credentials or query.";
+    let invalid = strings().invalid_origin;
     let text = input.trim();
     let (scheme, authority) = text
         .split_once("://")
@@ -42,14 +43,13 @@ pub fn client() -> reqwest::ClientBuilder {
 async fn body_bytes(mut response: reqwest::Response, limit: usize) -> anyhow::Result<Vec<u8>> {
     anyhow::ensure!(
         response.status() == 200,
-        "Host returned HTTP {}",
-        response.status()
+        (strings().host_http)(response.status().as_u16())
     );
     let mut body = Vec::new();
     while let Some(bytes) = response.chunk().await? {
         anyhow::ensure!(
             body.len() + bytes.len() <= limit,
-            "Host response is too large"
+            strings().host_response_too_large
         );
         body.extend_from_slice(&bytes);
     }
@@ -65,7 +65,7 @@ pub async fn inspect(client: &reqwest::Client, address: &str) -> anyhow::Result<
     let info: Info = serde_json::from_slice(&body_bytes(response, 1024 * 1024).await?)?;
     anyhow::ensure!(
         !info.library.is_empty() && !info.name.trim().is_empty(),
-        "Missing library information"
+        strings().library_info_missing
     );
     Ok(info)
 }
@@ -87,18 +87,15 @@ pub async fn catalog(
     if response.status() == 304 {
         anyhow::ensure!(
             cached.is_some_and(|old| tag.as_ref().is_some_and(|tag| tag == &old.etag())),
-            "Unexpected catalog response"
+            strings().unexpected_catalog_response
         );
         return Ok(None);
     }
     let catalog: Catalog = serde_json::from_slice(&body_bytes(response, 256 * 1024 * 1024).await?)?;
-    anyhow::ensure!(
-        catalog.id == id,
-        "The host library changed. Check the host again."
-    );
+    anyhow::ensure!(catalog.id == id, strings().host_library_changed);
     anyhow::ensure!(
         tag.is_some_and(|tag| tag == catalog.etag()),
-        "Catalog identifier mismatch"
+        strings().catalog_mismatch
     );
     Ok(Some(catalog))
 }
@@ -118,25 +115,24 @@ pub async fn audio(
         .await?;
     anyhow::ensure!(
         response.status() == 200,
-        "Audio request returned HTTP {}",
-        response.status()
+        (strings().audio_http)(response.status().as_u16())
     );
     anyhow::ensure!(
         response.content_length() == Some(entry.track.size),
-        "Audio size mismatch"
+        strings().audio_size_mismatch
     );
     let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
     let mut digest = sha2::Sha256::new();
     let mut size = 0;
     while let Some(chunk) = response.chunk().await? {
         size += chunk.len() as u64;
-        anyhow::ensure!(size <= entry.track.size, "Audio too large");
+        anyhow::ensure!(size <= entry.track.size, strings().audio_too_large);
         digest.update(&chunk);
         file.write_all(&chunk)?;
     }
     anyhow::ensure!(
         size == entry.track.size && format!("{:x}", digest.finalize()) == *hash,
-        "Audio verification failed"
+        strings().audio_verification_failed
     );
     file.as_file().sync_all()?;
     file.persist(path)?;
@@ -150,7 +146,10 @@ pub async fn artwork(
 ) -> anyhow::Result<std::path::PathBuf> {
     use sha2::Digest as _;
     use std::io::Write as _;
-    anyhow::ensure!(super::catalog::valid_hash(hash), "Invalid artwork ID");
+    anyhow::ensure!(
+        super::catalog::valid_hash(hash),
+        strings().invalid_artwork_id
+    );
     let dir = root.join("artwork");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{hash}.jpg"));
@@ -168,7 +167,7 @@ pub async fn artwork(
     let data = body_bytes(response, 512 * 1024).await?;
     anyhow::ensure!(
         format!("{:x}", sha2::Sha256::digest(&data)) == hash && data.starts_with(&[0xff, 0xd8]),
-        "Artwork verification failed"
+        strings().artwork_verification_failed
     );
     let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
     temp.write_all(&data)?;

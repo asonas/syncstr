@@ -1,0 +1,4348 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    " · " : {
+      "comment" : "Separates the start time, outcome and last stage of a playback record.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "・"
+          }
+        }
+      }
+    },
+    "%@ (%@)" : {
+      "comment" : "Release title with its disambiguation.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "comment" : "Accessibility label: title and subtitle.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "%@, %@, %@" : {
+      "comment" : "Accessibility label: title, artist, and a third detail.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@、%3$@"
+          }
+        }
+      }
+    },
+    "%lld / %lld tracks" : {
+      "comment" : "Scan progress: tracks loaded out of total.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld 曲"
+          }
+        }
+      }
+    },
+    "%lld albums, %lld tracks" : {
+      "comment" : "Artist summary.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@albums@, %#@tracks@"
+          },
+          "substitutions" : {
+            "albums" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld album"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld albums"
+                    }
+                  }
+                }
+              }
+            },
+            "tracks" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld track"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld tracks"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld枚のアルバム、%2$lld曲"
+          }
+        }
+      }
+    },
+    "%lld of %lld saved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld曲を保存済み"
+          }
+        }
+      }
+    },
+    "%lld of %lld tracks saved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld曲を保存済み"
+          }
+        }
+      }
+    },
+    "%lld tracks" : {
+      "comment" : "Track count.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld track"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tracks"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld曲"
+          }
+        }
+      }
+    },
+    "%lld tracks (%@)" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld track (%@)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tracks (%@)"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld曲（%2$@）"
+          }
+        }
+      }
+    },
+    "%lld tracks couldn't be saved" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld track couldn't be saved"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tracks couldn't be saved"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld曲を保存できませんでした"
+          }
+        }
+      }
+    },
+    "%lld tracks saved" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld track saved"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tracks saved"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld曲を保存済み"
+          }
+        }
+      }
+    },
+    "%lld tracks · %lld playable" : {
+      "comment" : "Playlist summary: track count and playable count.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@tracks@ · %2$lld playable"
+          },
+          "substitutions" : {
+            "tracks" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld track"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld tracks"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld曲・再生可能 %2$lld曲"
+          }
+        }
+      }
+    },
+    "%lld tracks · %lld unplayable" : {
+      "comment" : "Playlist summary: track count and unplayable count.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@tracks@ · %2$lld unplayable"
+          },
+          "substitutions" : {
+            "tracks" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld track"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld tracks"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld曲・再生できない曲 %2$lld"
+          }
+        }
+      }
+    },
+    ", " : {
+      "comment" : "Separator between artist names.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
+          }
+        }
+      }
+    },
+    "A snapshot of the tracks at import time. Automatic updates from rules aren't supported." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り込み時点の曲一覧です。条件の自動更新には未対応です。"
+          }
+        }
+      }
+    },
+    "Add to Wishlist" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欲しいものリストに追加"
+          }
+        }
+      }
+    },
+    "Added %@ to the library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をライブラリに追加しました。"
+          }
+        }
+      }
+    },
+    "Advanced" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細"
+          }
+        }
+      }
+    },
+    "After connecting, the details are saved in this Mac's keychain." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続後、このMacのキーチェーンに保存します。"
+          }
+        }
+      }
+    },
+    "Album" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバム"
+          }
+        }
+      }
+    },
+    "Album save options" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムの保存操作"
+          }
+        }
+      }
+    },
+    "Albums" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバム"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて"
+          }
+        }
+      }
+    },
+    "All Playlists" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのプレイリスト"
+          }
+        }
+      }
+    },
+    "Allow writing to \"%@\"." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」への書き込みを許可してください。"
+          }
+        }
+      }
+    },
+    "Any" : {
+      "comment" : "Release date filter: no restriction.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指定なし"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外観"
+          }
+        }
+      }
+    },
+    "Artist" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーティスト"
+          }
+        }
+      }
+    },
+    "Artists" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーティスト"
+          }
+        }
+      }
+    },
+    "Artwork for \"%@\"" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」のアートワーク"
+          }
+        }
+      }
+    },
+    "Ascending" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昇順"
+          }
+        }
+      }
+    },
+    "Ask the administrator of the device sharing the music (the host)\nfor the Syncstr connection address." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽を共有している端末（ホスト）の管理者に、\nSyncstrの接続用アドレスを確認してください。"
+          }
+        }
+      }
+    },
+    "Asking MusicBrainz…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MusicBrainzに問い合わせ中…"
+          }
+        }
+      }
+    },
+    "Audio can't be fetched in the background. Open the app and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンドでは音源を取得できません。アプリを開いて再試行してください。"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        }
+      }
+    },
+    "Back to Album" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムへ戻る"
+          }
+        }
+      }
+    },
+    "Back to Entry" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力に戻る"
+          }
+        }
+      }
+    },
+    "Back to Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリに戻る"
+          }
+        }
+      }
+    },
+    "Back to Setup" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定に戻る"
+          }
+        }
+      }
+    },
+    "Back to Start" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初の画面に戻る"
+          }
+        }
+      }
+    },
+    "Bandcamp" : {
+      "comment" : "Brand name.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcamp"
+          }
+        }
+      }
+    },
+    "Can't play. View details." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生できません。詳細を確認"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        }
+      }
+    },
+    "Cancel Album Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバム保存を中止"
+          }
+        }
+      }
+    },
+    "Cancel Preparing Playback" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生の準備をキャンセル"
+          }
+        }
+      }
+    },
+    "Cancel Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存を中止"
+          }
+        }
+      }
+    },
+    "Cancel Saving" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存を中止"
+          }
+        }
+      }
+    },
+    "Cancel Saving the Whole Album" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバム全体の保存を中止"
+          }
+        }
+      }
+    },
+    "Cancelled" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        }
+      }
+    },
+    "Can’t play. Check details." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生できません。詳細を確認"
+          }
+        }
+      }
+    },
+    "Change Artwork…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アートワークを変更…"
+          }
+        }
+      }
+    },
+    "Change Host" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先を変える"
+          }
+        }
+      }
+    },
+    "Check Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを確認"
+          }
+        }
+      }
+    },
+    "Check Stores" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "販売先を確認"
+          }
+        }
+      }
+    },
+    "Check the Host's New Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストの新しいライブラリを確認"
+          }
+        }
+      }
+    },
+    "Check the folder's location and permissions, then choose it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダの場所とアクセス権を確認し、もう一度選んでください。"
+          }
+        }
+      }
+    },
+    "Check the host's HTTPS address." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPSのホストアドレスを確認してください。"
+          }
+        }
+      }
+    },
+    "Checking Audio" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音源を確認中"
+          }
+        }
+      }
+    },
+    "Checking audio and duplicates…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音源と重複を確認中…"
+          }
+        }
+      }
+    },
+    "Checking connection…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続を確認中…"
+          }
+        }
+      }
+    },
+    "Checking saved audio…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みの音源を確認中…"
+          }
+        }
+      }
+    },
+    "Choose" : {
+      "comment" : "Open panel confirmation button.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択"
+          }
+        }
+      }
+    },
+    "Choose \"Connect to a Library on Another Device,\" enter the address,\nconfirm the library name, and connect." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「別の端末のライブラリに接続」からアドレスを入力し、\nライブラリ名を確認して接続します。"
+          }
+        }
+      }
+    },
+    "Choose Another Folder…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のフォルダを選ぶ…"
+          }
+        }
+      }
+    },
+    "Choose File…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを選択…"
+          }
+        }
+      }
+    },
+    "Choose Folder…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダを選ぶ…"
+          }
+        }
+      }
+    },
+    "Choose ZIP or Folder for This Release" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この作品のZIP・フォルダを選ぶ"
+          }
+        }
+      }
+    },
+    "Choose ZIP or Folder for This Release…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この作品のZIP・フォルダを選ぶ…"
+          }
+        }
+      }
+    },
+    "Choose a Song" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲を選んでください"
+          }
+        }
+      }
+    },
+    "Choose a folder that contains music files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽ファイルが入ったフォルダを選んでください。"
+          }
+        }
+      }
+    },
+    "Choose a music folder to browse your tracks by album and artist." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽フォルダを選ぶと、アルバムやアーティストごとに曲が並びます。"
+          }
+        }
+      }
+    },
+    "Choose from Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリから選ぶ"
+          }
+        }
+      }
+    },
+    "Choose music from your library or search." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリまたは検索から音楽を選べます。"
+          }
+        }
+      }
+    },
+    "Choose the audio for \"%@\". The song count, release title, and song titles are checked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の音源を選んでください。曲数、作品名、曲名を照合します。"
+          }
+        }
+      }
+    },
+    "Choose the music folder \"%@\" that is open in the library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリで開いている音楽フォルダ「%@」を選んでください。"
+          }
+        }
+      }
+    },
+    "Choose where to save on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacでの保存先を選んでください。"
+          }
+        }
+      }
+    },
+    "Choosing the music folder \"%@\" as the destination adds the items to the library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存先に音楽フォルダ「%@」を指定すると、ライブラリに追加されます。"
+          }
+        }
+      }
+    },
+    "Clear Cache" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッシュを消去"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Collapse" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "折りたたむ"
+          }
+        }
+      }
+    },
+    "Collapsed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "折りたたみ済み"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続"
+          }
+        }
+      }
+    },
+    "Connect Your Devices with Tailscale" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscaleで端末をつなぐ"
+          }
+        }
+      }
+    },
+    "Connect both devices to the same Tailscale network.\nSet up Tailscale Serve on the host and note its HTTPS address." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "両方の端末を同じTailscaleネットワークに接続します。\nホストでTailscale Serveを設定し、HTTPSアドレスを確認します。"
+          }
+        }
+      }
+    },
+    "Connect to \"%@\"?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に接続しますか？"
+          }
+        }
+      }
+    },
+    "Connect to Host" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストに接続"
+          }
+        }
+      }
+    },
+    "Connect to Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリに接続"
+          }
+        }
+      }
+    },
+    "Connect to a Library on Another Device…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の端末のライブラリに接続…"
+          }
+        }
+      }
+    },
+    "Connect to the library \"%@\" at %@?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ のライブラリ「%1$@」に接続しますか？"
+          }
+        }
+      }
+    },
+    "Connecting" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中"
+          }
+        }
+      }
+    },
+    "Connecting to Library…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリに接続中…"
+          }
+        }
+      }
+    },
+    "Connecting to library…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリに接続中…"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中…"
+          }
+        }
+      }
+    },
+    "Controls" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントロール"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしました"
+          }
+        }
+      }
+    },
+    "Copied records include song titles and device identifiers." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーした記録には曲名と端末の識別情報が含まれます。"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "comment" : "Button that copies a diagnostic log.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピー"
+          }
+        }
+      }
+    },
+    "Copy Diagnostic Log" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断ログをコピー"
+          }
+        }
+      }
+    },
+    "Copy diagnostic log for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の診断ログをコピー"
+          }
+        }
+      }
+    },
+    "Couldn't Open Bandcamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampを開けませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't Restore the Artwork" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アートワークを戻せませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't change the cache size. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッシュ容量を変更できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't clean up the cache. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッシュを整理できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't clean up the playback cache. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生キャッシュを整理できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't clear the cache. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッシュを消去できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't connect to Bandcamp. Check your network and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampに接続できません。通信環境を確認してから再試行してください。"
+          }
+        }
+      }
+    },
+    "Couldn't connect to the host." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストに接続できませんでした。"
+          }
+        }
+      }
+    },
+    "Couldn't connect. Check the Subsonic-only username and password issued in Fan Settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続できません。Fan Settingsで発行したSubsonic専用のユーザー名とパスワードを確認してください。"
+          }
+        }
+      }
+    },
+    "Couldn't copy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーできませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't disconnect from the host." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続を解除できませんでした。"
+          }
+        }
+      }
+    },
+    "Couldn't extract the ZIP. Download it again from the purchase page, or choose an extracted folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIPを展開できません。購入ページから再取得するか、展開済みのフォルダを選んでください。"
+          }
+        }
+      }
+    },
+    "Couldn't get a response from MusicBrainz. Try again in a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MusicBrainzから取得できませんでした。しばらくしてから再試行してください。"
+          }
+        }
+      }
+    },
+    "Couldn't get a response from the host (%lld)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストから取得できませんでした（%lld）。"
+          }
+        }
+      }
+    },
+    "Couldn't get all the songs. Refresh the release and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての曲を取得できませんでした。作品を更新してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Couldn't get release details from Bandcamp. Refresh and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampから作品の情報を取得できませんでした。もう一度更新してください。"
+          }
+        }
+      }
+    },
+    "Couldn't get the audio. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音源を取得できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't load the pending saves. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存待ちを読み込めませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't open \"%@\"" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を開けません"
+          }
+        }
+      }
+    },
+    "Couldn't open the last music folder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の音楽フォルダを開けません"
+          }
+        }
+      }
+    },
+    "Couldn't play the song. Try again or choose another song." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲を再生できませんでした。再試行するか、別の曲を選んでください。"
+          }
+        }
+      }
+    },
+    "Couldn't restore the previous playback state. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の再生状態を復元できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't save" : {
+      "comment" : "Save failure with no known cause.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存できませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't save the diagnostic log. Only some records may be available to copy." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断ログを保存できませんでした。コピーできる記録が一部に限られる場合があります。"
+          }
+        }
+      }
+    },
+    "Couldn't save the playback position. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生位置を保存できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't save to the music folder. Check the free space and write permission." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽フォルダに保存できません。空き容量と書き込み権限を確認してください。"
+          }
+        }
+      }
+    },
+    "Couldn't start audio output. Try playing again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声出力を開始できませんでした。再生をもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Couldn't start the camera. Enter the address instead." : {
+      "comment" : "Shown when the QR scanner fails.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラを起動できませんでした。アドレスを入力してください。"
+          }
+        }
+      }
+    },
+    "Couldn't update the cache usage date. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッシュの利用日時を更新できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't update the pending saves. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存待ちを更新できませんでした。%@"
+          }
+        }
+      }
+    },
+    "Couldn't verify the music details. Transfer it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽の情報を確認できませんでした。もう一度転送してください。"
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "comment" : "Appearance option.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダーク"
+          }
+        }
+      }
+    },
+    "Date Added Unknown" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加日不明"
+          }
+        }
+      }
+    },
+    "Decrease Volume" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量を下げる"
+          }
+        }
+      }
+    },
+    "Delete All" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて削除"
+          }
+        }
+      }
+    },
+    "Delete All Saved Music" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した音楽をすべて削除"
+          }
+        }
+      }
+    },
+    "Delete All Saved Music?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した音楽をすべて削除しますか？"
+          }
+        }
+      }
+    },
+    "Descending" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "降順"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続を解除"
+          }
+        }
+      }
+    },
+    "Disconnect Account" : {
+      "comment" : "Disconnects the Bandcamp account.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連携を解除"
+          }
+        }
+      }
+    },
+    "Disconnect Bandcamp?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampの連携を解除しますか？"
+          }
+        }
+      }
+    },
+    "Disconnect from This Host?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続を解除しますか？"
+          }
+        }
+      }
+    },
+    "Disconnecting…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連携を解除中…"
+          }
+        }
+      }
+    },
+    "Disconnect…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連携を解除…"
+          }
+        }
+      }
+    },
+    "Discover" : {
+      "comment" : "Debug builds only.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見つける"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        }
+      }
+    },
+    "Downloading track %lld of %lld…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld 曲をダウンロード中…"
+          }
+        }
+      }
+    },
+    "Edit Address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレスを編集"
+          }
+        }
+      }
+    },
+    "Enter the Subsonic-only details issued in Bandcamp Fan Settings. Your regular login password isn't used." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BandcampのFan Settingsで発行したSubsonic専用の情報を入力してください。通常のログインパスワードは使いません。"
+          }
+        }
+      }
+    },
+    "Enter the address and choose \"Check Library.\"\nIf the library name shown is correct, choose \"Connect.\"" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレスを入力して「ライブラリを確認」を選びます。\n表示されたライブラリ名が合っていれば「接続」を押します。"
+          }
+        }
+      }
+    },
+    "Enter the address of the device that manages your music." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽を管理している端末のアドレスを入力してください。"
+          }
+        }
+      }
+    },
+    "Enter the address, or allow camera access in Settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレスを入力するか、設定でカメラへのアクセスを許可してください。"
+          }
+        }
+      }
+    },
+    "Expand" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開する"
+          }
+        }
+      }
+    },
+    "Expanded" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開済み"
+          }
+        }
+      }
+    },
+    "Failed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗"
+          }
+        }
+      }
+    },
+    "Fetching Audio" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音源を取得中"
+          }
+        }
+      }
+    },
+    "Find Music on Bandcamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで音楽を探す"
+          }
+        }
+      }
+    },
+    "Find Music on Bandcamp…" : {
+      "comment" : "Debug builds only.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで音楽を探す…"
+          }
+        }
+      }
+    },
+    "Find Releases" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作品を探す"
+          }
+        }
+      }
+    },
+    "Find Releases Not in Your Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリにない作品を探す"
+          }
+        }
+      }
+    },
+    "Find Releases Not in Your Library…" : {
+      "comment" : "Debug builds only.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリにない作品を探す…"
+          }
+        }
+      }
+    },
+    "Find Releases on Bandcamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで作品を探す"
+          }
+        }
+      }
+    },
+    "Find Releases on Bandcamp…" : {
+      "comment" : "Debug builds only.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで作品を探す…"
+          }
+        }
+      }
+    },
+    "Find on Bandcamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで探す"
+          }
+        }
+      }
+    },
+    "Find on Bandcamp…" : {
+      "comment" : "Debug builds only.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで探す…"
+          }
+        }
+      }
+    },
+    "Finished" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生完了"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダ"
+          }
+        }
+      }
+    },
+    "Folders" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダ"
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一般"
+          }
+        }
+      }
+    },
+    "Get Purchased Releases" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済みの作品を取得"
+          }
+        }
+      }
+    },
+    "Get the Host Address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストのアドレスを確認する"
+          }
+        }
+      }
+    },
+    "Getting purchased releases…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済みの作品を取得中…"
+          }
+        }
+      }
+    },
+    "Go to Current Song" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在の曲に移動"
+          }
+        }
+      }
+    },
+    "Has a conflict" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "競合があります"
+          }
+        }
+      }
+    },
+    "Hidden Albums" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示にしたアルバム"
+          }
+        }
+      }
+    },
+    "Host Address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストのアドレス"
+          }
+        }
+      }
+    },
+    "How to Open a Library on Another Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の端末のライブラリを開く方法"
+          }
+        }
+      }
+    },
+    "If you don't have a host, you can try playback and offline saving with the sample tracks from ason.as." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストをお持ちでない方は、ason.as のサンプル曲で再生やオフライン保存を試せます。"
+          }
+        }
+      }
+    },
+    "If you use Tailscale, turn it on for this Mac too." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscaleを使っている場合は、このMacでもオンにします。"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "comment" : "Open panel confirmation button.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り込む"
+          }
+        }
+      }
+    },
+    "Import from ZIP or Folder…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP・フォルダから取り込む…"
+          }
+        }
+      }
+    },
+    "Import in Another Format" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の形式で取り込む"
+          }
+        }
+      }
+    },
+    "Import saves the audio in the format delivered by Subsonic. To use FLAC or ALAC, choose the ZIP you downloaded from the purchase page in the release's menu." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「取り込む」ではSubsonicから届いた形式で保存します。FLACやALACを指定する場合は、作品のメニューから購入ページで取得したZIPを選んでください。"
+          }
+        }
+      }
+    },
+    "Imported" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り込み済み"
+          }
+        }
+      }
+    },
+    "Import…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り込む…"
+          }
+        }
+      }
+    },
+    "Increase Volume" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量を上げる"
+          }
+        }
+      }
+    },
+    "Interrupted by quitting the app" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ終了により中断"
+          }
+        }
+      }
+    },
+    "Items are saved to a folder on this Mac. They aren't added to the connected host." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存先はこのMacのフォルダです。接続中のホストには追加されません。"
+          }
+        }
+      }
+    },
+    "Keychain isn't available. Allow access and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンを使えません。アクセスを許可してから再試行してください。"
+          }
+        }
+      }
+    },
+    "Label" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レーベル"
+          }
+        }
+      }
+    },
+    "Last Refreshed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終更新"
+          }
+        }
+      }
+    },
+    "Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリ"
+          }
+        }
+      }
+    },
+    "Library Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリ設定"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "comment" : "Appearance option.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライト"
+          }
+        }
+      }
+    },
+    "Limit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限"
+          }
+        }
+      }
+    },
+    "Listen on Your Other Devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの端末でも音楽を聴く"
+          }
+        }
+      }
+    },
+    "Listen to Music on This Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの音楽を聴く"
+          }
+        }
+      }
+    },
+    "Load More" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さらに読み込む"
+          }
+        }
+      }
+    },
+    "Loading Progress" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込み状況"
+          }
+        }
+      }
+    },
+    "Loading Tracks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲を読み込んでいます"
+          }
+        }
+      }
+    },
+    "Looking for music files…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽ファイルを探しています…"
+          }
+        }
+      }
+    },
+    "Make the Host Reachable from This Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacからホストに接続できるようにする"
+          }
+        }
+      }
+    },
+    "Match System" : {
+      "comment" : "Appearance option.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムに合わせる"
+          }
+        }
+      }
+    },
+    "Matching with the purchased release…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済みの作品と照合中…"
+          }
+        }
+      }
+    },
+    "More Actions for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のその他の操作"
+          }
+        }
+      }
+    },
+    "Music Folder on This Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの音楽フォルダ"
+          }
+        }
+      }
+    },
+    "Music saved on this device stays playable after you disconnect." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末に保存した音楽は、接続を解除した後も再生できます。"
+          }
+        }
+      }
+    },
+    "Next Song" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の曲"
+          }
+        }
+      }
+    },
+    "Next Track" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の曲"
+          }
+        }
+      }
+    },
+    "No Albums" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムはありません"
+          }
+        }
+      }
+    },
+    "No Hidden Albums" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示にしたアルバムはありません"
+          }
+        }
+      }
+    },
+    "No Matching Albums" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致するアルバムはありません"
+          }
+        }
+      }
+    },
+    "No Syncstr library was found at this address." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアドレスにSyncstrライブラリが見つかりません。"
+          }
+        }
+      }
+    },
+    "No Tracks Found in \"%@\"" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に曲が見つかりません"
+          }
+        }
+      }
+    },
+    "No albums." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムがありません。"
+          }
+        }
+      }
+    },
+    "No matching albums." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致するアルバムがありません。"
+          }
+        }
+      }
+    },
+    "No matching artists" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該当するアーティストがいません"
+          }
+        }
+      }
+    },
+    "No matching releases." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致するリリースがありません。"
+          }
+        }
+      }
+    },
+    "No matching songs." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致する曲がありません。"
+          }
+        }
+      }
+    },
+    "No music yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽はまだありません。"
+          }
+        }
+      }
+    },
+    "No new candidates in the results retrieved." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得した範囲に新しい候補はありません。"
+          }
+        }
+      }
+    },
+    "No playback records yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生の記録はまだありません。"
+          }
+        }
+      }
+    },
+    "No playlists" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリストはありません"
+          }
+        }
+      }
+    },
+    "No playlists." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリストがありません。"
+          }
+        }
+      }
+    },
+    "No purchased releases." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済みの作品がありません。"
+          }
+        }
+      }
+    },
+    "No releases in this list are waiting to be imported." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この一覧に未取り込みの作品はありません。"
+          }
+        }
+      }
+    },
+    "No supported stores are listed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対応する販売先の登録はありません。"
+          }
+        }
+      }
+    },
+    "Not Imported Only" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未取り込みのみ"
+          }
+        }
+      }
+    },
+    "Not Saved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未保存"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフ"
+          }
+        }
+      }
+    },
+    "Offline Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフライン保存"
+          }
+        }
+      }
+    },
+    "Once connected, you can listen to the tracks in \"%@\" on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続すると、このMacで「%@」の曲を聴けます。"
+          }
+        }
+      }
+    },
+    "One Song" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1曲"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "comment" : "Button in the music folder open panel.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開く"
+          }
+        }
+      }
+    },
+    "Open Album" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムを開く"
+          }
+        }
+      }
+    },
+    "Open Discover" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discoverを開く"
+          }
+        }
+      }
+    },
+    "Open Fan Settings in Browser" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fan Settingsをブラウザで開く"
+          }
+        }
+      }
+    },
+    "Open Now Playing for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の再生中画面を開く"
+          }
+        }
+      }
+    },
+    "Open Release on Bandcamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで作品を開く"
+          }
+        }
+      }
+    },
+    "Open Syncstr on the Device You Listen On" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聴きたい端末でSyncstrを開く"
+          }
+        }
+      }
+    },
+    "Open in Browser" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラウザで開く"
+          }
+        }
+      }
+    },
+    "Open in Browser?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラウザで開きますか？"
+          }
+        }
+      }
+    },
+    "Open the Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを開く"
+          }
+        }
+      }
+    },
+    "Order" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示順"
+          }
+        }
+      }
+    },
+    "Past 30 Days" : {
+      "comment" : "Release date filter.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日"
+          }
+        }
+      }
+    },
+    "Past Year" : {
+      "comment" : "Release date filter.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去1年"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生"
+          }
+        }
+      }
+    },
+    "Playback Cache" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生キャッシュ"
+          }
+        }
+      }
+    },
+    "Playback Diagnostics" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生診断"
+          }
+        }
+      }
+    },
+    "Playback Position" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生位置"
+          }
+        }
+      }
+    },
+    "Playback Queue" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生キュー"
+          }
+        }
+      }
+    },
+    "Playing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生中"
+          }
+        }
+      }
+    },
+    "Playing or Fetching" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生中・取得中"
+          }
+        }
+      }
+    },
+    "Playlists" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリスト"
+          }
+        }
+      }
+    },
+    "Preparing Playback" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生を準備中"
+          }
+        }
+      }
+    },
+    "Preparing import…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り込みを準備中…"
+          }
+        }
+      }
+    },
+    "Previous Song" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前の曲"
+          }
+        }
+      }
+    },
+    "Previous Track" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前の曲"
+          }
+        }
+      }
+    },
+    "Privacy Policy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーポリシー"
+          }
+        }
+      }
+    },
+    "Purchased" : {
+      "comment" : "Bandcamp section.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済み"
+          }
+        }
+      }
+    },
+    "Purchased Releases" : {
+      "comment" : "Debug builds only.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済みの作品"
+          }
+        }
+      }
+    },
+    "Reading files…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを読み込み中…"
+          }
+        }
+      }
+    },
+    "Reading library information…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリの情報を読み込み中…"
+          }
+        }
+      }
+    },
+    "Recently Added" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近追加した項目"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        }
+      }
+    },
+    "Refresh Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを更新"
+          }
+        }
+      }
+    },
+    "Refreshing…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新中…"
+          }
+        }
+      }
+    },
+    "Release Date" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "発売日"
+          }
+        }
+      }
+    },
+    "Release Search" : {
+      "comment" : "Bandcamp section.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リリース検索"
+          }
+        }
+      }
+    },
+    "Reload" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再読み込み"
+          }
+        }
+      }
+    },
+    "Remove Saved Copy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存を解除"
+          }
+        }
+      }
+    },
+    "Remove Saved Copy from This Device?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末の保存を解除しますか？"
+          }
+        }
+      }
+    },
+    "Remove from This Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末の保存を解除"
+          }
+        }
+      }
+    },
+    "Remove from Wishlist" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欲しいものリストから削除"
+          }
+        }
+      }
+    },
+    "Repeat" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リピート"
+          }
+        }
+      }
+    },
+    "Repeat: %@" : {
+      "comment" : "Help tag; the argument is the repeat mode.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リピート: %@"
+          }
+        }
+      }
+    },
+    "Replace" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置き換える"
+          }
+        }
+      }
+    },
+    "Replace Library?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを置き換えますか？"
+          }
+        }
+      }
+    },
+    "Replace the library shown on this device with \"%@\" at %@?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末に表示するライブラリを、%2$@ の「%1$@」に置き換えますか？"
+          }
+        }
+      }
+    },
+    "Resume Original Song" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元の曲を再開"
+          }
+        }
+      }
+    },
+    "Retry Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存を再試行"
+          }
+        }
+      }
+    },
+    "Retry Saving" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存を再試行"
+          }
+        }
+      }
+    },
+    "Revert to Automatic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動選択に戻す"
+          }
+        }
+      }
+    },
+    "Revert to Automatic Artwork" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動選択のアートワークに戻す"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "comment" : "Short button title.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        }
+      }
+    },
+    "Save Cancelled" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存中止"
+          }
+        }
+      }
+    },
+    "Save Failed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存失敗"
+          }
+        }
+      }
+    },
+    "Save options for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の保存操作"
+          }
+        }
+      }
+    },
+    "Save status for %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の保存"
+          }
+        }
+      }
+    },
+    "Save to Mac…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macに保存…"
+          }
+        }
+      }
+    },
+    "Save to This Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末に保存"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済み"
+          }
+        }
+      }
+    },
+    "Saved %@ to \"%@\"." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を「%2$@」に保存しました。"
+          }
+        }
+      }
+    },
+    "Saved Music" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した音楽"
+          }
+        }
+      }
+    },
+    "Saved copies can't be removed during a transfer. Try again when it finishes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "転送中のため保存を解除できません。転送が終わってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Saving" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存中"
+          }
+        }
+      }
+    },
+    "Saving · %lld of %lld saved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存中・%1$lld/%2$lld曲を保存済み"
+          }
+        }
+      }
+    },
+    "Scan QR Code" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QRコードを読み取る"
+          }
+        }
+      }
+    },
+    "Search" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索"
+          }
+        }
+      }
+    },
+    "Search %@" : {
+      "comment" : "Search field placeholder; the argument is a library section such as Albums.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を検索"
+          }
+        }
+      }
+    },
+    "Search Albums" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムを検索"
+          }
+        }
+      }
+    },
+    "Search Directly on Bandcamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで直接探す"
+          }
+        }
+      }
+    },
+    "Search Music" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽を検索"
+          }
+        }
+      }
+    },
+    "Search Playlists" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリストを検索"
+          }
+        }
+      }
+    },
+    "Search Songs" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲を検索"
+          }
+        }
+      }
+    },
+    "Search for songs, albums, and artists." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲、アルバム、アーティストを検索できます。"
+          }
+        }
+      }
+    },
+    "Search on Bandcamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandcampで探す"
+          }
+        }
+      }
+    },
+    "Search with %@" : {
+      "comment" : "Artwork search field placeholder; %@ is the search service.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@で検索"
+          }
+        }
+      }
+    },
+    "Select an Artist" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーティストを選択"
+          }
+        }
+      }
+    },
+    "Selected" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択中"
+          }
+        }
+      }
+    },
+    "Set Up a Host" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストを用意する"
+          }
+        }
+      }
+    },
+    "Set Volume to Maximum" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量を最大に設定"
+          }
+        }
+      }
+    },
+    "Set Volume to Minimum" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量を最小に設定"
+          }
+        }
+      }
+    },
+    "Set up Syncstr Headless on a Mac or NAS and add the music you want to hear.\nKeep the host powered on while you listen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacやNASにSyncstr Headlessを設定し、聴きたい曲を登録します。\n曲を聴くときはホストの電源を入れておきます。"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        }
+      }
+    },
+    "Show Album" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムを表示"
+          }
+        }
+      }
+    },
+    "Show Artist" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーティストを表示"
+          }
+        }
+      }
+    },
+    "Shows the first 20 artists matching the Artist field" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーティスト欄の入力と一致する先頭20件を表示"
+          }
+        }
+      }
+    },
+    "Shuffle" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャッフル"
+          }
+        }
+      }
+    },
+    "Shuffle Album" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムをシャッフル再生"
+          }
+        }
+      }
+    },
+    "Shuffle Play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャッフル再生"
+          }
+        }
+      }
+    },
+    "Shuffle Playlist" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリストをシャッフル再生"
+          }
+        }
+      }
+    },
+    "Some records are missing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の記録がありません"
+          }
+        }
+      }
+    },
+    "Some saved copies couldn't be removed. Try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の保存を削除できませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Some songs are marked as a regular album and some are unmarked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常アルバムの指定と未指定の曲があります。"
+          }
+        }
+      }
+    },
+    "Some songs are marked as compilation and some are unmarked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピレーションの指定と未指定の曲があります。"
+          }
+        }
+      }
+    },
+    "Songs" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲"
+          }
+        }
+      }
+    },
+    "Songs, Albums, Artists" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲、アルバム、アーティスト"
+          }
+        }
+      }
+    },
+    "Sort" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並び替え"
+          }
+        }
+      }
+    },
+    "Sort By" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並び替え"
+          }
+        }
+      }
+    },
+    "Specify at least one of artist, release date, label, or tag." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーティスト、発売日、レーベル、タグのいずれかを指定してください。"
+          }
+        }
+      }
+    },
+    "Start Syncstr on the host." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストでSyncstrを起動してください。"
+          }
+        }
+      }
+    },
+    "Stopped" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        }
+      }
+    },
+    "Storage" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存と容量"
+          }
+        }
+      }
+    },
+    "Subsonic Password" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subsonicパスワード"
+          }
+        }
+      }
+    },
+    "Subsonic Username" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subsonicユーザー名"
+          }
+        }
+      }
+    },
+    "Support & Contact" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サポート・お問い合わせ"
+          }
+        }
+      }
+    },
+    "Syncing playlists…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリストを同期中…"
+          }
+        }
+      }
+    },
+    "Tag" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タグ"
+          }
+        }
+      }
+    },
+    "Tap the bookmark on an album or song page to save its link on this device." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムや曲のページでブックマークを押すと、この端末にリンクを保存できます。"
+          }
+        }
+      }
+    },
+    "The audio is damaged or in a format that can't be played. Download another format from the purchase page." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音源が壊れているか、再生できない形式です。購入ページから別の形式をダウンロードしてください。"
+          }
+        }
+      }
+    },
+    "The audio was saved. Refresh the library and check that all songs appear." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音源は保存しました。ライブラリを更新して、すべての曲が表示されるか確認してください。"
+          }
+        }
+      }
+    },
+    "The connection was lost. Saved music is still available. Check the connection and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続が切れました。保存済みの音楽は引き続き聴けます。接続を確認して再試行してください。"
+          }
+        }
+      }
+    },
+    "The folder you choose as the destination opens as the library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存先に選んだフォルダをライブラリとして開きます。"
+          }
+        }
+      }
+    },
+    "The host couldn't find the requested item." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストに要求した項目が見つかりません。"
+          }
+        }
+      }
+    },
+    "The host couldn't read the library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストがライブラリを読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "The host is busy. Try again in a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストが混み合っています。しばらくしてから再試行してください。"
+          }
+        }
+      }
+    },
+    "The image you choose is saved on the host and shown on devices that use the same library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選んだ画像はホストに保存され、同じライブラリを使う端末に表示されます。"
+          }
+        }
+      }
+    },
+    "The library was updated. Try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリが更新されました。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "The next audio can't be fetched in the background. Open the app and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンドでは次の音源を取得できません。アプリを開いて再試行してください。"
+          }
+        }
+      }
+    },
+    "The original tags have no classification." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元タグに分類の指定がありません。"
+          }
+        }
+      }
+    },
+    "The original tags mark it as a compilation." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元タグはコンピレーションです。"
+          }
+        }
+      }
+    },
+    "The original tags mark it as a regular album." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元タグは通常アルバムです。"
+          }
+        }
+      }
+    },
+    "The original tags mix compilation and regular album settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元タグにコンピレーションと通常アルバムの指定が混在しています。"
+          }
+        }
+      }
+    },
+    "The record for \"%@\" is no longer available" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の記録はもう残っていません"
+          }
+        }
+      }
+    },
+    "The same audio or a folder with the same name already exists. The original files were not changed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じ音源か同じ名前のフォルダがあります。元のファイルは変更していません。"
+          }
+        }
+      }
+    },
+    "The song count, release title, and song titles don't match the purchased release. To import without linking, use \"Import from ZIP or Folder…\" above." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲数、作品名、曲名が購入済みの作品と一致しません。関連付けずに取り込む場合は、上の「ZIP・フォルダから取り込む」を使ってください。"
+          }
+        }
+      }
+    },
+    "There's no audio to import. Choose an album ZIP, a folder, or audio files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り込める音源がありません。アルバムのZIP、フォルダ、音源ファイルを選んでください。"
+          }
+        }
+      }
+    },
+    "These steps apply if a device is already sharing music." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すでに音楽を共有している端末がある場合の手順です。"
+          }
+        }
+      }
+    },
+    "This Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMac"
+          }
+        }
+      }
+    },
+    "This deletes %lld tracks from this device. Playback stops if a saved track is playing. The tracks remain in the host's library." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This deletes %lld track from this device. Playback stops if a saved track is playing. The track remains in the host's library."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This deletes %lld tracks from this device. Playback stops if a saved track is playing. The tracks remain in the host's library."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld曲をこの端末から削除します。保存した曲を再生中の場合は停止します。ホストのライブラリには残ります。"
+          }
+        }
+      }
+    },
+    "This deletes pending saves and any saved data left on this device. Playback stops if a saved track is playing. The tracks remain in the host's library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存待ちと、この端末に残っている保存データを削除します。保存した曲を再生中の場合は停止します。ホストのライブラリには残ります。"
+          }
+        }
+      }
+    },
+    "This deletes the managed copies of %lld tracks. Playback of those tracks stops. The shared library, audio on other devices, and original files remain." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This deletes the managed copy of %lld track. Playback of that track stops. The shared library, audio on other devices, and original files remain."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This deletes the managed copies of %lld tracks. Playback of those tracks stops. The shared library, audio on other devices, and original files remain."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld曲の管理されたコピーを削除します。対象の曲は再生を停止します。共有ライブラリ、他の端末の音源、元のファイルは残ります。"
+          }
+        }
+      }
+    },
+    "This device doesn't have enough free space to save this song. Free up space and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末の空き容量が不足しているため保存できません。空き容量を増やして再試行してください。"
+          }
+        }
+      }
+    },
+    "This format isn't supported. Choose FLAC, ALAC, MP3, or similar." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この形式には対応していません。FLAC、ALAC、MP3などを選んでください。"
+          }
+        }
+      }
+    },
+    "This host doesn't support changing artwork, or the album wasn't found." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このホストがアートワークの変更に対応していないか、アルバムが見つかりません。"
+          }
+        }
+      }
+    },
+    "This host doesn't support the requested action." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このホストでは要求した操作を利用できません。"
+          }
+        }
+      }
+    },
+    "This image can't be used. Choose an image that can be converted to JPEG." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画像は使えません。JPEGに変換できる画像を選んでください。"
+          }
+        }
+      }
+    },
+    "This playlist has conflicting imports. It can't be played until the conflict is resolved." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じプレイリストに異なる取り込みがあります。解決するまで再生できません。"
+          }
+        }
+      }
+    },
+    "This record is no longer available" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この記録はもう残っていません"
+          }
+        }
+      }
+    },
+    "This release has no front cover image." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このリリースには表ジャケットの画像がありません。"
+          }
+        }
+      }
+    },
+    "This removes the connection details from this Mac's keychain. Imported audio remains." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのキーチェーンから接続情報を削除します。取り込んだ音源は残ります。"
+          }
+        }
+      }
+    },
+    "This replaces the library shown on this Mac with \"%@\"." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacに表示するライブラリを「%@」に置き換えます。"
+          }
+        }
+      }
+    },
+    "This song can't be saved because its details in the host library couldn't be read." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"
+          }
+        }
+      }
+    },
+    "This song was removed from the library and can't be played. Choose another song." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この曲はライブラリから削除されているため再生できません。別の曲を選んでください。"
+          }
+        }
+      }
+    },
+    "Time" : {
+      "comment" : "Track duration column header.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時間"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトル"
+          }
+        }
+      }
+    },
+    "To share music, you need a device that serves it (the host)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲を共有するには、音楽を配信する端末（ホスト）が必要です。"
+          }
+        }
+      }
+    },
+    "Toggle Shuffle" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャッフルを切り替え"
+          }
+        }
+      }
+    },
+    "Track Actions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲の操作"
+          }
+        }
+      }
+    },
+    "Tracks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲数"
+          }
+        }
+      }
+    },
+    "Tracks on this Mac aren't shared automatically." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの曲は自動では共有されません。"
+          }
+        }
+      }
+    },
+    "Transfer Automatically on Cellular" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイル通信でも自動転送する"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行"
+          }
+        }
+      }
+    },
+    "Try the Sample Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンプルライブラリを試す"
+          }
+        }
+      }
+    },
+    "Unknown Album" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバム未設定"
+          }
+        }
+      }
+    },
+    "Unknown Artist" : {
+      "comment" : "Artist name when the track has none.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーティスト不明"
+          }
+        }
+      }
+    },
+    "Unplayable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生できない曲"
+          }
+        }
+      }
+    },
+    "Unresolved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未解決"
+          }
+        }
+      }
+    },
+    "Updating library…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを更新中…"
+          }
+        }
+      }
+    },
+    "Use This Artwork" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアートワークを使う"
+          }
+        }
+      }
+    },
+    "Used" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用量"
+          }
+        }
+      }
+    },
+    "V.A." : {
+      "comment" : "Abbreviation of Various Artists.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V.A."
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョン"
+          }
+        }
+      }
+    },
+    "View Setup Steps…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定方法を見る…"
+          }
+        }
+      }
+    },
+    "Volume" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量"
+          }
+        }
+      }
+    },
+    "Waiting for Connection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続待ち"
+          }
+        }
+      }
+    },
+    "Waiting for Wi-Fi" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi接続待ち"
+          }
+        }
+      }
+    },
+    "Waiting to Connect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続待ち"
+          }
+        }
+      }
+    },
+    "Waiting to Remove" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存の解除待ち"
+          }
+        }
+      }
+    },
+    "Waiting to Remove Saved Copy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存の解除待ち"
+          }
+        }
+      }
+    },
+    "Wishlist" : {
+      "comment" : "Bandcamp section.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欲しいものリスト"
+          }
+        }
+      }
+    },
+    "You can cancel or retry from the save actions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存操作から中止または再試行できます"
+          }
+        }
+      }
+    },
+    "Your Wishlist Is Empty" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欲しいものリストは空です"
+          }
+        }
+      }
+    },
+    "Your original files are never moved or copied." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のファイルは移動もコピーもしません。"
+          }
+        }
+      }
+    },
+    "Your search filters are sent to MusicBrainz. Artist and release names are matched on this device to exclude releases you already own." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索条件をMusicBrainzに送ります。この端末でアーティスト名と作品名を照合し、所持済みの作品を除きます。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -5,7 +5,7 @@ struct LibrarySettingsSection: View {
     let open: (HostSetupRequest) -> Void
 
     var body: some View {
-        Section("ライブラリ") { HostConnectionSettings(library: library, open: open) }
+        Section("Library") { HostConnectionSettings(library: library, open: open) }
     }
 }
 
@@ -19,20 +19,21 @@ struct SavedMusicSettingsSection: View {
     }
 
     var body: some View {
-        Section("保存した音楽") {
+        Section("Saved Music") {
 #if os(iOS)
-            Toggle("モバイル通信でも自動転送する", isOn: Binding(get: { library.transfer.automaticCellular },
+            Toggle("Transfer Automatically on Cellular", isOn: Binding(get: { library.transfer.automaticCellular },
                                                        set: library.transfer.setAutomaticCellular))
 #endif
-            LabeledContent("使用量", value: ByteCountFormatter.string(fromByteCount: saved.bytes, countStyle: .decimal))
-            Button("保存した音楽をすべて削除", role: .destructive) { confirming = true }
+            LabeledContent("Used", value: ByteCountFormatter.string(fromByteCount: saved.bytes, countStyle: .decimal))
+            Button("Delete All Saved Music", role: .destructive) { confirming = true }
                 .disabled(!hasAnythingToDelete)
-                .alert("保存した音楽をすべて削除しますか？", isPresented: $confirming) {
-                    Button("キャンセル", role: .cancel) {}
-                    Button("すべて削除", role: .destructive) { Task { await library.removeAllSavedMusic() } }
+                .alert("Delete All Saved Music?", isPresented: $confirming) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Delete All", role: .destructive) { Task { await library.removeAllSavedMusic() } }
                 } message: {
-                    Text((saved.pins.isEmpty ? "保存待ちと、この端末に残っている保存データを削除します。" : "\(saved.pins.count)曲をこの端末から削除します。")
-                         + "保存した曲を再生中の場合は停止します。ホストのライブラリには残ります。")
+                    Text(saved.pins.isEmpty
+                     ? String(localized: "This deletes pending saves and any saved data left on this device. Playback stops if a saved track is playing. The tracks remain in the host's library.")
+                     : String(localized: "This deletes \(saved.pins.count) tracks from this device. Playback stops if a saved track is playing. The tracks remain in the host's library."))
                 }
         }
         .task { await library.transfer.refreshSavedAudio() }
@@ -45,29 +46,29 @@ struct PlaybackCacheSettingsSection: View {
     private var cache: PlaybackCache { library.transfer.playbackCache }
 
     var body: some View {
-        Section("再生キャッシュ") {
-            LabeledContent("上限") {
+        Section("Playback Cache") {
+            LabeledContent("Limit") {
                 HStack {
-                    Text("\(cache.limitGB) GB")
-                    Stepper("上限", value: Binding(
+                    Text(verbatim: "\(cache.limitGB) GB")
+                    Stepper("Limit", value: Binding(
                         get: { cache.limitGB },
                         set: { value in
                             do {
                                 try cache.setLimit(value) { error in
-                                    library.message = "キャッシュを整理できませんでした。\(error.localizedDescription)"
+                                    library.message = String(localized: "Couldn't clean up the cache. \(error.localizedDescription)")
                                 }
                                 library.objectWillChange.send()
                                 Task { await cache.maintenance?.value; library.objectWillChange.send() }
-                            } catch { library.message = "キャッシュ容量を変更できませんでした。\(error.localizedDescription)" }
+                            } catch { library.message = String(localized: "Couldn't change the cache size. \(error.localizedDescription)") }
                         }
                     ), in: 1...1000).labelsHidden()
                 }
             }
-            LabeledContent("使用量", value: ByteCountFormatter.string(fromByteCount: cache.usedBytes, countStyle: .decimal))
-            Button("キャッシュを消去") {
+            LabeledContent("Used", value: ByteCountFormatter.string(fromByteCount: cache.usedBytes, countStyle: .decimal))
+            Button("Clear Cache") {
                 Task {
                     do { try await cache.clear() }
-                    catch { library.message = "キャッシュを消去できませんでした。\(error.localizedDescription)" }
+                    catch { library.message = String(localized: "Couldn't clear the cache. \(error.localizedDescription)") }
                     library.objectWillChange.send()
                 }
             }
@@ -80,14 +81,14 @@ struct PlaybackCacheSettingsSection: View {
 struct SupportLinks: View {
     var body: some View {
         Section {
-            Link("サポート・お問い合わせ", destination: URL(string: "https://ason.as/syncstr/support/")!)
-            Link("プライバシーポリシー", destination: URL(string: "https://ason.as/syncstr/toc/")!)
+            Link("Support & Contact", destination: URL(string: "https://ason.as/syncstr/support/")!)
+            Link("Privacy Policy", destination: URL(string: "https://ason.as/syncstr/toc/")!)
         }
     }
 }
 
 struct AppVersionRow: View {
-    var body: some View { LabeledContent("バージョン", value: Self.version) }
+    var body: some View { LabeledContent("Version", value: Self.version) }
 
     static var version: String {
         let info = Bundle.main.infoDictionary ?? [:]

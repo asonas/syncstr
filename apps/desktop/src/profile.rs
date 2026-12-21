@@ -73,7 +73,7 @@ impl Profile {
     pub fn open(base: &Path, snapshot: Snapshot) -> anyhow::Result<Self> {
         anyhow::ensure!(
             host::origin(&snapshot.origin)? == snapshot.origin,
-            "Invalid stored address"
+            crate::i18n::strings().stored_address_invalid
         );
         let key = sha2::Sha256::digest(snapshot.catalog.id.as_bytes());
         let root = base.join(format!("{key:x}"));
@@ -104,7 +104,7 @@ impl Profile {
             .entries
             .iter()
             .find(|e| e.track.id == id && e.sha256 == hash)
-            .ok_or_else(|| anyhow::anyhow!("This version is unavailable."))
+            .ok_or_else(|| anyhow::anyhow!(crate::i18n::strings().version_unavailable))
     }
 
     fn object(&self, entry: &Entry) -> PathBuf {
@@ -147,7 +147,7 @@ impl Profile {
             saves.pending.insert(pin.clone());
             saves.failures.insert(
                 pin.0.clone(),
-                "端末の音源を確認できませんでした。ホストに接続して保存し直してください。".into(),
+                crate::i18n::strings().saved_copy_unverified.into(),
             );
             self.update_saves(saves)?;
         }

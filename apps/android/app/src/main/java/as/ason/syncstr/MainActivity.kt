@@ -24,7 +24,7 @@ class MainActivity : Activity() {
     private data class Route(val page: Page, val id: String? = null, var scroll: Int = 0)
     private val history = mutableListOf(Route(Page.HOME))
     private val route get() = history.last()
-    private val store by lazy { HostStore(filesDir.resolve("host-v1")) }
+    private val store by lazy { HostStore(filesDir.resolve("host-v1")) { CatalogLabels(getString(R.string.unknown_album), getString(R.string.unknown_artist)) } }
     private val ui by lazy { MusicViews(this, store) }
     private val main = Handler(Looper.getMainLooper())
     private lateinit var body: LinearLayout
@@ -433,7 +433,7 @@ class MainActivity : Activity() {
                     if (artist != null) setOnClickListener { open(Page.ARTIST, artist.id) }
                 })
             }
-            addView(label(if (conflict) getString(R.string.conflict) else getString(R.string.count, items.size), 14, muted)
+            addView(label(if (conflict) getString(R.string.conflict) else resources.getQuantityString(R.plurals.count, items.size, items.size), 14, muted)
                 .apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(14)); maxLines = 3 })
             val available = items.filter { it.audio != null }
             if (available.isNotEmpty()) addView(row().apply {
@@ -519,7 +519,7 @@ class MainActivity : Activity() {
             snapshot?.let { data ->
                 addView(label(data.catalog.name, 22, bold = true))
                 addView(label(data.host.origin, 15, accent).apply { maxLines = 3 })
-                addView(label(getString(R.string.count, data.catalog.songs.size), 14, muted))
+                addView(label(resources.getQuantityString(R.plurals.count, data.catalog.songs.size, data.catalog.songs.size), 14, muted))
             }
             addView(label(getString(R.string.address), 18, bold = true).apply { setPadding(0, dp(24), 0, dp(8)) })
             addView(label(getString(R.string.intro), 15, muted).apply { maxLines = 8; setPadding(0, 0, 0, dp(16)) })

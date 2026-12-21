@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w390dp-h844dp-night")
+@Config(sdk = [35], qualifiers = "en-w390dp-h844dp-night")
 class LibraryUiTest {
     private val playback = Robolectric.buildService(PlaybackService::class.java)
 
@@ -37,6 +37,8 @@ class LibraryUiTest {
         if (view is ViewGroup) (0 until view.childCount).flatMap { children(view.getChildAt(it)) }
         else emptyList()
 
+    private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+
     private fun settle() {
         catalogWorker.submit {}.get(5, TimeUnit.SECONDS)
         shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
@@ -48,7 +50,7 @@ class LibraryUiTest {
             val decor = controller.get().window.decorView
             val views = children(decor)
             views.filterIsInstance<EditText>().single().setText("http://music.example.test")
-            assertTrue(views.filterIsInstance<TextView>().single { it.text.toString() == "ライブラリに接続" }.performClick())
+            assertTrue(views.filterIsInstance<TextView>().single { it.text.toString() == string(R.string.connect) }.performClick())
             assertTrue(children(decor).filterIsInstance<TextView>().any { it.text == controller.get().getString(R.string.bad_address) })
         }
     }
@@ -80,14 +82,14 @@ class LibraryUiTest {
             click("North")
             assertTrue(find("1:02 / 3:41").isShown)
             assertFalse(playback.get().active)
-            click("ライブラリ")
-            click("アルバム")
+            click(string(R.string.library))
+            click(string(R.string.albums))
             click("Blue")
-            assertTrue(find("再生").isShown)
-            click("検索")
+            assertTrue(find(string(R.string.play)).isShown)
+            click(string(R.string.search))
             children(decor).filterIsInstance<EditText>().single().setText("No match")
             settle()
-            assertTrue(find("一致する曲がありません").isShown)
+            assertTrue(find(string(R.string.no_results)).isShown)
         }
     }
 }

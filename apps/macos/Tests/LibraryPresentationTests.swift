@@ -143,9 +143,9 @@ struct LibraryPresentationTests {
         let albums = Library.preparedAlbums(tracks, organization: nil)
         #expect(albums.map(\.title) == ["First song", "Named album", "Second song"])
         #expect(Set(albums.map(\.id)) == ["one", "two", "named"])
-        #expect(albums.first?.artist == "アーティスト不明")
+        #expect(albums.first?.artist == "Unknown Artist")
         #expect(albums.first?.tracks == [tracks[0]])
-        #expect(Track(id: "empty", title: " ", artist: nil).albumDisplayTitle == "アルバム未設定")
+        #expect(Track(id: "empty", title: " ", artist: nil).albumDisplayTitle == "Unknown Album")
     }
 
     @Test
@@ -203,7 +203,7 @@ struct LibraryPresentationTests {
             LocalEntry(track: $0, sha256: String(repeating: "a", count: 64), artwork: nil)
         })
         let album = Library.preparedAlbums(tracks, organization: organization).first
-        #expect(album?.artist == "Artist A、Artist B")
+        #expect(album?.artist == "Artist A, Artist B")
         #expect(album?.detailArtist == "V.A.")
         #expect(Set(album?.tracks.compactMap(\.artist) ?? []) == ["Artist A", "Artist B"])
         for index in organization.tracks.indices {
@@ -263,7 +263,7 @@ struct LibraryPresentationTests {
         let album = try #require(library.albums.first)
         #expect(library.albums.count == 1)
         #expect(album.tracks.map(\.id) == ["one", "two"])
-        #expect(album.artist == "B、A")
+        #expect(album.artist == "B, A")
         #expect(album.coverArt == images.red)
         #expect(library.album(id: album.id)?.tracks.map(\.id) == ["one", "two"])
         #expect(library.albums(for: "B").map(\.id) == [album.id])

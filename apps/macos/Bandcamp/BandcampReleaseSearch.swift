@@ -4,10 +4,16 @@ import Foundation
 /// Send just the filters chosen by the listener. Match titles against the local
 /// catalog (including hidden albums) only after receiving a page of results.
 struct BandcampReleaseQuery: Equatable {
-    enum Period: String, CaseIterable {
-        case any = "指定なし"
-        case month = "過去30日"
-        case year = "過去1年"
+    enum Period: CaseIterable {
+        case any, month, year
+
+        var title: String {
+            switch self {
+            case .any: String(localized: "Any", comment: "Release date filter: no restriction.")
+            case .month: String(localized: "Past 30 Days", comment: "Release date filter.")
+            case .year: String(localized: "Past Year", comment: "Release date filter.")
+            }
+        }
     }
 
     var artist = ""

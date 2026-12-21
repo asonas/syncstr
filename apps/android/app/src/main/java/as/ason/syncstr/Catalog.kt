@@ -3,6 +3,9 @@ package `as`.ason.syncstr
 import com.google.gson.Gson
 import java.io.Reader
 
+/** Display text for missing album and artist names; resolved from resources by the caller. */
+internal data class CatalogLabels(val unknownAlbum: String = "Unknown album", val unknownArtist: String = "Unknown artist")
+
 internal val hashPattern = Regex("[a-f0-9]{64}")
 
 data class Audio(val hash: String, val size: Long, val suffix: String)
@@ -25,7 +28,7 @@ internal class Catalog private constructor(
 
     companion object {
         // Decode only the fields the reader needs. The original response is cached on disk.
-        fun read(reader: Reader): Catalog {
+        fun read(reader: Reader, labels: CatalogLabels = CatalogLabels()): Catalog {
             val body = Gson().fromJson(reader, Document::class.java)
             require(body.id.isNotBlank() && body.name.isNotBlank() && body.marker.isNotBlank())
             val org = body.organization
@@ -52,8 +55,8 @@ internal class Catalog private constructor(
                 val key = org.track(t.id)
                 val album = membership[key]
                 val cover = album?.let { choice("artwork", it) ?: covers[it] }?.takeIf(hashPattern::matches)
-                val item = MusicItem(t.id, album, (titles[album] ?: t.album).orEmpty().ifBlank { "アルバム未設定" },
-                    t.artist.orEmpty().ifBlank { "アーティスト不明" }, records[key]?.imported?.albumArtist, t.title.trim(),
+                val item = MusicItem(t.id, album, (titles[album] ?: t.album).orEmpty().ifBlank { labels.unknownAlbum },
+                    t.artist.orEmpty().ifBlank { labels.unknownArtist }, records[key]?.imported?.albumArtist, t.title.trim(),
                     t.discNumber, t.track, Audio(entry.sha256, t.size, t.suffix), cover,
                     (t.duration * 1000).toInt(), t.addedAt,
                     album != null && choices["visibility" to album].orEmpty().any { it.value == "true" })

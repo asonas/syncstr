@@ -22,11 +22,22 @@ struct RecentAlbumSection: Identifiable {
 }
 
 enum LibraryDestination: String, CaseIterable, Codable {
+    // Raw values are persisted identifiers; use `title` for display.
     case recentlyAdded = "最近追加した項目"
     case albums = "アルバム"
     case artists = "アーティスト"
     case songs = "曲"
     case hiddenAlbums = "非表示にしたアルバム"
+
+    var title: String {
+        switch self {
+        case .recentlyAdded: String(localized: "Recently Added", comment: "Library section title.")
+        case .albums: String(localized: "Albums", comment: "Library section title.")
+        case .artists: String(localized: "Artists", comment: "Library section title.")
+        case .songs: String(localized: "Songs", comment: "Library section title.")
+        case .hiddenAlbums: String(localized: "Hidden Albums", comment: "Library section title.")
+        }
+    }
 
     var icon: String {
         switch self {
@@ -40,9 +51,18 @@ enum LibraryDestination: String, CaseIterable, Codable {
 }
 
 enum PlaybackRepeat: String, CaseIterable, Codable {
+    // Raw values are persisted identifiers; use `title` for display.
     case off = "オフ"
     case all = "すべて"
     case one = "1曲"
+
+    var title: String {
+        switch self {
+        case .off: String(localized: "Off", comment: "Repeat mode.")
+        case .all: String(localized: "All", comment: "Repeat mode: repeat the whole queue.")
+        case .one: String(localized: "One Song", comment: "Repeat mode: repeat the current song.")
+        }
+    }
 
     var next: PlaybackRepeat {
         switch self {
@@ -264,10 +284,10 @@ final class Library: ObservableObject {
         let records = Dictionary(uniqueKeysWithValues: (organization?.tracks ?? []).map { ($0.id, $0) })
         let images = organization.map(AlbumArtworkLookup.init)
         return Dictionary(grouping: tracks, by: \.albumKey).map { key, tracks in
-            Album(id: key, title: tracks.first?.albumDisplayTitle ?? "アルバム未設定",
+            Album(id: key, title: tracks.first?.albumDisplayTitle ?? String(localized: "Unknown Album", comment: "Album title when the tracks have no album."),
                   artist: albumArtists[key] ?? organization?.artistCredit(for: tracks.sorted {
                       ($0.discNumber ?? 1, $0.track ?? 0, $0.id) < ($1.discNumber ?? 1, $1.track ?? 0, $1.id)
-                  }, records: records) ?? tracks.first?.artist ?? "アーティスト不明",
+                  }, records: records) ?? tracks.first?.artist ?? String(localized: "Unknown Artist", comment: "Artist name when the track has none."),
                   tracks: tracks.sorted {
                       if ($0.discNumber ?? 1) != ($1.discNumber ?? 1) {
                           return ($0.discNumber ?? 1) < ($1.discNumber ?? 1)
@@ -322,7 +342,7 @@ final class Library: ObservableObject {
             }
         }
         catalogTracks = tracks.filter { !hiddenIDs.contains($0.albumKey) }
-        tracksByArtist = Dictionary(grouping: catalogTracks) { $0.artist ?? "アーティスト不明" }
+        tracksByArtist = Dictionary(grouping: catalogTracks) { $0.artist ?? String(localized: "Unknown Artist", comment: "Artist name when the track has none.") }
 #if os(macOS)
         if musicFolder != nil {
             for album in albums {
@@ -334,7 +354,7 @@ final class Library: ObservableObject {
         artistNames = tracksByArtist.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         albumsByArtist = [:]
         for album in albums {
-            var credits = Set(album.tracks.map { $0.artist ?? "アーティスト不明" })
+            var credits = Set(album.tracks.map { $0.artist ?? String(localized: "Unknown Artist", comment: "Artist name when the track has none.") })
 #if os(macOS)
             if musicFolder != nil { credits.insert(album.artist) }
 #endif
@@ -382,7 +402,7 @@ final class Library: ObservableObject {
     var canGoPrevious: Bool { currentIndex != nil }
     var canGoNext: Bool { currentIndex.map { $0 + 1 < queue.count || repeatMode == .all } ?? false }
     var canSeek: Bool { player?.currentItem?.status == .readyToPlay && !loading && duration > 0 }
-    var playbackAction: String { loading ? "再生の準備をキャンセル" : playing || wantsPlayback ? "一時停止" : "再生" }
+    var playbackAction: String { loading ? String(localized: "Cancel Preparing Playback") : playing || wantsPlayback ? String(localized: "Pause") : String(localized: "Play") }
 
     /// Whether the album shows a cover the listener chose, rather than one picked automatically.
     func hasChosenArtwork(_ album: String) -> Bool {
@@ -431,7 +451,7 @@ final class Library: ObservableObject {
                 await openMusicFolder(url)?.value
             } catch {
                 guard generation == catalogGeneration else { return }
-                folderSetup = .failure("前回の音楽フォルダを開けません")
+                folderSetup = .failure(String(localized: "Couldn't open the last music folder"))
             }
             return
         }
@@ -479,7 +499,7 @@ final class Library: ObservableObject {
                 let bookmark = try await CatalogStorage.shared.perform { try access.bookmark() }
                 try await transfer.selectMusicFolder(bookmark) { self.applyFolder(folder) }
             } catch {
-                folderSetup = isHostCancellation(error) ? nil : .failure("「\(name)」を開けません")
+                folderSetup = isHostCancellation(error) ? nil : .failure(String(localized: "Couldn't open \"\(name)\""))
             }
         }
         folderTask = task
@@ -610,7 +630,7 @@ final class Library: ObservableObject {
         restorePlayback()
         if let current, !tracks.contains(where: { $0.id == current.id }) {
             pause()
-            playbackFailure = "この曲はライブラリから削除されているため再生できません。別の曲を選んでください。"
+            playbackFailure = String(localized: "This song was removed from the library and can't be played. Choose another song.")
         }
     }
 
@@ -775,7 +795,7 @@ final class Library: ObservableObject {
             diagnosticFailed = true
             failedDiagnosticID = trace?.id
             wantsPlayback = false
-            playbackFailure = "この曲はライブラリから削除されているため再生できません。別の曲を選んでください。"
+            playbackFailure = String(localized: "This song was removed from the library and can't be played. Choose another song.")
             return
         }
         if playing { return }
@@ -798,7 +818,7 @@ final class Library: ObservableObject {
             trace?.record("player", "reuse")
             if let url = transfer.playbackCache.protectedURL {
                 do { try transfer.playbackCache.markPlayed(url) }
-                catch { message = "キャッシュの利用日時を更新できませんでした。\(error.localizedDescription)" }
+                catch { message = String(localized: "Couldn't update the cache usage date. \(error.localizedDescription)") }
             }
             if duration > 0 && position >= duration { seek(to: 0) }
             player.play()
@@ -837,7 +857,7 @@ final class Library: ObservableObject {
                 failedDiagnosticID = trace?.id
                 loading = false
                 wantsPlayback = false
-                playbackFailure = "音源を取得できませんでした。\(error.localizedDescription)"
+                playbackFailure = String(localized: "Couldn't get the audio. \(error.localizedDescription)")
                 persistPlayback()
             }
         }
@@ -851,7 +871,7 @@ final class Library: ObservableObject {
         playbackPreparation = .preparing
         transfer.playbackCache.protectedURL = url
         do { try transfer.playbackCache.markPlayed(url) }
-        catch { message = "キャッシュの利用日時を更新できませんでした。\(error.localizedDescription)" }
+        catch { message = String(localized: "Couldn't update the cache usage date. \(error.localizedDescription)") }
         let player = makePlayer(url)
         player.volume = Float(volume)
         trace?.record("player", "created", fields: ["has_item": String(player.currentItem != nil)])
@@ -890,7 +910,7 @@ final class Library: ObservableObject {
                 playing = false
                 loading = false
                 wantsPlayback = false
-                playbackFailure = "曲を再生できませんでした。再試行するか、別の曲を選んでください。"
+                playbackFailure = String(localized: "Couldn't play the song. Try again or choose another song.")
             }
         }
         durationObservation = item.observe(\.duration, options: [.initial, .new]) { [weak self] item, _ in
@@ -1052,7 +1072,7 @@ final class Library: ObservableObject {
         transfer.setSavesBackgrounded(backgrounded)
         if backgrounded, loading, player == nil {
             pause()
-            playbackFailure = "バックグラウンドでは音源を取得できません。アプリを開いて再試行してください。"
+            playbackFailure = String(localized: "Audio can't be fetched in the background. Open the app and try again.")
         }
     }
 
@@ -1078,7 +1098,7 @@ final class Library: ObservableObject {
         player = nil
         transfer.playbackCache.protectedURL = nil
         transfer.playbackCache.requestTrim(after: acquisition) { [weak self] error in
-            self?.message = "再生キャッシュを整理できませんでした。\(error.localizedDescription)"
+            self?.message = String(localized: "Couldn't clean up the playback cache. \(error.localizedDescription)")
         }
         playing = false
         loading = false
@@ -1094,7 +1114,7 @@ final class Library: ObservableObject {
                 queue: queue, orderedQueue: orderedQueue, shuffled: shuffled, repeatMode: repeatMode)
             try JSONEncoder().encode(snapshot).write(to: localStore.root.appendingPathComponent("playback.json"), options: .atomic)
             lastPersistedSecond = position.rounded(.down)
-        } catch { message = "再生位置を保存できませんでした。\(error.localizedDescription)" }
+        } catch { message = String(localized: "Couldn't save the playback position. \(error.localizedDescription)") }
     }
 
     private func restorePlayback() {
@@ -1120,7 +1140,7 @@ final class Library: ObservableObject {
             queueSelection = saved.queueSelection
             duration = saved.duration
             position = saved.duration > 0 ? min(saved.position, saved.duration) : saved.position
-        } catch { message = "前回の再生状態を復元できませんでした。\(error.localizedDescription)" }
+        } catch { message = String(localized: "Couldn't restore the previous playback state. \(error.localizedDescription)") }
     }
 
     func closeLibrary() {
@@ -1242,7 +1262,7 @@ final class Library: ObservableObject {
             try AVAudioSession.sharedInstance().setActive(true)
             return true
         } catch {
-            message = "音声出力を開始できませんでした。再生をもう一度お試しください。"
+            message = String(localized: "Couldn't start audio output. Try playing again.")
             return false
         }
     }

@@ -15,7 +15,7 @@ internal val audioWorker = Executors.newSingleThreadExecutor()
 class PlaybackService : Service() {
     internal inner class Connection : Binder() { val service get() = this@PlaybackService }
     private val main = Handler(Looper.getMainLooper())
-    private val store by lazy { HostStore(filesDir.resolve("host-v1")) }
+    private val store by lazy { HostStore(filesDir.resolve("host-v1")) { CatalogLabels(getString(R.string.unknown_album), getString(R.string.unknown_artist)) } }
     private val manager by lazy { getSystemService(AudioManager::class.java) }
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()

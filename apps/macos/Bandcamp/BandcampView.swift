@@ -4,14 +4,27 @@ import WebKit
 
 struct BandcampRequest: Identifiable {
     enum Section: String, CaseIterable {
-        case discover = "見つける"
+        case discover
 #if os(macOS)
-        case releases = "リリース検索"
+        case releases
 #endif
-        case wishlist = "欲しいものリスト"
+        case wishlist
 #if os(macOS)
-        case collection = "購入済み"
+        case collection
 #endif
+
+        var title: String {
+            switch self {
+            case .discover: String(localized: "Discover", comment: "Bandcamp section.")
+#if os(macOS)
+            case .releases: String(localized: "Release Search", comment: "Bandcamp section.")
+#endif
+            case .wishlist: String(localized: "Wishlist", comment: "Bandcamp section.")
+#if os(macOS)
+            case .collection: String(localized: "Purchased", comment: "Bandcamp section.")
+#endif
+            }
+        }
     }
 
     let id = UUID()
@@ -104,11 +117,11 @@ struct BandcampView: View {
 #endif
         .background(AppearanceColors.content)
         .interactiveDismissDisabled(importing)
-        .alert("ブラウザで開きますか？", isPresented: Binding(
+        .alert("Open in Browser?", isPresented: Binding(
             get: { browser.external != nil }, set: { if !$0 { browser.external = nil } }
         ), presenting: browser.external) { page in
-            Button("開く") { openURL(page) }
-            Button("キャンセル", role: .cancel) {}
+            Button("Open") { openURL(page) }
+            Button("Cancel", role: .cancel) {}
         } message: { page in
             Text(page.host ?? "")
         }
@@ -117,7 +130,7 @@ struct BandcampView: View {
     private var sections: some View {
         Picker("Bandcamp", selection: $section) {
             ForEach(BandcampRequest.Section.allCases, id: \.self) { item in
-                Text(item.rawValue).tag(item)
+                Text(item.title).tag(item)
             }
         }
         .pickerStyle(.segmented)
@@ -127,7 +140,7 @@ struct BandcampView: View {
 
     private var close: some View {
         Button { dismiss() } label: {
-            Text("閉じる")
+            Text("Close")
 #if os(iOS)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
 #endif
@@ -140,26 +153,26 @@ struct BandcampView: View {
     private var discovery: some View {
         VStack(spacing: 0) {
             HStack(spacing: 2) {
-                Button("戻る", systemImage: "chevron.left") { browser.webView.goBack() }
+                Button("Back", systemImage: "chevron.left") { browser.webView.goBack() }
                     .disabled(!browser.canGoBack)
-                    .help("戻る")
-                Button("Discoverを開く", systemImage: "house") { browser.open(BandcampPage.discover) }
-                    .help("Discoverを開く")
-                Button("再読み込み", systemImage: "arrow.clockwise", action: browser.reload)
-                    .help("再読み込み")
+                    .help("Back")
+                Button("Open Discover", systemImage: "house") { browser.open(BandcampPage.discover) }
+                    .help("Open Discover")
+                Button("Reload", systemImage: "arrow.clockwise", action: browser.reload)
+                    .help("Reload")
                 if browser.loading {
                     ProgressView().controlSize(.small).padding(.horizontal, 4)
                 }
                 Spacer(minLength: 0)
                 if let release {
-                    let label = isSaved ? "欲しいものリストから削除" : "欲しいものリストに追加"
+                    let label = isSaved ? String(localized: "Remove from Wishlist") : String(localized: "Add to Wishlist")
                     Button(label, systemImage: isSaved ? "bookmark.fill" : "bookmark") { toggle(release) }
                         .help(label)
                         .accessibilityIdentifier("bandcamp-wishlist-toggle")
                 }
                 if let page = browser.url, BandcampPage.canBrowse(page) {
-                    Button("ブラウザで開く", systemImage: "safari") { openURL(page) }
-                        .help("ブラウザで開く")
+                    Button("Open in Browser", systemImage: "safari") { openURL(page) }
+                        .help("Open in Browser")
                 }
             }
             .labelStyle(.iconOnly)
@@ -173,9 +186,9 @@ struct BandcampView: View {
             Divider()
             if browser.failed {
                 ContentUnavailableView {
-                    Label("Bandcampを開けませんでした", systemImage: "network.slash")
+                    Label("Couldn't Open Bandcamp", systemImage: "network.slash")
                 } actions: {
-                    Button("再試行", action: browser.reload)
+                    Button("Try Again", action: browser.reload)
                 }
             } else {
                 BandcampWebView(webView: browser.webView)
@@ -186,7 +199,7 @@ struct BandcampView: View {
                 HStack(spacing: 16) {
                     Text(track.title).lineLimit(1)
                     Spacer(minLength: 0)
-                    Button("元の曲を再開") { library.resumePlayback() }
+                    Button("Resume Original Song") { library.resumePlayback() }
                         .buttonStyle(.borderedProminent)
                 }
                 .padding(.horizontal, 16)
@@ -209,11 +222,11 @@ struct BandcampView: View {
     @ViewBuilder private var savedReleases: some View {
         if wishlist.links.isEmpty {
             ContentUnavailableView {
-                Label("欲しいものリストは空です", systemImage: "bookmark")
+                Label("Your Wishlist Is Empty", systemImage: "bookmark")
             } description: {
-                Text("アルバムや曲のページでブックマークを押すと、この端末にリンクを保存できます。")
+                Text("Tap the bookmark on an album or song page to save its link on this device.")
             } actions: {
-                Button("作品を探す") { section = .discover }
+                Button("Find Releases") { section = .discover }
             }
         } else {
             List(wishlist.links, id: \.self) { page in
@@ -231,9 +244,9 @@ struct BandcampView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    Button("欲しいものリストから削除", systemImage: "bookmark.fill") { toggle(page) }
+                    Button("Remove from Wishlist", systemImage: "bookmark.fill") { toggle(page) }
                         .labelStyle(.iconOnly).buttonStyle(BandcampIconButtonStyle())
-                        .help("欲しいものリストから削除")
+                        .help("Remove from Wishlist")
                 }
                 .padding(.vertical, 8)
             }
