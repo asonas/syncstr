@@ -43,6 +43,7 @@ struct LibraryView: View {
     }
 
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hostSetup: HostSetupRequest?
     // Onboarding shows the host steps in its own window rather than a sheet.
     @State private var onboardingHost: HostSetupRequest?
@@ -76,8 +77,10 @@ struct LibraryView: View {
                             // The full player carries its own transport.
                             if library.current != nil && !browser.page.showingNowPlaying {
                                 playbackBar.padding(.horizontal, 20).padding(.bottom, 20)
+                                    .transition(.opacity)
                             }
                         }
+                        .animation(.smooth(duration: 0.3), value: browser.page.showingNowPlaying)
                 }
             } else {
                 VStack(spacing: 16) {
@@ -323,7 +326,11 @@ struct LibraryView: View {
                     .opacity(browser.page.showingNowPlaying ? 0 : 1)
                     .allowsHitTesting(!browser.page.showingNowPlaying)
                     .accessibilityHidden(browser.page.showingNowPlaying)
-                if browser.page.showingNowPlaying { nowPlaying }
+                // The player rises over the library from the floating bar it replaces.
+                if browser.page.showingNowPlaying {
+                    nowPlaying.background(AppearanceColors.content)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                }
             }
         }
     }
