@@ -32,6 +32,34 @@ struct SavedLibraryPage<Page: LibraryPage>: Codable {
 }
 
 #if os(macOS)
+/// Keys that move through the Now Playing queue: the arrows, and Control-N and Control-P.
+enum QueueKey: Equatable {
+    case next, previous, play
+
+    init?(_ event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        switch (event.specialKey, modifiers) {
+        case (.downArrow?, []): self = .next
+        case (.upArrow?, []): self = .previous
+        case (.carriageReturn?, []), (.enter?, []): self = .play
+        default:
+            guard modifiers == .control else { return nil }
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "n": self = .next
+            case "p": self = .previous
+            default: return nil
+            }
+        }
+    }
+
+    /// The queue position after a move, among the positions the search leaves visible.
+    static func move(_ step: Int, from selection: Int?, current: Int?, in visible: [Int]) -> Int? {
+        let start = [selection, current].lazy.compactMap { $0 }.compactMap { visible.firstIndex(of: $0) }.first
+        guard let start else { return step > 0 ? visible.first : visible.last }
+        return visible[min(max(start + step, 0), visible.count - 1)]
+    }
+}
+
 @MainActor
 final class LibraryWindows {
     static let shared = LibraryWindows(defaults: .standard)

@@ -745,6 +745,13 @@ final class Library: ObservableObject {
         select(tracks[index], autoplay: true, queueIndex: index)
     }
 
+    /// Plays one queue entry by position, so a repeated track plays the chosen occurrence.
+    func playQueue(at index: Int) {
+        guard connected, queue.indices.contains(index) else { return }
+        guard !loading || index != currentIndex else { return play(queue[index]) }
+        select(queue[index], autoplay: true, queueIndex: index)
+    }
+
     private func select(_ track: Track, autoplay: Bool, at start: Double = 0, queueIndex: Int? = nil) {
         queueSelection = queueIndex ?? (current?.id == track.id ? currentIndex : queue.firstIndex { $0.id == track.id })
         stop()

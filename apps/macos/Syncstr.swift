@@ -52,6 +52,8 @@ struct LibraryView: View {
     @State private var albumScrollPosition = ScrollPosition(idType: String.self)
     @State private var expandedFolders = Set<String>()
     @State private var queueSearch = ""
+    // The queue position the keyboard is on, separate from the playing track.
+    @State private var queueSelection: Int?
 #if DEBUG
     @State private var bandcamp: BandcampRequest?
 #endif
@@ -121,7 +123,15 @@ struct LibraryView: View {
         }
         .toolbarBackground(.hidden, for: .windowToolbar)
         .task { await library.restoreLibrary() }
-        .onChange(of: browser.page.showingNowPlaying) { queueSearch = "" }
+        .onChange(of: browser.page.showingNowPlaying) {
+            queueSearch = ""
+            queueSelection = nil
+        }
+        .onChange(of: library.queue) { queueSelection = nil }
+        .onChange(of: library.currentIndex) { queueSelection = nil }
+        .onChange(of: queueSearch) {
+            if let row = queueSelection, !queueRows.contains(where: { $0.offset == row }) { queueSelection = nil }
+        }
         .onChange(of: showsOnboarding) { _, showing in if !showing { onboardingHost = nil } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await library.restoreLibrary() }
@@ -786,6 +796,36 @@ struct LibraryView: View {
     }
 
     private var nowPlaying: some View {
+        ScrollViewReader { proxy in
+            nowPlayingLayout.background(QueueKeyMonitor { handleQueueKey($0, proxy: proxy) })
+        }
+    }
+
+    private func handleQueueKey(_ key: QueueKey, proxy: ScrollViewProxy) -> Bool {
+        // The view stays in the window while it animates out.
+        guard browser.page.showingNowPlaying else { return false }
+        let visible = queueRows.map(\.offset)
+        switch key {
+        case .play:
+            guard let queueSelection, visible.contains(queueSelection) else { return false }
+            playFromQueue(queueSelection)
+        case .next, .previous:
+            guard let row = QueueKey.move(key == .next ? 1 : -1, from: queueSelection,
+                                          current: library.currentIndex, in: visible) else { return false }
+            queueSelection = row
+            proxy.scrollTo(row)
+            let track = library.queue[row]
+            AccessibilityNotification.Announcement("\(track.title), \(track.artist ?? unknownArtist)").post()
+        }
+        return true
+    }
+
+    private func playFromQueue(_ index: Int) {
+        queueSelection = nil
+        library.playQueue(at: index)
+    }
+
+    private var nowPlayingLayout: some View {
         GeometryReader { geometry in
             if let current = library.current {
                 let artwork = min(400, max(160, geometry.size.height - 320))
@@ -890,19 +930,24 @@ struct LibraryView: View {
         .syncstrHelp(title)
     }
 
-    private var nowPlayingQueue: some View {
-        let rows = Array(library.queue.enumerated()).filter { _, track in
+    private var queueRows: [(offset: Int, element: Track)] {
+        Array(library.queue.enumerated()).filter { _, track in
             queueSearch.isEmpty || track.title.localizedStandardContains(queueSearch)
                 || (track.artist ?? unknownArtist).localizedStandardContains(queueSearch)
         }
+    }
+
+    private var nowPlayingQueue: some View {
+        let rows = queueRows
         return LazyVStack(alignment: .leading, spacing: 0) {
             Text("\(library.queue.count) tracks").font(.system(size: 13)).foregroundStyle(Studio.fog)
                 .padding(.horizontal, 8).padding(.bottom, 16)
-            ForEach(rows, id: \.element.id) { index, track in
-                MacTrackRow(library: library, track: track, index: index, play: { library.play(track) },
-                            showArtist: false, showsCover: true)
+            ForEach(rows, id: \.offset) { index, track in
+                MacTrackRow(library: library, track: track, index: index, play: { playFromQueue(index) },
+                            showArtist: false, showsCover: true, isCurrent: library.currentIndex == index,
+                            keyboardSelected: queueSelection == index)
                     .overlay(alignment: .bottom) {
-                        if library.current?.id != track.id { rule }
+                        if library.currentIndex != index && queueSelection != index { rule }
                     }
             }
             if rows.isEmpty && !queueSearch.isEmpty {
@@ -1023,6 +1068,9 @@ private struct MacTrackRow: View {
     var dense = false
     var striped = false
     var showsCover = false
+    /// The queue decides this by position, because a track can be queued more than once.
+    var isCurrent: Bool?
+    var keyboardSelected = false
     @State private var isHovered = false
 
     private func stateLabel(_ state: OfflineSaveRequest.State) -> LocalizedStringKey {
@@ -1036,7 +1084,7 @@ private struct MacTrackRow: View {
     }
 
     var body: some View {
-        let selected = library.current?.id == track.id
+        let selected = isCurrent ?? (library.current?.id == track.id)
         let accentSelection = selected && !dense
         let secondary = accentSelection ? Color.white : Studio.fog
         return HStack(spacing: 16) {
@@ -1078,7 +1126,7 @@ private struct MacTrackRow: View {
                 }.frame(maxWidth: .infinity, minHeight: dense ? 32 : showsCover ? 64 : 48).contentShape(Rectangle())
             }.buttonStyle(.plain)
                 .accessibilityLabel("\(track.title), \(track.artist ?? unknownArtist), \(playbackTime(track.duration ?? 0))")
-                .accessibilityAddTraits(library.current?.id == track.id ? .isSelected : [])
+                .accessibilityAddTraits(selected ? .isSelected : [])
             // Queue rows have no save column, so the title keeps the space;
             // a pending save still shows beside the duration.
             if showsCover {
@@ -1123,8 +1171,14 @@ private struct MacTrackRow: View {
                 let shape = RoundedRectangle(cornerRadius: dense ? 4 : 10)
                 shape
                     .fill(selected ? (dense ? Studio.control : Studio.button)
-                          : hovered ? Studio.control
+                          : hovered || keyboardSelected ? Studio.control
                           : striped ? Studio.carbon : Color.clear)
+                    .overlay {
+                        if keyboardSelected {
+                            // On the accent fill, a white outline inside the edge stays visible.
+                            shape.inset(by: selected ? 3 : 0).strokeBorder(selected ? Color.white : Studio.signal, lineWidth: 2)
+                        }
+                    }
             }
         }
         .onHover { isHovered = $0 }
@@ -1146,6 +1200,38 @@ private struct MacTrackRow: View {
             }
         }
         .font(.caption).foregroundStyle(.secondary)
+    }
+}
+
+/// Reads the queue keys while its window has them and no text field is being edited.
+private struct QueueKeyMonitor: NSViewRepresentable {
+    let handle: (QueueKey) -> Bool
+
+    func makeNSView(context: Context) -> MonitorView { MonitorView() }
+    func updateNSView(_ view: MonitorView, context: Context) { view.handle = handle }
+    static func dismantleNSView(_ view: MonitorView, coordinator: ()) { view.removeMonitor() }
+
+    final class MonitorView: NSView {
+        var handle: (QueueKey) -> Bool = { _ in false }
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            removeMonitor()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window = self.window, event.window === window,
+                      // Text editing and a focused slider keep their own arrow keys.
+                      !(window.firstResponder is NSText), !(window.firstResponder is NSControl),
+                      let key = QueueKey(event), self.handle(key) else { return event }
+                return nil
+            }
+        }
+
+        func removeMonitor() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
     }
 }
 

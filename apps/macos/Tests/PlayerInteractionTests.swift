@@ -40,6 +40,50 @@ final class PlayerInteractionTests: XCTestCase {
         XCTAssertEqual(library.queue.map(\.id), repeated.map(\.id))
     }
 
+#if os(macOS)
+    func testQueuePlaysTheChosenOccurrenceOfARepeatedTrack() throws {
+        let library = try library()
+        defer { library.closeLibrary() }
+        let repeated = [library.tracks[0], library.tracks[1], library.tracks[0]]
+        library.playPlaylist(repeated, at: 1)
+        library.playQueue(at: 2)
+        XCTAssertEqual(library.currentIndex, 2)
+        XCTAssertEqual(library.queue.map(\.id), repeated.map(\.id))
+        library.playQueue(at: 3)
+        XCTAssertEqual(library.currentIndex, 2)
+    }
+
+    func testQueueKeysReadArrowsControlLettersAndReturn() {
+        func key(_ characters: String, _ modifiers: NSEvent.ModifierFlags = []) -> QueueKey? {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0,
+                             context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                             isARepeat: false, keyCode: 0).flatMap { QueueKey($0) }
+        }
+        XCTAssertEqual(key("\u{F701}", [.function, .numericPad]), .next)
+        XCTAssertEqual(key("\u{F700}", [.function, .numericPad]), .previous)
+        XCTAssertEqual(key("n", .control), .next)
+        XCTAssertEqual(key("p", .control), .previous)
+        XCTAssertEqual(key("\r"), .play)
+        // Command with an arrow changes the volume, and plain letters are not navigation.
+        XCTAssertNil(key("\u{F701}", [.command, .function, .numericPad]))
+        XCTAssertNil(key("n"))
+        XCTAssertNil(key("n", [.control, .shift]))
+    }
+
+    func testQueueSelectionStartsAtTheCurrentTrackAndStaysInTheVisibleRows() {
+        let all = Array(0..<5)
+        XCTAssertEqual(QueueKey.move(1, from: nil, current: 2, in: all), 3)
+        XCTAssertEqual(QueueKey.move(-1, from: 3, current: 2, in: all), 2)
+        XCTAssertEqual(QueueKey.move(1, from: 4, current: 2, in: all), 4)
+        XCTAssertEqual(QueueKey.move(-1, from: 0, current: 2, in: all), 0)
+        // A search leaves only some rows.
+        XCTAssertEqual(QueueKey.move(1, from: 1, current: 2, in: [1, 4]), 4)
+        XCTAssertEqual(QueueKey.move(1, from: 3, current: 2, in: [1, 4]), 1)
+        XCTAssertEqual(QueueKey.move(-1, from: nil, current: 2, in: [1, 4]), 4)
+        XCTAssertNil(QueueKey.move(1, from: nil, current: 2, in: []))
+    }
+#endif
+
 #if DEBUG
     func testPreviewDuringPreparationKeepsQueuePositionAndOnlyOffersExplicitResume() async throws {
         let library = try library()
