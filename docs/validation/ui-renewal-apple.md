@@ -16,9 +16,8 @@ Report a difference from the design before changing the design or the code.
   [macOS guide](../../apps/macos/README.md#build-and-run). Confirm that only one
   Syncstr process runs, from the new build.
 - iPhone and iPad: use the
-  [iOS verification guide](../../apps/ios/README.md#verification), or run the
-  Weekly Simulator workflow on a pushed branch. Record Simulator and device
-  results separately.
+  [iOS verification guide](../../apps/ios/README.md#verification), or check the
+  TestFlight build on a device. Record Simulator and device results separately.
 - Library: the public sample library is enough for most checks. Choose
   **ホストに接続**, then **サンプルライブラリを試す**. A library with more than one
   month of additions, a long album or artist name, and an empty state are
@@ -135,8 +134,8 @@ while the pane shows it, so check each of these:
 
 ### UI tests
 
-These reach the changed player and the unconnected state. Run them in the
-Weekly Simulator workflow or the local Simulator runner.
+These reach the changed player and the unconnected state. No CI workflow runs
+them; use the [Simulator runner](../../apps/ios/README.md#verification).
 
 - [ ] `LibraryExperienceTests`
 - [ ] `LibraryFlowTests`
