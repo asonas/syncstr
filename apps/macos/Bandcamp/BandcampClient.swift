@@ -63,19 +63,19 @@ enum BandcampError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .authentication: "接続できません。Fan Settingsで発行したSubsonic専用のユーザー名とパスワードを確認してください。"
-        case .keychain: "キーチェーンを使えません。アクセスを許可してから再試行してください。"
-        case .unavailable: "Bandcampに接続できません。通信環境を確認してから再試行してください。"
-        case .invalidResponse: "Bandcampから作品の情報を取得できませんでした。もう一度更新してください。"
-        case .incompleteAlbum: "すべての曲を取得できませんでした。作品を更新してからもう一度お試しください。"
-        case .invalidAudio: "音源が壊れているか、再生できない形式です。購入ページから別の形式をダウンロードしてください。"
-        case .incompatibleFormat: "この形式には対応していません。FLAC、ALAC、MP3などを選んでください。"
-        case .cannotWrite: "音楽フォルダに保存できません。空き容量と書き込み権限を確認してください。"
-        case .emptySelection: "取り込める音源がありません。アルバムのZIP、フォルダ、音源ファイルを選んでください。"
-        case .duplicate: "同じ音源か同じ名前のフォルダがあります。元のファイルは変更していません。"
-        case .invalidArchive: "ZIPを展開できません。購入ページから再取得するか、展開済みのフォルダを選んでください。"
-        case .savedOnly: "音源は保存しました。ライブラリを更新して、すべての曲が表示されるか確認してください。"
-        case .wrongRelease: "曲数、作品名、曲名が購入済みの作品と一致しません。関連付けずに取り込む場合は、上の「ZIP・フォルダから取り込む」を使ってください。"
+        case .authentication: String(localized: "Couldn't connect. Check the Subsonic-only username and password issued in Fan Settings.")
+        case .keychain: String(localized: "Keychain isn't available. Allow access and try again.")
+        case .unavailable: String(localized: "Couldn't connect to Bandcamp. Check your network and try again.")
+        case .invalidResponse: String(localized: "Couldn't get release details from Bandcamp. Refresh and try again.")
+        case .incompleteAlbum: String(localized: "Couldn't get all the songs. Refresh the release and try again.")
+        case .invalidAudio: String(localized: "The audio is damaged or in a format that can't be played. Download another format from the purchase page.")
+        case .incompatibleFormat: String(localized: "This format isn't supported. Choose FLAC, ALAC, MP3, or similar.")
+        case .cannotWrite: String(localized: "Couldn't save to the music folder. Check the free space and write permission.")
+        case .emptySelection: String(localized: "There's no audio to import. Choose an album ZIP, a folder, or audio files.")
+        case .duplicate: String(localized: "The same audio or a folder with the same name already exists. The original files were not changed.")
+        case .invalidArchive: String(localized: "Couldn't extract the ZIP. Download it again from the purchase page, or choose an extracted folder.")
+        case .savedOnly: String(localized: "The audio was saved. Refresh the library and check that all songs appear.")
+        case .wrongRelease: String(localized: "The song count, release title, and song titles don't match the purchased release. To import without linking, use \"Import from ZIP or Folder…\" above.")
         }
     }
 }

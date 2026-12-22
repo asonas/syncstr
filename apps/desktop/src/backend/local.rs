@@ -53,7 +53,10 @@ pub(super) async fn scan(
         let entries = match std::fs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(_) if dir != path => continue,
-            Err(e) => anyhow::bail!("「{label}」を開けません。{e}"),
+            Err(e) => anyhow::bail!((crate::i18n::strings().folder_open_failed)(
+                &label,
+                &e.to_string()
+            )),
         };
         for entry in entries.flatten() {
             tokio::task::yield_now().await;
@@ -126,7 +129,7 @@ pub(super) async fn scan(
         let album_title = album.map(str::to_owned).unwrap_or_else(|| name(parent));
         let artist = value(ItemKey::TrackArtist)
             .or_else(|| value(ItemKey::AlbumArtist))
-            .unwrap_or("不明なアーティスト");
+            .unwrap_or(crate::i18n::strings().unknown_artist);
         let album_artist = value(ItemKey::AlbumArtist).unwrap_or(artist);
         artists.insert(artist.to_owned());
         artists.insert(album_artist.to_owned());

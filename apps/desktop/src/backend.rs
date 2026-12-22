@@ -44,12 +44,12 @@ pub fn tags(path: &std::path::Path) -> (Option<u16>, Option<String>) {
 
 #[derive(Clone)]
 pub struct SaveJob {
-    pub scope: &'static str,
+    pub scope: SaveScope,
     pub pins: Arc<[crate::profile::Pin]>,
 }
 
 impl SaveJob {
-    pub fn new(scope: &'static str, tracks: &[Track]) -> Self {
+    pub fn new(scope: SaveScope, tracks: &[Track]) -> Self {
         let mut seen = std::collections::HashSet::new();
         Self {
             scope,
@@ -77,6 +77,7 @@ pub enum Command {
     Shutdown,
 }
 
+use crate::i18n::SaveScope;
 use crate::model::Track;
 use std::sync::Arc;
 pub struct Album {

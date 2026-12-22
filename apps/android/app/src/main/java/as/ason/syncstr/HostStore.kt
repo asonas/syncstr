@@ -77,7 +77,7 @@ private fun InputStream.copyBounded(file: File, limit: Long, append: Boolean = f
 }
 
 // Catalog and audio changes run on the serial library executor. Artwork has its own small pool.
-internal class HostStore(private val root: File) {
+internal class HostStore(private val root: File, private val labels: () -> CatalogLabels = { CatalogLabels() }) {
     private val active = root.resolve("active.json")
     @Volatile private var retryAt = 0L
     @Volatile private var limitedOrigin = ""
@@ -134,7 +134,7 @@ internal class HostStore(private val root: File) {
         if (!active.isFile) return null
         val host = Gson().fromJson(active.readText(), Host::class.java)
         require(hostOrigin(host.origin) == host.origin)
-        val catalog = directory(host.library).resolve("catalog.json").bufferedReader().use(Catalog::read)
+        val catalog = directory(host.library).resolve("catalog.json").bufferedReader().use { Catalog.read(it, labels()) }
         require(catalog.id == host.library)
         return Snapshot(host, catalog)
     }
@@ -154,7 +154,7 @@ internal class HostStore(private val root: File) {
                 val input = connection.inputStream
                 val body = if (connection.contentEncoding.equals("gzip", true)) GZIPInputStream(input) else input
                 body.use { it.copyBounded(temp, 256L * 1024 * 1024) }
-                val catalog = temp.bufferedReader().use(Catalog::read)
+                val catalog = temp.bufferedReader().use { Catalog.read(it, labels()) }
                 if (catalog.id != host.library) throw LibraryChanged()
                 require(catalog.etag == tag)
                 directory.resolve("catalog.json").replaceWith(temp)

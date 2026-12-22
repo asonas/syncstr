@@ -169,7 +169,7 @@ final class AlbumOrganizationTests: XCTestCase {
         XCTAssertNotEqual(organization.albumID(for: "one"), organization.albumID(for: "deluxe"))
         XCTAssertEqual(organization.tracks[0].imported.compilation, true)
         XCTAssertNil(organization.tracks[1].imported.compilation)
-        XCTAssertEqual(organization.artistCredit(for: Array(entries.prefix(2)).map(\.track)), "Artist A、Artist B")
+        XCTAssertEqual(organization.artistCredit(for: Array(entries.prefix(2)).map(\.track)), "Artist A, Artist B")
         try organization.validate()
     }
 

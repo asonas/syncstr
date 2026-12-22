@@ -68,8 +68,8 @@ struct BandcampReleaseSearchView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("ライブラリにない作品を探す").font(.title2.bold())
-            Text("検索条件をMusicBrainzに送ります。この端末でアーティスト名と作品名を照合し、所持済みの作品を除きます。")
+            Text("Find Releases Not in Your Library").font(.title2.bold())
+            Text("Your search filters are sent to MusicBrainz. Artist and release names are matched on this device to exclude releases you already own.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             filters
                 .disabled(search.loading)
@@ -77,12 +77,12 @@ struct BandcampReleaseSearchView: View {
             if search.loading {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text("MusicBrainzに問い合わせ中…")
-                    Button("キャンセル") { search.cancel() }
+                    Text("Asking MusicBrainz…")
+                    Button("Cancel") { search.cancel() }
                 }
             } else if let error = search.error {
                 Text(error).foregroundStyle(.secondary)
-                Button(search.query.fallback == BandcampPage.discover ? "Discoverを開く" : "Bandcampで直接探す") {
+                Button(search.query.fallback == BandcampPage.discover ? String(localized: "Open Discover") : String(localized: "Search Directly on Bandcamp")) {
                     open(search.query.fallback)
                 }
             }
@@ -96,28 +96,28 @@ struct BandcampReleaseSearchView: View {
     private var filters: some View {
         VStack(spacing: 8) {
             HStack {
-                TextField("アーティスト", text: $search.query.artist)
+                TextField("Artist", text: $search.query.artist)
                 if !library.artistNames.isEmpty {
-                    Menu("ライブラリから選ぶ") {
+                    Menu("Choose from Library") {
                         let artists = library.artistNames.lazy.filter {
                             search.query.artist.isEmpty || $0.localizedStandardContains(search.query.artist)
                         }.prefix(20)
                         ForEach(Array(artists), id: \.self) { artist in
                             Button(artist) { search.query.artist = artist }
                         }
-                        if artists.isEmpty { Text("該当するアーティストがいません") }
+                        if artists.isEmpty { Text("No matching artists") }
                     }
                     .fixedSize()
-                    .help("アーティスト欄の入力と一致する先頭20件を表示")
+                    .help("Shows the first 20 artists matching the Artist field")
                 }
-                Picker("発売日", selection: $search.query.period) {
-                    ForEach(BandcampReleaseQuery.Period.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker("Release Date", selection: $search.query.period) {
+                    ForEach(BandcampReleaseQuery.Period.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.fixedSize()
             }
             HStack {
-                TextField("レーベル", text: $search.query.label)
-                TextField("タグ", text: $search.query.tag)
-                Button("検索") { search.search(library) }
+                TextField("Label", text: $search.query.label)
+                TextField("Tag", text: $search.query.tag)
+                Button("Search") { search.search(library) }
                     .disabled(!search.query.hasFilter)
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
@@ -129,7 +129,7 @@ struct BandcampReleaseSearchView: View {
         if search.submitted != search.query {
             Spacer()
             if !search.loading && search.error == nil {
-                Text("アーティスト、発売日、レーベル、タグのいずれかを指定してください。")
+                Text("Specify at least one of artist, release date, label, or tag.")
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity)
             }
             Spacer()
@@ -137,8 +137,8 @@ struct BandcampReleaseSearchView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     if search.results.releases.isEmpty {
-                        Text("取得した範囲に新しい候補はありません。").foregroundStyle(.secondary)
-                        Button(search.query.fallback == BandcampPage.discover ? "Discoverを開く" : "Bandcampで直接探す") {
+                        Text("No new candidates in the results retrieved.").foregroundStyle(.secondary)
+                        Button(search.query.fallback == BandcampPage.discover ? String(localized: "Open Discover") : String(localized: "Search Directly on Bandcamp")) {
                             open(search.query.fallback)
                         }
                     }
@@ -147,7 +147,7 @@ struct BandcampReleaseSearchView: View {
                         Divider()
                     }
                     if search.results.hasMore {
-                        Button("さらに読み込む") { search.search(library, more: true) }.disabled(search.loading)
+                        Button("Load More") { search.search(library, more: true) }.disabled(search.loading)
                     }
                 }
                 .padding(.vertical, 4)
@@ -165,20 +165,20 @@ struct BandcampReleaseSearchView: View {
                 }
                 Spacer()
                 if search.stores[release.id] == nil {
-                    Button("販売先を確認") { search.findStores(for: release.id) }.disabled(search.loading)
+                    Button("Check Stores") { search.findStores(for: release.id) }.disabled(search.loading)
                 }
-                Button("Bandcampで探す") { open(BandcampPage.search("\(release.artist) \(release.title)")) }
+                Button("Search on Bandcamp") { open(BandcampPage.search("\(release.artist) \(release.title)")) }
             }
             if let stores = search.stores[release.id] {
                 if stores.isEmpty {
-                    Text("対応する販売先の登録はありません。").font(.callout).foregroundStyle(.secondary)
+                    Text("No supported stores are listed.").font(.callout).foregroundStyle(.secondary)
                 } else {
                     ForEach(stores) { store in
                         if BandcampPage.release(store.url) != nil {
-                            Button("Bandcampで作品を開く") { open(store.url) }.buttonStyle(.link)
+                            Button("Open Release on Bandcamp") { open(store.url) }.buttonStyle(.link)
                         } else {
-                            Link("\(store.name) · \(store.url.lastPathComponent)", destination: store.url)
-                                .help("ブラウザで開く")
+                            Link(destination: store.url) { Text(verbatim: "\(store.name) · \(store.url.lastPathComponent)") }
+                                .help("Open in Browser")
                         }
                     }
                 }

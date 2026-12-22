@@ -5,7 +5,7 @@ struct LibrarySettingsSection: View {
     let open: (HostSetupRequest) -> Void
 
     var body: some View {
-        Section("ライブラリ") { HostConnectionSettings(library: library, open: open) }
+        Section("Library") { HostConnectionSettings(library: library, open: open) }
     }
 }
 
@@ -19,29 +19,30 @@ struct SavedMusicSettingsSection: View {
     }
 
     var body: some View {
-        Section("保存した音楽") {
+        Section("Saved Music") {
 #if os(iOS)
-            Toggle("モバイル通信でも自動転送する", isOn: Binding(get: { library.transfer.automaticCellular },
+            Toggle("Transfer Automatically on Cellular", isOn: Binding(get: { library.transfer.automaticCellular },
                                                        set: library.transfer.setAutomaticCellular))
 #endif
-            LabeledContent("使用量", value: ByteCountFormatter.string(fromByteCount: saved.bytes, countStyle: .decimal))
+            LabeledContent("Used", value: ByteCountFormatter.string(fromByteCount: saved.bytes, countStyle: .decimal))
             Button(Self.deleteAllTitle, role: .destructive) { confirming = true }
                 .disabled(!hasAnythingToDelete)
-                .alert("保存した音楽をすべて削除しますか？", isPresented: $confirming) {
-                    Button("キャンセル", role: .cancel) {}
-                    Button("すべて削除", role: .destructive) { Task { await library.removeAllSavedMusic() } }
+                .alert("Delete All Saved Music?", isPresented: $confirming) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Delete All", role: .destructive) { Task { await library.removeAllSavedMusic() } }
                 } message: {
-                    Text((saved.pins.isEmpty ? "保存待ちと、この端末に残っている保存データを削除します。" : "\(saved.pins.count)曲をこの端末から削除します。")
-                         + "保存した曲を再生中の場合は停止します。ホストのライブラリには残ります。")
+                    Text(saved.pins.isEmpty
+                     ? String(localized: "This deletes pending saves and any saved data left on this device. Playback stops if a saved track is playing. The tracks remain in the host's library.")
+                     : String(localized: "This deletes \(saved.pins.count) tracks from this device. Playback stops if a saved track is playing. The tracks remain in the host's library."))
                 }
         }
         .task { await library.transfer.refreshSavedAudio() }
     }
 
 #if os(macOS)
-    private static let deleteAllTitle = "保存した音楽をすべて削除…"
+    private static let deleteAllTitle: LocalizedStringKey = "Delete All Saved Music…"
 #else
-    private static let deleteAllTitle = "保存した音楽をすべて削除"
+    private static let deleteAllTitle: LocalizedStringKey = "Delete All Saved Music"
 #endif
 }
 
@@ -51,41 +52,41 @@ struct PlaybackCacheSettingsSection: View {
     private var cache: PlaybackCache { library.transfer.playbackCache }
 
     var body: some View {
-        Section("再生キャッシュ") {
-            LabeledContent("上限") {
+        Section("Playback Cache") {
+            LabeledContent("Limit") {
                 HStack {
-                    Text("\(cache.limitGB) GB")
+                    Text(verbatim: "\(cache.limitGB) GB")
                     let limit = Binding(
                         get: { cache.limitGB },
                         set: { (value: Int) in
                             do {
                                 try cache.setLimit(value) { error in
-                                    library.message = "キャッシュを整理できませんでした。\(error.localizedDescription)"
+                                    library.message = String(localized: "Couldn't clean up the cache. \(error.localizedDescription)")
                                 }
                                 library.objectWillChange.send()
                                 Task { await cache.maintenance?.value; library.objectWillChange.send() }
-                            } catch { library.message = "キャッシュ容量を変更できませんでした。\(error.localizedDescription)" }
+                            } catch { library.message = String(localized: "Couldn't change the cache size. \(error.localizedDescription)") }
                         }
                     )
 #if os(macOS)
                     // The Elyx settings design draws the stepper as a horizontal − | + pair.
                     ControlGroup {
                         Button { limit.wrappedValue -= 1 } label: { Image(systemName: "minus") }
-                            .disabled(cache.limitGB <= 1).accessibilityLabel("上限を減らす")
+                            .disabled(cache.limitGB <= 1).accessibilityLabel("Decrease Limit")
                         Button { limit.wrappedValue += 1 } label: { Image(systemName: "plus") }
-                            .disabled(cache.limitGB >= 1000).accessibilityLabel("上限を増やす")
+                            .disabled(cache.limitGB >= 1000).accessibilityLabel("Increase Limit")
                     }
                     .controlGroupStyle(.navigation).fixedSize()
 #else
-                    Stepper("上限", value: limit, in: 1...1000).labelsHidden()
+                    Stepper("Limit", value: limit, in: 1...1000).labelsHidden()
 #endif
                 }
             }
-            LabeledContent("使用量", value: ByteCountFormatter.string(fromByteCount: cache.usedBytes, countStyle: .decimal))
-            Button("キャッシュを消去") {
+            LabeledContent("Used", value: ByteCountFormatter.string(fromByteCount: cache.usedBytes, countStyle: .decimal))
+            Button("Clear Cache") {
                 Task {
                     do { try await cache.clear() }
-                    catch { library.message = "キャッシュを消去できませんでした。\(error.localizedDescription)" }
+                    catch { library.message = String(localized: "Couldn't clear the cache. \(error.localizedDescription)") }
                     library.objectWillChange.send()
                 }
             }
@@ -98,13 +99,13 @@ struct PlaybackCacheSettingsSection: View {
 struct SupportLinks: View {
     var body: some View {
         Section {
-            link("サポート・お問い合わせ", URL(string: "https://ason.as/syncstr/support/")!)
-            link("プライバシーポリシー", URL(string: "https://ason.as/syncstr/toc/")!)
+            link("Support & Contact", URL(string: "https://ason.as/syncstr/support/")!)
+            link("Privacy Policy", URL(string: "https://ason.as/syncstr/toc/")!)
         }
     }
 
     @ViewBuilder
-    private func link(_ title: String, _ destination: URL) -> some View {
+    private func link(_ title: LocalizedStringKey, _ destination: URL) -> some View {
 #if os(macOS)
         Link(destination: destination) {
             HStack {
@@ -121,7 +122,7 @@ struct SupportLinks: View {
 }
 
 struct AppVersionRow: View {
-    var body: some View { LabeledContent("バージョン", value: Self.version) }
+    var body: some View { LabeledContent("Version", value: Self.version) }
 
     static var version: String {
         let info = Bundle.main.infoDictionary ?? [:]

@@ -82,7 +82,7 @@ struct LibraryView: View {
             } else {
                 VStack(spacing: 16) {
                     ProgressView()
-                    Text("ライブラリに接続中…")
+                    Text("Connecting to library…")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -105,7 +105,7 @@ struct LibraryView: View {
         .tint(Studio.signal)
         .frame(minWidth: 640, minHeight: 560)
         .syncstrTooltips()
-        .navigationTitle("")
+        .navigationTitle(Text(verbatim: ""))
         .environmentObject(browser)
         .focusedSceneObject(library)
         .focusedSceneValue(\.showingNowPlaying, $browser.page.showingNowPlaying)
@@ -137,7 +137,7 @@ struct LibraryView: View {
 #if DEBUG
         .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
 #endif
-        .alert("アートワークを戻せませんでした", isPresented: Binding(get: { artworkFailure != nil }, set: { if !$0 { artworkFailure = nil } })) {
+        .alert("Couldn't Restore the Artwork", isPresented: Binding(get: { artworkFailure != nil }, set: { if !$0 { artworkFailure = nil } })) {
             Button("OK") { artworkFailure = nil }
         } message: { Text(artworkFailure ?? "") }
         .sheet(item: $hostSetup) { request in
@@ -153,10 +153,10 @@ struct LibraryView: View {
 
     private var headerBack: (label: String, action: () -> Void)? {
         if browser.page.showingNowPlaying {
-            return ("ライブラリへ戻る", { browser.page.showingNowPlaying = false })
+            return (String(localized: "Back to Library"), { browser.page.showingNowPlaying = false })
         }
         if browser.search.isEmpty, let albumID = browser.page.selectedAlbum {
-            return ("アルバムへ戻る", {
+            return (String(localized: "Back to Album"), {
                 albumScrollPosition = ScrollPosition(id: albumID, anchor: .center)
                 browser.page.selectedAlbum = nil
             })
@@ -165,7 +165,7 @@ struct LibraryView: View {
     }
 
     private var searchPlaceholder: String {
-        browser.page.showingNowPlaying || browser.page.selectedPlaylist != nil ? "曲を検索" : "\(browser.page.destination.rawValue)を検索"
+        browser.page.showingNowPlaying || browser.page.selectedPlaylist != nil ? String(localized: "Search Songs") : String(localized: "Search \(browser.page.destination.title)")
     }
 
     private var contentHeader: some View {
@@ -202,23 +202,23 @@ struct LibraryView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    sidebarCaption("ライブラリ")
+                    sidebarCaption("Library")
                     ForEach(LibraryDestination.allCases, id: \.self) { destination in
-                        sidebarRow(destination.rawValue, icon: destination.icon,
+                        sidebarRow(Text(destination.title), icon: destination.icon,
                                    selected: browser.page.destination == destination && browser.page.selectedPlaylist == nil && !browser.page.showingNowPlaying) {
                             browser.navigate(destination)
                         }
                     }
 #if DEBUG
-                    sidebarCaption("見つける").padding(.top, 16)
-                    sidebarRow("Bandcamp", icon: "music") { bandcamp = BandcampRequest() }
+                    sidebarCaption("Discover").padding(.top, 16)
+                    sidebarRow(Text(verbatim: "Bandcamp"), icon: "music") { bandcamp = BandcampRequest() }
                         .accessibilityIdentifier("bandcamp-open")
-                    sidebarRow("購入済みの作品", icon: "cloud-download") {
+                    sidebarRow(Text("Purchased Releases"), icon: "cloud-download") {
                         bandcamp = BandcampRequest(section: .collection)
                     }
 #endif
                     if let folder = library.musicFolder {
-                        sidebarCaption("このMac").padding(.top, 16)
+                        sidebarCaption("This Mac").padding(.top, 16)
                         HStack(spacing: 8) {
                             MacIcon("folder").foregroundStyle(Studio.signal)
                             Text(folder.name).lineLimit(1).truncationMode(.middle).syncstrHelp(folder.access.url.path)
@@ -228,17 +228,17 @@ struct LibraryView: View {
                                 openSettings()
                             } label: { MacIcon("settings", size: 18).frame(width: 32, height: 32) }
                                 .buttonStyle(.plain).foregroundStyle(Studio.fog)
-                                .accessibilityLabel("ライブラリ設定").syncstrHelp("ライブラリ設定")
+                                .accessibilityLabel("Library Settings").syncstrHelp(String(localized: "Library Settings"))
                         }.padding(.leading, 8)
                     } else {
-                        sidebarCaption("プレイリスト").padding(.top, 16)
+                        sidebarCaption("Playlists").padding(.top, 16)
                         playlistOutline
                     }
                 }.padding(.horizontal, 8)
             }
             VStack(spacing: 8) {
                 rule
-                sidebarRow(library.refreshing ? "更新中…" : "ライブラリを更新", icon: "refresh", action: library.reload)
+                sidebarRow(library.refreshing ? Text("Refreshing…") : Text("Refresh Library"), icon: "refresh", action: library.reload)
                     .disabled(library.refreshing || library.transfer.retainsHostCatalog)
             }.padding(8)
         }
@@ -251,27 +251,27 @@ struct LibraryView: View {
         }
     }
 
-    private func sidebarCaption(_ title: String) -> some View {
+    private func sidebarCaption(_ title: LocalizedStringKey) -> some View {
         Text(title).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
     }
 
     @ViewBuilder
     private var playlistOutline: some View {
-        if let message = library.playlistMessage { sidebarNote(message) }
+        if let message = library.playlistMessage { sidebarNote(Text(verbatim: message)) }
         if library.playlists.isEmpty {
-            sidebarNote(library.refreshingPlaylists ? "プレイリストを同期中…" : "プレイリストがありません。")
+            sidebarNote(library.refreshingPlaylists ? Text("Syncing playlists…") : Text("No playlists."))
         }
         ForEach(library.playlistOutline.rows(expanding: expandedFolders)) { row in
             let document = row.document
             if document.kind == "folder" {
                 let expanded = expandedFolders.contains(document.id)
                 let toggle = { expandedFolders.formSymmetricDifference([document.id]) }
-                sidebarRow(document.name, icon: "folder", depth: row.depth, expanded: expanded, action: toggle)
+                sidebarRow(Text(verbatim: document.name), icon: "folder", depth: row.depth, expanded: expanded, action: toggle)
                     .syncstrHelp(document.name)
-                    .accessibilityValue(expanded ? "展開済み" : "折りたたみ済み")
-                    .accessibilityAction(named: Text(expanded ? "折りたたむ" : "展開する"), toggle)
+                    .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
+                    .accessibilityAction(named: expanded ? Text("Collapse") : Text("Expand"), toggle)
             } else {
-                sidebarRow(document.name, icon: "list", depth: row.depth,
+                sidebarRow(Text(verbatim: document.name), icon: "list", depth: row.depth,
                            selected: browser.page.selectedPlaylist == document.id && !browser.page.showingNowPlaying) {
                     browser.openPlaylist(document.id)
                 }
@@ -280,22 +280,22 @@ struct LibraryView: View {
         }
     }
 
-    private func sidebarNote(_ text: String) -> some View {
+    private func sidebarNote(_ text: Text) -> some View {
         HStack(spacing: 8) {
             Color.clear.frame(width: 20, height: 0)
-            Text(text).font(.system(size: 12)).foregroundStyle(Studio.fog)
+            text.font(.system(size: 12)).foregroundStyle(Studio.fog)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
     }
 
-    private func sidebarRow(_ title: String, icon: String, depth: Int = 0, expanded: Bool? = nil, selected: Bool = false,
+    private func sidebarRow(_ title: Text, icon: String, depth: Int = 0, expanded: Bool? = nil, selected: Bool = false,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 MacIcon(icon)
-                Text(title).lineLimit(1)
+                title.lineLimit(1)
                 if let expanded {
                     Spacer(minLength: 0)
                     MacIcon("chevron-left", size: 16).rotationEffect(.degrees(expanded ? -90 : 180))
@@ -356,13 +356,13 @@ struct LibraryView: View {
                         } header: {
                             if let month = section.month {
                                 gridHeader(Text(month, format: .dateTime.year().month(.wide)))
-                            } else { gridHeader(Text("追加日不明")) }
+                            } else { gridHeader(Text("Date Added Unknown")) }
                         }
                     }
                 } else { albumGridItems(browser.visibleAlbums) }
             }.scrollTargetLayout().padding(32)
             if browser.visibleAlbums.isEmpty {
-                Text(browser.search.isEmpty ? "アルバムがありません。" : "一致するアルバムがありません。")
+                (browser.search.isEmpty ? Text("No albums.") : Text("No matching albums."))
                     .foregroundStyle(Studio.fog).padding(32)
             }
         }
@@ -372,7 +372,7 @@ struct LibraryView: View {
 
     private func albumGridItems(_ albums: [Album]) -> some View {
         ForEach(albums) { album in
-            gridCard(title: album.title, subtitle: album.artist, openLabel: "アルバムを開く",
+            gridCard(title: album.title, subtitle: album.artist, openLabel: "Open Album",
                      open: { browser.openAlbum(album.id) }, menu: { artworkMenu(album) }) { Artwork(url: artworkURL(album.coverArt), radius: ArtworkRadius.grid) }
                 .id(album.id)
         }
@@ -381,14 +381,14 @@ struct LibraryView: View {
     @ViewBuilder
     private func artworkMenu(_ album: Album) -> some View {
 #if DEBUG
-        Button("Bandcampで探す…") {
+        Button("Find on Bandcamp…") {
             bandcamp = BandcampRequest(page: BandcampPage.search("\(album.artist) \(album.title)"))
         }
 #endif
         if library.canChooseArtwork {
-            Button("アートワークを変更…") { artworkAlbum = album }
+            Button("Change Artwork…") { artworkAlbum = album }
             if library.hasChosenArtwork(album.id) {
-                Button("自動選択のアートワークに戻す") {
+                Button("Revert to Automatic Artwork") {
                     Task {
                         do { try await library.transfer.chooseAlbumArtwork(album.id, image: nil) }
                         catch { artworkFailure = ArtworkChangeFailure.message(error) }
@@ -403,7 +403,7 @@ struct LibraryView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func gridCard<Cover: View, MenuItems: View>(title: String, subtitle: String, openLabel: String,
+    private func gridCard<Cover: View, MenuItems: View>(title: String, subtitle: String, openLabel: LocalizedStringKey,
                                                         open: @escaping () -> Void,
                                                         @ViewBuilder menu: () -> MenuItems = { EmptyView() },
                                                         @ViewBuilder cover: () -> Cover) -> some View {
@@ -421,7 +421,7 @@ struct LibraryView: View {
         }
         .buttonStyle(.plain)
         .syncstrHelp("\(title)\n\(subtitle)")
-        .accessibilityLabel("\(title)、\(subtitle)")
+        .accessibilityLabel("\(title), \(subtitle)")
         .accessibilityAction(named: Text(openLabel), open)
         .contextMenu { Button(openLabel, action: open); menuItems }
     }
@@ -434,15 +434,15 @@ struct LibraryView: View {
 
     private var albumSortMenu: some View {
         Menu {
-            Picker("並び替えの基準", selection: $library.albumSortField) {
-                Text("タイトル").tag(AlbumSortField.title)
-                Text("アーティスト").tag(AlbumSortField.artist)
+            Picker("Sort By", selection: $library.albumSortField) {
+                Text("Title").tag(AlbumSortField.title)
+                Text("Artist").tag(AlbumSortField.artist)
             }
             .pickerStyle(.inline)
             Divider()
-            Picker("表示順", selection: $library.albumSortDescending) {
-                Text("昇順").tag(false)
-                Text("降順").tag(true)
+            Picker("Order", selection: $library.albumSortDescending) {
+                Text("Ascending").tag(false)
+                Text("Descending").tag(true)
             }
             .pickerStyle(.inline)
         } label: {
@@ -452,8 +452,8 @@ struct LibraryView: View {
         .menuIndicator(.hidden)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .syncstrHelp("並び替え")
-        .accessibilityLabel("並び替え")
+        .syncstrHelp(String(localized: "Sort"))
+        .accessibilityLabel("Sort")
     }
 
     private var openPlaylist: PlaylistDocument? {
@@ -476,19 +476,19 @@ struct LibraryView: View {
         let playable = rows.compactMap(\.track)
         let conflict = library.playlistConflicts.contains(document.id)
         let unplayable = rows.count - playable.count
-        let count = unplayable == 0 ? "\(rows.count)曲" : "\(rows.count)曲・再生できない曲 \(unplayable)"
+        let count = unplayable == 0 ? String(localized: "\(rows.count) tracks") : String(localized: "\(rows.count) tracks · \(unplayable) unplayable")
         return detailPage(title: document.name, tracks: playable, scope: "playlist:" + document.id,
-                          shuffleLabel: "プレイリストをシャッフル再生", actionsEnabled: !conflict && !playable.isEmpty) {
+                          shuffleLabel: "Shuffle Playlist", actionsEnabled: !conflict && !playable.isEmpty) {
             PlaylistCover(urls: library.playlistCovers(document))
         } details: {
             Text(count).font(.system(size: 12)).foregroundStyle(Studio.fog)
             if document.kind == "snapshot" {
-                Text("取り込み時点の曲一覧です。条件の自動更新には未対応です。")
+                Text("A snapshot of the tracks at import time. Automatic updates from rules aren't supported.")
                     .font(.system(size: 12)).foregroundStyle(Studio.fog)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if conflict {
-                Text("同じプレイリストに異なる取り込みがあります。解決するまで再生できません。")
+                Text("This playlist has conflicting imports. It can't be played until the conflict is resolved.")
                     .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             }
         } rows: { wide in
@@ -498,7 +498,7 @@ struct LibraryView: View {
 
     private func playlistTrackList(_ rows: [PlaylistRow], playable: [Track], blocked: Bool, showArtist: Bool) -> some View {
         let shown = browser.search.isEmpty ? rows : rows.filter { row in
-            let artist = (row.track != nil ? row.track?.artist : row.item.artist) ?? "アーティスト不明"
+            let artist = (row.track != nil ? row.track?.artist : row.item.artist) ?? unknownArtist
             return (row.track?.title ?? row.item.title).localizedStandardContains(browser.search)
                 || artist.localizedStandardContains(browser.search)
         }
@@ -518,15 +518,15 @@ struct LibraryView: View {
                 }
             }
             .disabled(blocked)
-            if shown.isEmpty && !rows.isEmpty { Text("一致する曲がありません。").foregroundStyle(Studio.fog).padding(.top, 12) }
+            if shown.isEmpty && !rows.isEmpty { Text("No matching songs.").foregroundStyle(Studio.fog).padding(.top, 12) }
         }
     }
 
     private func unplayableRow(_ row: PlaylistRow, showArtist: Bool) -> some View {
-        let artist = row.item.artist ?? "アーティスト不明"
+        let artist = row.item.artist ?? unknownArtist
         return HStack(spacing: 16) {
             HStack(spacing: 16) {
-                Text("\(row.number + 1)").foregroundStyle(Studio.fog).frame(width: 24)
+                Text(verbatim: "\(row.number + 1)").foregroundStyle(Studio.fog).frame(width: 24)
                 Text(row.item.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 if showArtist {
                     Text(artist).foregroundStyle(Studio.fog).font(.system(size: 12)).lineLimit(1)
@@ -539,31 +539,31 @@ struct LibraryView: View {
         }
         .font(.system(size: 14))
         .padding(.horizontal, 8)
-        .syncstrHelp("\(row.item.title)\n\(artist)\n再生できない曲")
+        .syncstrHelp("\(row.item.title)\n\(artist)\n" + String(localized: "Unplayable"))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.item.title)、\(artist)、再生できない曲")
+        .accessibilityLabel("\(row.item.title), \(artist), \(String(localized: "Unplayable"))")
     }
 
     private func albumDetail(_ album: Album) -> some View {
         detailPage(title: album.title, tracks: album.tracks, scope: "album:" + album.id,
-                   shuffleLabel: "アルバムをシャッフル再生") {
+                   shuffleLabel: "Shuffle Album") {
             Artwork(url: artworkURL(album.coverArt)).contextMenu { artworkMenu(album) }
         } details: {
             if album.detailArtist == "V.A." && library.musicFolder == nil {
-                Text("V.A.").font(.system(size: 20)).foregroundStyle(Studio.fog)
+                Text(verbatim: "V.A.").font(.system(size: 20)).foregroundStyle(Studio.fog)
             } else {
                 Button { browser.showArtist(album.artist) } label: {
                     Text(album.detailArtist ?? album.artist).font(.system(size: 20)).foregroundStyle(Studio.signal)
                 }.buttonStyle(.plain)
             }
-            Text("\(album.tracks.count)曲").font(.system(size: 12)).foregroundStyle(Studio.fog)
+            Text("\(album.tracks.count) tracks").font(.system(size: 12)).foregroundStyle(Studio.fog)
         } rows: { wide in
             trackRows(album.tracks, showArtist: wide)
         }
     }
 
     private func detailPage<Cover: View, Details: View, Rows: View>(
-        title: String, tracks: [Track], scope: String, shuffleLabel: String, actionsEnabled: Bool = true,
+        title: String, tracks: [Track], scope: String, shuffleLabel: LocalizedStringKey, actionsEnabled: Bool = true,
         @ViewBuilder cover: @escaping () -> Cover,
         @ViewBuilder details: @escaping () -> Details,
         @ViewBuilder rows: @escaping (_ wide: Bool) -> Rows
@@ -635,7 +635,7 @@ struct LibraryView: View {
                 if let artist = browser.page.selectedArtist {
                     artistDetail(artist)
                 } else {
-                    Text("アーティストを選択").font(.system(size: 20, weight: .semibold))
+                    Text("Select an Artist").font(.system(size: 20, weight: .semibold))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -650,14 +650,14 @@ struct LibraryView: View {
                 LazyVStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(artist).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
-                        Text("\(albums.count)枚のアルバム、\(tracks.count)曲")
+                        Text("\(albums.count) albums, \(tracks.count) tracks")
                             .font(.system(size: 12)).foregroundStyle(Studio.fog)
 #if DEBUG
                         HStack(spacing: 16) {
-                            Button("Bandcampで作品を探す…") {
+                            Button("Find Releases on Bandcamp…") {
                                 bandcamp = BandcampRequest(page: BandcampPage.search(artist), artist: artist)
                             }
-                            Button("ライブラリにない作品を探す…") {
+                            Button("Find Releases Not in Your Library…") {
                                 bandcamp = BandcampRequest(section: .releases, artist: artist)
                             }
                         }.buttonStyle(.link)
@@ -665,7 +665,7 @@ struct LibraryView: View {
                     }
                     ForEach(albums) { album in
                         let songs = library.musicFolder != nil && album.artist == artist
-                            ? album.tracks : album.tracks.filter { ($0.artist ?? "アーティスト不明") == artist }
+                            ? album.tracks : album.tracks.filter { ($0.artist ?? unknownArtist) == artist }
                         let wide = geometry.size.width >= 480
                         let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 20))
                                           : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
@@ -676,7 +676,7 @@ struct LibraryView: View {
                                 VStack(alignment: .leading, spacing: 32) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         artistAlbumTitle(album)
-                                        Text("\(songs.count)曲").font(.system(size: 14)).foregroundStyle(Studio.fog)
+                                        Text("\(songs.count) tracks").font(.system(size: 14)).foregroundStyle(Studio.fog)
                                     }
                                     artistAlbumActions(album, songs: songs)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -706,7 +706,7 @@ struct LibraryView: View {
                     .background(Studio.control, in: Circle()).contentShape(Circle())
             }
             .buttonStyle(.plain).foregroundStyle(AppearanceColors.primary)
-            .accessibilityLabel("アルバムをシャッフル再生")
+            .accessibilityLabel("Shuffle Album")
             playButton(songs)
             // A save covers the whole album, so offer it only when the artist's songs are the album.
             if library.showsOfflineSaveControls && songs.map(\.id) == album.tracks.map(\.id) {
@@ -729,19 +729,19 @@ struct LibraryView: View {
                         }
                     } header: {
                         HStack(spacing: 16) {
-                            Text("タイトル").frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Title").frame(maxWidth: .infinity, alignment: .leading)
                             if wide {
-                                Text("アーティスト").frame(maxWidth: .infinity, alignment: .leading)
-                                Text("アルバム").frame(maxWidth: .infinity, alignment: .leading)
+                                Text("Artist").frame(maxWidth: .infinity, alignment: .leading)
+                                Text("Album").frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            Text("時間").frame(width: 40, alignment: .trailing)
+                            Text("Time").frame(width: 40, alignment: .trailing)
                             Color.clear.frame(width: MacTrackRow.saveStatusColumnWidth)
                             Color.clear.frame(width: 32)
                         }.font(.system(size: 12)).foregroundStyle(Studio.fog)
                             .padding(.horizontal, 8).frame(height: 32).background(Studio.graphite)
                     }
                 }.padding(.horizontal, 32).padding(.top, 20)
-                if tracks.isEmpty { Text("一致する曲がありません。").foregroundStyle(Studio.fog).padding(32) }
+                if tracks.isEmpty { Text("No matching songs.").foregroundStyle(Studio.fog).padding(32) }
             }.safeAreaPadding(.bottom, 120)
         }
     }
@@ -772,7 +772,7 @@ struct LibraryView: View {
         } label: {
             HStack(spacing: 8) {
                 MacIcon(pause ? "filled-pause" : "filled-play", size: 18)
-                Text(pause ? "一時停止" : "再生").font(.system(size: 14))
+                (pause ? Text("Pause") : Text("Play")).font(.system(size: 14))
             }
                 .frame(width: 112, height: 36)
                 .background(Studio.button, in: Capsule())
@@ -814,33 +814,33 @@ struct LibraryView: View {
                 .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 4) {
                 Text(current.title).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
-                Text("\(current.artist ?? "アーティスト不明")  ·  \(current.albumDisplayTitle)")
+                Text(verbatim: "\(current.artist ?? unknownArtist)  ·  \(current.albumDisplayTitle)")
                     .font(.system(size: 17)).foregroundStyle(Studio.fog)
             }
             .lineLimit(2)
-            .syncstrHelp("\(current.title)\n\(current.artist ?? "アーティスト不明")")
+            .syncstrHelp("\(current.title)\n\(current.artist ?? unknownArtist)")
             seeking
             HStack(spacing: 0) {
-                deckButton("シャッフル", action: { library.setShuffle(!library.shuffled) }) {
+                deckButton(String(localized: "Shuffle"), action: { library.setShuffle(!library.shuffled) }) {
                     Image(systemName: "shuffle")
                         .foregroundStyle(library.shuffled ? Studio.signal : AppearanceColors.primary)
                 }
                 .accessibilityAddTraits(library.shuffled ? .isSelected : [])
                 Spacer(minLength: 8)
-                deckButton("前の曲", fill: .clear, action: library.previous) { MacIcon("filled-skip-back", size: 28) }
+                deckButton(String(localized: "Previous Song"), fill: .clear, action: library.previous) { MacIcon("filled-skip-back", size: 28) }
                     .disabled(!library.canGoPrevious)
                 Spacer(minLength: 8)
-                deckButton(library.loading ? "再生" : library.playbackAction, size: 60, fill: Studio.button,
+                deckButton(library.loading ? String(localized: "Play") : library.playbackAction, size: 60, fill: Studio.button,
                            action: library.togglePlayback) {
                     MacIcon(!library.loading && library.playing ? "filled-pause" : "filled-play", size: 32)
                         .foregroundStyle(.white)
                 }
                 .disabled(library.loading)
                 Spacer(minLength: 8)
-                deckButton("次の曲", fill: .clear, action: library.next) { MacIcon("filled-skip-forward", size: 28) }
+                deckButton(String(localized: "Next Song"), fill: .clear, action: library.next) { MacIcon("filled-skip-forward", size: 28) }
                     .disabled(!library.canGoNext)
                 Spacer(minLength: 8)
-                deckButton("リピート: \(library.repeatMode.rawValue)", action: { library.repeatMode = library.repeatMode.next }) {
+                deckButton(String(localized: "Repeat: \(library.repeatMode.title)"), action: { library.repeatMode = library.repeatMode.next }) {
                     MacIcon("repeat")
                         .foregroundStyle(library.repeatMode == .off ? AppearanceColors.primary : Studio.signal)
                         .overlay(alignment: .topTrailing) {
@@ -850,14 +850,14 @@ struct LibraryView: View {
                             }
                         }
                 }
-                .accessibilityLabel("リピート")
-                .accessibilityValue(library.repeatMode.rawValue)
+                .accessibilityLabel("Repeat")
+                .accessibilityValue(library.repeatMode.title)
             }
             HStack(spacing: 8) {
                 MacIcon("volume").foregroundStyle(Studio.fog)
                 Slider(value: Binding(
                     get: { library.volume }, set: { library.setVolume($0) }
-                ), in: 0...1) { Text("音量") }
+                ), in: 0...1) { Text("Volume") }
                     .labelsHidden()
                     .frame(width: 180)
             }
@@ -868,7 +868,7 @@ struct LibraryView: View {
             }
             if let failure = library.playbackFailure {
                 Text(failure).foregroundStyle(Studio.fog)
-                Button("再試行", action: library.resumePlayback)
+                Button("Try Again", action: library.resumePlayback)
                 if let id = library.failedDiagnosticID {
                     PlaybackDiagnosticCopyButton(attemptID: id, recorder: library.diagnostics).id(id)
                 }
@@ -889,10 +889,10 @@ struct LibraryView: View {
     private var nowPlayingQueue: some View {
         let rows = Array(library.queue.enumerated()).filter { _, track in
             queueSearch.isEmpty || track.title.localizedStandardContains(queueSearch)
-                || (track.artist ?? "アーティスト不明").localizedStandardContains(queueSearch)
+                || (track.artist ?? unknownArtist).localizedStandardContains(queueSearch)
         }
         return LazyVStack(alignment: .leading, spacing: 0) {
-            Text("\(library.queue.count)曲").font(.system(size: 13)).foregroundStyle(Studio.fog)
+            Text("\(library.queue.count) tracks").font(.system(size: 13)).foregroundStyle(Studio.fog)
                 .padding(.horizontal, 8).padding(.bottom, 16)
             ForEach(rows, id: \.element.id) { index, track in
                 MacTrackRow(library: library, track: track, index: index, play: { library.play(track) },
@@ -902,7 +902,7 @@ struct LibraryView: View {
                     }
             }
             if rows.isEmpty && !queueSearch.isEmpty {
-                Text("一致する曲がありません。").foregroundStyle(Studio.fog).padding(8)
+                Text("No matching songs.").foregroundStyle(Studio.fog).padding(8)
             }
         }
     }
@@ -944,28 +944,28 @@ struct LibraryView: View {
             HStack(spacing: 8) {
                 Artwork(url: artworkURL(library.current?.coverArt)).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(library.current?.title ?? "曲を選んでください").font(.system(size: 14, weight: .medium)).lineLimit(1)
-                    Text(library.loading ? library.playbackLoadingLabel : library.playbackFailure != nil ? "再生できません。詳細を確認" : library.current?.artist ?? "")
+                    (library.current.map { Text(verbatim: $0.title) } ?? Text("Choose a Song")).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                    Text(verbatim: library.loading ? library.playbackLoadingLabel : library.playbackFailure != nil ? String(localized: "Can't play. View details.") : library.current?.artist ?? "")
                         .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if library.loading { ProgressView().controlSize(.small) }
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(library.current == nil)
-            .accessibilityLabel(library.current.map { "\($0.title)の再生中画面を開く" } ?? "曲を選んでください")
+            .accessibilityLabel(library.current.map { String(localized: "Open Now Playing for \($0.title)") } ?? String(localized: "Choose a Song"))
     }
 
     private var transport: some View {
         HStack(spacing: 8) {
             Button(action: library.previous) { MacIcon("filled-skip-back").frame(width: 32, height: 32).contentShape(Rectangle()) }
-                .disabled(!library.canGoPrevious).accessibilityLabel("前の曲").syncstrHelp("前の曲")
+                .disabled(!library.canGoPrevious).accessibilityLabel("Previous Song").syncstrHelp(String(localized: "Previous Song"))
             Button(action: library.togglePlayback) {
                 MacIcon(!library.loading && library.playing ? "filled-pause" : "filled-play", size: 24)
                     .frame(width: 32, height: 32).contentShape(Rectangle())
             }.disabled(library.current == nil || library.loading)
-                .accessibilityLabel(library.loading ? "再生" : library.playbackAction)
-                .syncstrHelp(library.loading ? "再生" : library.playbackAction)
+                .accessibilityLabel(library.loading ? String(localized: "Play") : library.playbackAction)
+                .syncstrHelp(library.loading ? String(localized: "Play") : library.playbackAction)
             Button(action: library.next) { MacIcon("filled-skip-forward").frame(width: 32, height: 32).contentShape(Rectangle()) }
-                .disabled(!library.canGoNext).accessibilityLabel("次の曲").syncstrHelp("次の曲")
+                .disabled(!library.canGoNext).accessibilityLabel("Next Song").syncstrHelp(String(localized: "Next Song"))
         }.buttonStyle(.plain).fixedSize()
     }
 
@@ -984,11 +984,13 @@ struct LibraryView: View {
         Slider(value: Binding(get: { min(library.position, max(library.duration, 1)) },
                               set: { library.seek(to: $0) }), in: 0...max(library.duration, 1))
             .disabled(!library.canSeek)
-            .accessibilityLabel("再生位置")
-            .accessibilityValue("\(playbackTime(library.position)) / \(playbackTime(library.duration))")
+            .accessibilityLabel("Playback Position")
+            .accessibilityValue(Text(verbatim: "\(playbackTime(library.position)) / \(playbackTime(library.duration))"))
             .syncstrHelp("\(playbackTime(library.position)) / \(playbackTime(library.duration))")
     }
 }
+
+private var unknownArtist: String { String(localized: "Unknown Artist", comment: "Artist name when the track has none.") }
 
 private func playbackTime(_ seconds: Double) -> String {
     guard seconds.isFinite, seconds >= 0 else { return "0:00" }
@@ -1019,6 +1021,16 @@ private struct MacTrackRow: View {
     var showsCover = false
     @State private var isHovered = false
 
+    private func stateLabel(_ state: OfflineSaveRequest.State) -> LocalizedStringKey {
+        switch state {
+        case .wifi: "Waiting for Wi-Fi"
+        case .saving: "Saving"
+        case .failed: "Save Failed"
+        case .cancelled: "Save Cancelled"
+        default: "Waiting for Connection"
+        }
+    }
+
     var body: some View {
         let selected = library.current?.id == track.id
         let accentSelection = selected && !dense
@@ -1031,7 +1043,7 @@ private struct MacTrackRow: View {
                             if selected || hovered {
                                 MacIcon("filled-play").foregroundStyle(accentSelection ? Color.white : Studio.signal)
                             }
-                            else { Text("\(index + 1)").foregroundStyle(Studio.fog) }
+                            else { Text(verbatim: "\(index + 1)").foregroundStyle(Studio.fog) }
                         }.frame(width: 24).accessibilityHidden(true)
                     }
                     if showsCover {
@@ -1039,7 +1051,7 @@ private struct MacTrackRow: View {
                             .frame(width: 40, height: 40)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(track.title).font(.system(size: 15, weight: .medium))
-                            Text(track.artist ?? "アーティスト不明").font(.system(size: 13)).foregroundStyle(secondary)
+                            Text(track.artist ?? unknownArtist).font(.system(size: 13)).foregroundStyle(secondary)
                         }
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1047,7 +1059,7 @@ private struct MacTrackRow: View {
                         Text(track.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if showArtist {
-                        Text(track.artist ?? "アーティスト不明").foregroundStyle(secondary)
+                        Text(track.artist ?? unknownArtist).foregroundStyle(secondary)
                             .font(.system(size: showAlbum ? 14 : 12)).lineLimit(1)
                             .frame(width: showAlbum ? nil : 280, alignment: .leading)
                             .frame(maxWidth: showAlbum ? .infinity : nil, alignment: .leading)
@@ -1061,7 +1073,7 @@ private struct MacTrackRow: View {
                         .frame(width: 40, alignment: .trailing)
                 }.frame(maxWidth: .infinity, minHeight: dense ? 32 : showsCover ? 64 : 48).contentShape(Rectangle())
             }.buttonStyle(.plain)
-                .accessibilityLabel("\(track.title)、\(track.artist ?? "アーティスト不明")、\(playbackTime(track.duration ?? 0))")
+                .accessibilityLabel("\(track.title), \(track.artist ?? unknownArtist), \(playbackTime(track.duration ?? 0))")
                 .accessibilityAddTraits(library.current?.id == track.id ? .isSelected : [])
             // Queue rows have no save column, so the title keeps the space;
             // a pending save still shows beside the duration.
@@ -1075,29 +1087,29 @@ private struct MacTrackRow: View {
                 .frame(width: Self.saveStatusColumnWidth)
             }
             Menu {
-                Button("再生", action: play)
+                Button("Play", action: play)
                 if library.showsOfflineSaveControls {
                     if library.isLocalCopyRemovalPending(track) {
-                        Text("保存の解除待ち")
+                        Text("Waiting to Remove Saved Copy")
                     } else if let request = library.saveRequest(for: [track], scope: "track:" + track.id),
                        [.waiting, .wifi, .saving].contains(request.state) {
-                        Button(request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
+                        Button(request.trackCount > 1 ? String(localized: "Cancel Album Save") : String(localized: "Cancel Saving")) { library.transfer.cancelSave(request) }
                     } else if let failed = library.saveRequest(for: [track], scope: "track:" + track.id), failed.state == .failed {
                         if let failure = failed.trackFailures[track.id] { Text(failure) }
-                        Button("保存を再試行") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
+                        Button("Retry Saving") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
                     } else if library.localFiles[track.id] == nil {
-                        Button("この端末に保存") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
+                        Button("Save to This Device") { Task { await library.transfer.requestSave([track], scope: "track:" + track.id) } }
                     }
                     if library.canRemoveLocalCopy(track) && !library.isLocalCopyRemovalPending(track) {
-                        Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }.disabled(library.transfer.busy)
+                        Button("Remove from This Device", role: .destructive) { library.localCopiesToRemove = [track] }.disabled(library.transfer.busy)
                     }
                 }
-                Button("アルバムを表示") { browser.openAlbum(track.albumKey) }
-                Button("アーティストを表示") { browser.showArtist(track.artist ?? "アーティスト不明") }
-            } label: { Text("\(track.title)のその他の操作").hidden().frame(width: 32, height: 32) }
+                Button("Show Album") { browser.openAlbum(track.albumKey) }
+                Button("Show Artist") { browser.showArtist(track.artist ?? unknownArtist) }
+            } label: { Text("More Actions for \(track.title)").hidden().frame(width: 32, height: 32) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 32, height: 32)
             .overlay { MacIcon("dots").foregroundStyle(secondary).allowsHitTesting(false) }
-            .accessibilityLabel("\(track.title)のその他の操作")
+            .accessibilityLabel("More Actions for \(track.title)")
         }
         .font(.system(size: 14))
         .foregroundStyle(accentSelection ? Color.white : selected && dense ? Studio.signal : AppearanceColors.primary)
@@ -1111,20 +1123,20 @@ private struct MacTrackRow: View {
             }
         }
         .onHover { isHovered = $0 }
-        .syncstrHelp("\(track.title)\n\(track.artist ?? "アーティスト不明")")
+        .syncstrHelp("\(track.title)\n\(track.artist ?? unknownArtist)")
     }
 
     @ViewBuilder private var saveStatus: some View {
         Group {
             if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
                request.state != .complete && !library.hasManagedCopy(track) {
-                Text(request.state == .wifi ? "Wi-Fi待ち" : request.state == .saving ? "保存中" : request.state == .failed ? "保存失敗" : request.state == .cancelled ? "保存中止" : "接続待ち")
-                    .syncstrHelp(request.trackFailures[track.id] ?? "保存操作から中止または再試行できます", detail: true)
+                Text(stateLabel(request.state))
+                    .syncstrHelp(request.trackFailures[track.id] ?? String(localized: "You can cancel or retry from the save actions."), detail: true)
             } else if library.localFiles[track.id] != nil {
                 if showsCover {
-                    MacIcon("circle-check", size: 16).accessibilityLabel("保存済み").syncstrHelp("保存済み")
+                    MacIcon("circle-check", size: 16).accessibilityLabel("Saved").syncstrHelp(String(localized: "Saved"))
                 } else {
-                    Text("保存済み")
+                    Text("Saved")
                 }
             }
         }
@@ -1308,7 +1320,7 @@ struct SyncstrApp: App {
         _playback = StateObject(wrappedValue: PhonePlayback(library: library))
     }
     var body: some Scene {
-        WindowGroup("Syncstr", for: UUID.self) { $id in
+        WindowGroup(Text(verbatim: "Syncstr"), for: UUID.self) { $id in
             LibraryWindow(library: library, id: $id).onAppear { _ = playback }
                 .handlesExternalEvents(preferring: ["syncstr://"], allowing: ["syncstr://"])
                 .modifier(AppAppearance())

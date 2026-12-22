@@ -1,8 +1,9 @@
 use super::*;
+use crate::i18n::SaveScope;
 
 #[derive(Clone)]
 pub(super) enum Popup {
-    Track(Track),
+    Track(Box<Track>),
     Cancel(SaveJob),
     Remove(SaveJob),
 }
@@ -35,6 +36,7 @@ impl Reader {
 
     pub(super) fn popup(&self, popup: &Popup, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let mut panel = div()
             .id("actions")
             .w(px(344.))
@@ -59,7 +61,7 @@ impl Reader {
         };
         match popup {
             Popup::Track(track) => {
-                let t = track.clone();
+                let t = (**track).clone();
                 panel = panel
                     .child(
                         div()
@@ -74,7 +76,7 @@ impl Reader {
                             .text_color(rgb(c.secondary))
                             .child(t.artist.clone()),
                     );
-                for (next, label) in [(true, "次に再生"), (false, "キューに追加")] {
+                for (next, label) in [(true, tr.play_next), (false, tr.add_to_queue)] {
                     let track = t.clone();
                     panel =
                         panel.child(action(label).on_click(cx.listener(move |this, _, _, cx| {
@@ -94,9 +96,9 @@ impl Reader {
                 let favorite = self.listening.favorites.contains(&id);
                 panel = panel.child(
                     action(if favorite {
-                        "お気に入りから外す"
+                        tr.remove_favorite
                     } else {
-                        "お気に入りに追加"
+                        tr.add_favorite
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.listening.favorites.remove(&id) {
@@ -112,7 +114,7 @@ impl Reader {
                 );
                 if self.saving_track(&t) {
                     let job = self.saving.as_ref().unwrap().clone();
-                    panel = panel.child(action(cancel_label(job.scope)).on_click(cx.listener(
+                    panel = panel.child(action((tr.cancel_save)(job.scope)).on_click(cx.listener(
                         move |this, _, _, cx| {
                             this.popup = Some(Popup::Cancel(job.clone()));
                             cx.notify();
@@ -121,16 +123,16 @@ impl Reader {
                 } else if !self.local() {
                     let saved = self.saved(&t);
                     let pending = self.pending(&t);
-                    let job = SaveJob::new("曲", std::slice::from_ref(&t));
+                    let job = SaveJob::new(SaveScope::Track, std::slice::from_ref(&t));
                     if pending && !self.busy {
                         let reason = if self.cellular {
-                            "Wi-Fi接続待ちです。今すぐ保存するとモバイル通信を使います。"
+                            tr.save_waiting_wifi
                         } else {
                             self.saves
                                 .failures
                                 .get(&t.logical_id)
                                 .map(String::as_str)
-                                .unwrap_or("接続後に保存を再開できます。")
+                                .unwrap_or(tr.save_resumes_online)
                         };
                         panel = panel.child(
                             div()
@@ -139,7 +141,7 @@ impl Reader {
                                 .child(reason.to_owned()),
                         );
                         let discard = job.clone();
-                        panel = panel.child(action("保存のリクエストを取り消す").on_click(
+                        panel = panel.child(action(tr.withdraw_save_request).on_click(
                             cx.listener(move |this, _, _, cx| {
                                 this.command(Command::Discard(discard.clone()));
                                 this.popup = None;
@@ -148,20 +150,20 @@ impl Reader {
                         ));
                     }
                     let label = if saved {
-                        "この端末から保存を解除…"
+                        tr.remove_from_device
                     } else if pending && self.cellular {
-                        "今すぐ保存"
+                        tr.save_now
                     } else if pending {
-                        "保存を再試行"
+                        tr.retry_save
                     } else {
-                        "この端末に保存"
+                        tr.save_to_device
                     };
                     if self.busy {
                         panel = panel.child(
                             div()
                                 .p_2()
                                 .text_color(rgb(c.secondary))
-                                .child("転送の完了後に保存を変更できます"),
+                                .child(tr.transfer_busy),
                         );
                     } else {
                         panel = panel.child(action(label).on_click(cx.listener(
@@ -193,22 +195,15 @@ impl Reader {
                     && !matches!(self.playback, Playback::Stopped | Playback::Failed(_));
                 let (heading, body, confirm) = if cancel {
                     (
-                        cancel_label(job.scope),
-                        format!("保存が完了した{count}曲はこの端末に残ります。"),
-                        "保存を中止",
+                        (tr.cancel_save)(job.scope),
+                        (tr.cancel_save_body)(count),
+                        tr.stop_saving,
                     )
                 } else {
                     (
-                        "この端末から保存を解除しますか？",
-                        format!(
-                            "{count}曲のコピーを削除します。ホストの曲は残ります。{}",
-                            if active {
-                                "再生中の曲は停止します。"
-                            } else {
-                                ""
-                            }
-                        ),
-                        "保存を解除",
+                        tr.remove_heading,
+                        (tr.remove_body)(count, active),
+                        tr.remove_saved,
                     )
                 };
                 panel = panel
@@ -244,9 +239,9 @@ impl Reader {
         }
         panel = panel.child(
             action(if matches!(popup, Popup::Track(_)) {
-                "閉じる"
+                tr.close
             } else {
-                "キャンセル"
+                tr.cancel
             })
             .text_color(rgb(c.secondary))
             .on_click(cx.listener(|this, _, _, cx| {
@@ -276,6 +271,7 @@ impl Reader {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         if self.local() {
             let current = tracks
                 .iter()
@@ -283,9 +279,9 @@ impl Reader {
                 .any(|(i, t)| self.is_current(t, i))
                 && matches!(self.playback, Playback::Playing | Playback::Paused);
             let (label, symbol) = if current && matches!(self.playback, Playback::Playing) {
-                ("一時停止", "filled-pause")
+                (tr.pause, "filled-pause")
             } else {
-                ("再生", "filled-play")
+                (tr.play, "filled-play")
             };
             return button("play-all", label)
                 .gap_2()
@@ -306,9 +302,9 @@ impl Reader {
                 .into_any_element();
         }
         let scope = if matches!(self.page, Page::Playlist(_)) {
-            "プレイリスト"
+            SaveScope::Playlist
         } else {
-            "アルバム"
+            SaveScope::Album
         };
         let job = SaveJob::new(scope, &tracks);
         let total = job.pins.len();
@@ -333,13 +329,13 @@ impl Reader {
             .as_ref()
             .filter(|s| s.scope == scope && s.pins == job.pins);
         let (label, symbol) = if running.is_some() {
-            (cancel_label(scope), "activity")
+            ((tr.cancel_save)(scope), "activity")
         } else if remaining == 0 {
-            ("保存を解除", "circle-check")
+            (tr.remove_saved, "circle-check")
         } else if failed > 0 {
-            ("保存を再試行", "circle-alert")
+            (tr.retry_save, "circle-alert")
         } else {
-            ("残りの曲を保存", "cloud-download")
+            (tr.save_remaining, "cloud-download")
         };
         let play = tracks.clone();
         let mut controls = div()
@@ -347,7 +343,7 @@ impl Reader {
             .gap_4()
             .items_center()
             .child(
-                button("shuffle", "シャッフル再生")
+                button("shuffle", tr.shuffle_play)
                     .size(px(36.))
                     .rounded_full()
                     .hover(|s| s.bg(rgb(c.control)))
@@ -363,14 +359,14 @@ impl Reader {
                     })),
             )
             .child(
-                button("play-all", "再生")
+                button("play-all", tr.play)
                     .gap_2()
                     .w(px(128.))
                     .h(px(36.))
                     .bg(rgb(BLUE))
                     .text_color(rgb(0xffffff))
                     .child(icon("filled-play", 16., 0xffffff))
-                    .child("再生")
+                    .child(tr.play)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.start(play.clone(), 0, false);
                         cx.notify()
@@ -414,19 +410,17 @@ impl Reader {
             .when(self.width < 640., |s| s.items_center())
             .child(controls);
         let status = if saving {
-            format!("{saved} / {total}曲を保存済み")
+            (tr.saved_of_total)(saved, total)
         } else if pending > 0 && self.cellular {
-            format!("Wi-Fi接続待ち · 残り{remaining}曲")
+            (tr.waiting_wifi_remaining)(remaining)
         } else if failed > 0 {
-            format!(
-                "{saved} / {total}曲を保存済み · {failed}曲の保存に失敗 · 残り{remaining}曲を再試行"
-            )
+            (tr.save_failed_summary)(saved, total, failed, remaining)
         } else if self.offline {
-            format!("オフラインで{total}曲中{saved}曲を再生できます")
+            (tr.offline_playable)(total, saved)
         } else if remaining == 0 {
-            format!("{total}曲すべて保存済み")
+            (tr.all_saved)(total)
         } else if saved > 0 || pending > 0 {
-            format!("{saved}曲を保存済み · 残り{remaining}曲を保存")
+            (tr.saved_remaining)(saved, remaining)
         } else {
             String::new()
         };
@@ -445,14 +439,5 @@ impl Reader {
             );
         }
         group.into_any_element()
-    }
-}
-
-pub(super) fn cancel_label(scope: &str) -> &'static str {
-    match scope {
-        "アルバム" => "アルバム全体の保存を中止",
-        "プレイリスト" => "プレイリスト全体の保存を中止",
-        "曲" => "この曲の保存を中止",
-        _ => "未完了の曲の保存を中止",
     }
 }

@@ -162,7 +162,7 @@ async fn cancelling_an_album_keeps_completed_saves_and_discards_only_its_pending
     )?;
     profile.commit(&base)?;
     let rows = profile.snapshot.catalog.rows()?;
-    let job = SaveJob::new("アルバム", &rows.albums[0].tracks);
+    let job = SaveJob::new(crate::i18n::SaveScope::Album, &rows.albums[0].tracks);
     let unrelated = ("third".to_string(), "c".repeat(64));
     let mut saves = profile.saves.clone();
     saves.pending.insert(unrelated.clone());

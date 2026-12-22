@@ -107,9 +107,9 @@ struct MusicBrainzArtworkSearch: ArtworkSearchPlugin {
         return document.releases.map { release in
             let labels = release.labels
             let details = [release.status, release.date, release.country,
-                           labels.isEmpty ? nil : labels.joined(separator: "、"),
-                           release.trackCount.map { "\($0)曲" }].compactMap { $0 }.filter { !$0.isEmpty }
-            let title = release.disambiguation.flatMap { $0.isEmpty ? nil : "\(release.title)（\($0)）" } ?? release.title
+                           labels.isEmpty ? nil : labels.joined(separator: String(localized: ", ", comment: "Separator between label names.")),
+                           release.trackCount.map { String(localized: "\($0) tracks") }].compactMap { $0 }.filter { !$0.isEmpty }
+            let title = release.disambiguation.flatMap { $0.isEmpty ? nil : String(localized: "\(release.title) (\($0))", comment: "Release title with its disambiguation.") } ?? release.title
             return ArtworkSearchResult(id: release.id, title: title, artist: release.artist,
                                        details: details.joined(separator: " · "), thumbnail: front(release.id, size: 250))
         }
@@ -129,8 +129,8 @@ enum CoverArtError: LocalizedError {
     case unavailable, noFront
     var errorDescription: String? {
         switch self {
-        case .unavailable: "MusicBrainzから取得できませんでした。しばらくしてから再試行してください。"
-        case .noFront: "このリリースには表ジャケットの画像がありません。"
+        case .unavailable: String(localized: "Couldn't get a response from MusicBrainz. Try again in a moment.")
+        case .noFront: String(localized: "This release has no front cover image.")
         }
     }
 }

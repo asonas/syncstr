@@ -27,10 +27,10 @@ final class ArtworkPickerTests: XCTestCase {
         ]}
         """#
         let releases = try MusicBrainzArtworkSearch.releases(Data(json.utf8))
-        XCTAssertEqual(releases.map(\.title), ["Splatune", "Splatune（translation）"])
+        XCTAssertEqual(releases.map(\.title), ["Splatune", "Splatune (translation)"])
         XCTAssertEqual(releases[0].artist, "A & B")
-        XCTAssertEqual(releases[0].details, "Official · 2015-10-21 · JP · Label ABCD-0001、ABCD-0002 · 61曲")
-        XCTAssertEqual(releases[1].details, "Pseudo-Release · 61曲")
+        XCTAssertEqual(releases[0].details, "Official · 2015-10-21 · JP · Label ABCD-0001, ABCD-0002 · 61 tracks")
+        XCTAssertEqual(releases[1].details, "Pseudo-Release · 61 tracks")
         XCTAssertEqual(releases[0].thumbnail.absoluteString,
                        "https://coverartarchive.org/release/28a319e4-4edb-4d5d-9e80-db796d96f2d7/front-250")
     }

@@ -3,6 +3,7 @@ use super::*;
 impl Reader {
     fn sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let section = |s: &'static str| {
             div()
                 .text_size(px(12.))
@@ -57,10 +58,10 @@ impl Reader {
             .px_2()
             .pt(px(if self.local() { 48. } else { 16. }));
         if self.local() {
-            menu = menu.child(section("ライブラリ")).child(
+            menu = menu.child(section(tr.sidebar_library)).child(
                 row(
                     "recent".into(),
-                    "最近追加した項目".into(),
+                    tr.recently_added.into(),
                     "clock",
                     *active == Page::Recent,
                     0,
@@ -69,14 +70,14 @@ impl Reader {
             );
         }
         for (page, name, symbol) in [
-            (Page::Home, "ライブラリ", "folder"),
-            (Page::Favorites, "お気に入り", "favorite"),
-            (Page::Saved, "この端末に保存済み", "cloud-download"),
-            (Page::History, "最近再生した項目", "clock"),
-            (Page::Albums, "アルバム", "layers"),
-            (Page::Artists, "アーティスト", "users"),
-            (Page::Songs, "曲", "music"),
-            (Page::Hidden, "非表示にしたアルバム", "eye-off"),
+            (Page::Home, tr.sidebar_library, "folder"),
+            (Page::Favorites, tr.favorites, "favorite"),
+            (Page::Saved, tr.saved_on_device, "cloud-download"),
+            (Page::History, tr.recently_played, "clock"),
+            (Page::Albums, tr.albums, "layers"),
+            (Page::Artists, tr.artists, "users"),
+            (Page::Songs, tr.songs, "music"),
+            (Page::Hidden, tr.hidden_albums, "eye-off"),
         ] {
             if self.local()
                 && matches!(
@@ -94,9 +95,9 @@ impl Reader {
         }
         if self.local() {
             menu = menu
-                .child(section("このPC"))
+                .child(section(tr.this_pc))
                 .child(
-                    button("settings", "ライブラリ設定")
+                    button("settings", tr.library_settings)
                         .w_full()
                         .h(px(32.))
                         .px_2()
@@ -112,7 +113,7 @@ impl Reader {
                 .child(
                     row(
                         "favorites".into(),
-                        "お気に入り".into(),
+                        tr.favorites.into(),
                         "favorite",
                         *active == Page::Favorites,
                         0,
@@ -122,7 +123,7 @@ impl Reader {
                 .child(
                     row(
                         "listening-history".into(),
-                        "最近再生した項目".into(),
+                        tr.recently_played.into(),
                         "clock",
                         *active == Page::History,
                         0,
@@ -131,7 +132,7 @@ impl Reader {
                 );
         }
         if !self.library.playlists.is_empty() {
-            menu = menu.child(section("プレイリスト"));
+            menu = menu.child(section(tr.playlists));
             let mut stack = vec![(None::<usize>, 0)];
             let mut seen = HashSet::new();
             while let Some((parent, depth)) = stack.pop() {
@@ -199,7 +200,7 @@ impl Reader {
                     .child(
                         row(
                             "refresh".into(),
-                            "ライブラリを更新".into(),
+                            tr.refresh_library.into(),
                             "refresh",
                             false,
                             0,
@@ -214,7 +215,7 @@ impl Reader {
                         s.child(
                             row(
                                 "settings".into(),
-                                "設定".into(),
+                                tr.settings.into(),
                                 "settings",
                                 self.page == Page::Settings,
                                 0,
@@ -229,6 +230,7 @@ impl Reader {
     }
     fn toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let mut bar = div()
             .h(px(52.))
             .flex_none()
@@ -238,7 +240,7 @@ impl Reader {
             .px_2();
         if !self.history.is_empty() {
             bar = bar.child(
-                button("back", "戻る")
+                button("back", tr.back)
                     .size(px(36.))
                     .rounded_full()
                     .hover(|s| s.bg(rgb(c.control)))
@@ -249,7 +251,7 @@ impl Reader {
         bar = bar.child(div().flex_1());
         if matches!(self.page, Page::Albums | Page::Hidden | Page::Saved) {
             bar = bar.child(
-                button("sort", "並べ替え")
+                button("sort", tr.sort)
                     .size(px(36.))
                     .rounded_full()
                     .bg(rgb(c.control))
@@ -262,7 +264,7 @@ impl Reader {
         }
         if self.page == Page::Home {
             bar = bar.child(
-                button("history", "最近再生した項目")
+                button("history", tr.recently_played)
                     .size(px(36.))
                     .rounded_full()
                     .hover(|s| s.bg(rgb(c.control)))
@@ -291,6 +293,7 @@ impl Reader {
 
     fn sort_options(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = self.palette;
+        let tr = crate::i18n::strings();
         let mut menu = div()
             .id("sort-options")
             .absolute()
@@ -306,18 +309,23 @@ impl Reader {
                 this.sort_menu = false;
                 cx.notify()
             }));
-        for (i, label) in ["タイトル", "アーティスト", "昇順", "降順"]
-            .into_iter()
-            .enumerate()
+        for (i, label) in [
+            tr.column_title,
+            tr.column_artist,
+            tr.ascending,
+            tr.descending,
+        ]
+        .into_iter()
+        .enumerate()
         {
             if i % 2 == 0 {
-                menu = menu.child(div().text_xs().text_color(rgb(c.secondary)).p_2().child(
-                    if i == 0 {
-                        "並び替えの基準"
-                    } else {
-                        "表示順"
-                    },
-                ));
+                menu = menu.child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(c.secondary))
+                        .p_2()
+                        .child(if i == 0 { tr.sort_by } else { tr.sort_order }),
+                );
             }
             let checked = [
                 !self.by_artist,
@@ -391,6 +399,7 @@ impl Reader {
 
 impl Render for Reader {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tr = crate::i18n::strings();
         let setup = self.library.id.is_empty()
             || self.page == Page::Settings
             || !matches!(self.setup, Setup::Start);
@@ -418,7 +427,7 @@ impl Render for Reader {
             .size_full()
             .flex()
             .role(Role::Application)
-            .aria_label("Syncstr Desktop")
+            .aria_label(crate::i18n::strings().app_title)
             .text_size(px(14.))
             .line_height(px(20.))
             .text_color(rgb(c.text))
@@ -462,11 +471,11 @@ impl Render for Reader {
         if (self.busy && !matches!(self.playback, Playback::Preparing)) || !self.message.is_empty()
         {
             let label = if let Some(job) = &self.saving {
-                actions::cancel_label(job.scope)
+                (tr.cancel_save)(job.scope)
             } else if self.busy {
-                "キャンセル"
+                tr.cancel
             } else {
-                "閉じる"
+                tr.close
             };
             content = content.child(
                 div()
@@ -483,9 +492,9 @@ impl Render for Reader {
                                 .iter()
                                 .filter(|p| self.saves.saved.contains(*p))
                                 .count();
-                            format!("{}を保存中  ·  {} / {}曲", job.scope, count, job.pins.len())
+                            (tr.saving_status)(job.scope, count, job.pins.len())
                         } else if self.message.is_empty() {
-                            "読み込み中…".into()
+                            tr.loading.into()
                         } else {
                             self.message.clone()
                         },
@@ -570,28 +579,28 @@ impl Render for Reader {
                         .justify_center()
                         .text_color(rgb(c.secondary))
                         .child(if self.page == Page::Artists && !self.artists.is_empty() {
-                            "アーティストを選択"
+                            tr.choose_artist
                         } else if !self.query.is_empty() {
-                            "検索結果がありません。検索語を変更してください。"
+                            tr.no_results_hint
                         } else if self.library.albums.is_empty() {
-                            "ホストに音楽を追加して、ライブラリを更新してください。"
+                            tr.add_music_to_host
                         } else {
                             match self.page {
-                                Page::Home | Page::Albums => "表示できるアルバムがありません",
-                                Page::Favorites => "曲のメニューからお気に入りに追加できます",
-                                Page::Saved => "アルバムや曲を保存すると、ここに表示されます",
-                                Page::History => "再生した曲がここに表示されます",
-                                _ => "項目がありません",
+                                Page::Home | Page::Albums => tr.no_albums,
+                                Page::Favorites => tr.favorites_empty,
+                                Page::Saved => tr.saved_empty,
+                                Page::History => tr.history_empty,
+                                _ => tr.nothing_here,
                             }
                         })
                         .when(self.library.albums.is_empty() && !self.busy, |s| {
                             s.flex_col().gap_4().child(
-                                button("empty-refresh", "ライブラリを更新")
+                                button("empty-refresh", tr.refresh_library)
                                     .px_4()
                                     .h(px(36.))
                                     .bg(rgb(BLUE))
                                     .text_color(rgb(0xffffff))
-                                    .child("ライブラリを更新")
+                                    .child(tr.refresh_library)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.command(Command::Refresh);
                                         cx.notify();

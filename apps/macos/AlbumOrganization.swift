@@ -401,9 +401,9 @@ struct AlbumOrganization: Codable, Equatable {
            !first.isEmpty, first.lowercased() != "various artists", albumArtists.allSatisfy({ $0 == first }) { return first }
         var seen = Set<String>()
         let artists = members.compactMap(\.artist).filter { !$0.isEmpty && seen.insert($0).inserted }
-        if abbreviatingMultipleArtists && artists.count > 1 { return "V.A." }
-        let credit = artists.joined(separator: "、")
-        return credit.isEmpty ? "アーティスト不明" : credit
+        if abbreviatingMultipleArtists && artists.count > 1 { return String(localized: "V.A.", comment: "Abbreviation of Various Artists.") }
+        let credit = artists.joined(separator: String(localized: ", ", comment: "Separator between artist names."))
+        return credit.isEmpty ? String(localized: "Unknown Artist", comment: "Artist name when the track has none.") : credit
     }
 
     func classificationEvidence(_ id: String) -> String {
@@ -420,9 +420,9 @@ struct AlbumOrganization: Codable, Equatable {
         let positive = assertions.contains(true)
         let negative = assertions.contains(false)
         let missing = assertions.contains(nil)
-        if positive && negative { return "元タグにコンピレーションと通常アルバムの指定が混在しています。" }
-        if positive { return missing ? "コンピレーションの指定と未指定の曲があります。" : "元タグはコンピレーションです。" }
-        if negative { return missing ? "通常アルバムの指定と未指定の曲があります。" : "元タグは通常アルバムです。" }
-        return "元タグに分類の指定がありません。"
+        if positive && negative { return String(localized: "The original tags mix compilation and regular album settings.") }
+        if positive { return missing ? String(localized: "Some songs are marked as compilation and some are unmarked.") : String(localized: "The original tags mark it as a compilation.") }
+        if negative { return missing ? String(localized: "Some songs are marked as a regular album and some are unmarked.") : String(localized: "The original tags mark it as a regular album.") }
+        return String(localized: "The original tags have no classification.")
     }
 }

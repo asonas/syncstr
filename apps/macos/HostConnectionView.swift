@@ -21,7 +21,7 @@ struct HostConnectionView: View {
     @State private var address = ""
 
     private var sampleButton: some View {
-        Button("サンプルライブラリを試す") {
+        Button("Try the Sample Library") {
             read(.text(HostAddress.samples.origin.absoluteString))
         }
         .accessibilityIdentifier("open-sample-library")
@@ -64,11 +64,11 @@ struct HostConnectionView: View {
                 case .entry: entry()
                 case .failure(let message): entry(error: message)
                 case .reading:
-                    ProgressView("ライブラリの情報を読み込み中…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView("Reading library information…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .confirmation(let address, let info): confirmation(address, info: info, replacing: false)
                 case .replacement(let address, let info): confirmation(address, info: info, replacing: true)
                 case .connecting, .connected:
-                    ProgressView("ライブラリに接続中…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView("Connecting to library…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .background(PhoneStyle.graphite)
@@ -79,7 +79,7 @@ struct HostConnectionView: View {
                     Button(action: back) {
                         RegenIcon(name: "chevron-right").scaleEffect(x: -1)
                     }
-                    .accessibilityLabel(confirming ? "アドレスを編集" : "キャンセル")
+                    .accessibilityLabel(confirming ? String(localized: "Edit Address") : String(localized: "Cancel"))
                     .disabled(submitting)
                 }
             }
@@ -90,8 +90,8 @@ struct HostConnectionView: View {
                     scanning = false
                     read(.text(value))
                 }
-                .navigationTitle("QRコードを読み取る")
-                .toolbar { Button("キャンセル") { scanning = false } }
+                .navigationTitle("Scan QR Code")
+                .toolbar { Button("Cancel") { scanning = false } }
             }
         }
     }
@@ -106,12 +106,12 @@ struct HostConnectionView: View {
                     case .entry: addressForm()
                     case .failure(let message): addressForm(error: message)
                     case .reading:
-                        ProgressView("ライブラリの情報を読み込み中…").frame(maxWidth: .infinity)
+                        ProgressView("Reading library information…").frame(maxWidth: .infinity)
                         HStack { Spacer(); cancelButton }
                     case .confirmation(let address, let info): confirmation(address, info: info, replacing: false)
                     case .replacement(let address, let info): confirmation(address, info: info, replacing: true)
                     case .connecting, .connected:
-                        ProgressView("ライブラリに接続中…").frame(maxWidth: .infinity)
+                        ProgressView("Connecting to library…").frame(maxWidth: .infinity)
                     }
                 }
                 .frame(width: SetupStep.width, alignment: .leading)
@@ -126,16 +126,16 @@ struct HostConnectionView: View {
     }
 
     private var cancelButton: some View {
-        Button("キャンセル", action: cancel)
+        Button("Cancel", action: cancel)
             .buttonStyle(OnboardingButton(width: 112, primary: false)).keyboardShortcut(.cancelAction)
     }
 
     @ViewBuilder private func addressForm(error: String? = nil) -> some View {
-        SetupStep.heading("ライブラリに接続", size: 25)
-        SetupStep.copy("音楽を管理する端末のアドレスを入力します。")
+        SetupStep.heading("Connect to Library", size: 25)
+        SetupStep.copy("Enter the address of the device that manages your music.")
         VStack(alignment: .leading, spacing: 8) {
-            Text("ホストのアドレス").font(.system(size: 13)).foregroundStyle(Studio.fog)
-            TextField("ホストのアドレス", text: $address, prompt: Text("music.example.ts.net"))
+            Text("Host Address").font(.system(size: 13)).foregroundStyle(Studio.fog)
+            TextField("Host Address", text: $address, prompt: Text(verbatim: "music.example.ts.net"))
                 .labelsHidden().textFieldStyle(.plain).font(.system(size: 15))
                 .padding(.horizontal, 16).frame(height: 40)
                 .background(Studio.carbon, in: RoundedRectangle(cornerRadius: 8))
@@ -144,22 +144,22 @@ struct HostConnectionView: View {
                 .onSubmit { if !trimmedAddress.isEmpty { read(.text(address)) } }
             if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
         }
-        SetupStep.link("別の端末のライブラリを開く方法") { showingHelp = true }
-        SetupStep.link("サンプルライブラリを試す") { read(.text(HostAddress.samples.origin.absoluteString)) }
+        SetupStep.link("How to Open a Library on Another Device") { showingHelp = true }
+        SetupStep.link("Try the Sample Library") { read(.text(HostAddress.samples.origin.absoluteString)) }
             .accessibilityIdentifier("open-sample-library")
         HStack(spacing: 8) {
             Spacer()
             cancelButton
-            Button("ライブラリを確認") { read(.text(address)) }
+            Button("Check Library") { read(.text(address)) }
                 .buttonStyle(OnboardingButton(width: 152)).keyboardShortcut(.defaultAction)
                 .disabled(trimmedAddress.isEmpty)
         }.padding(.top, 16)
     }
 
     @ViewBuilder private func confirmation(_ host: HostAddress, info: HostLibraryInfo, replacing: Bool) -> some View {
-        SetupStep.heading(replacing ? "ライブラリを置き換えますか？" : "このライブラリに接続しますか？", size: 22)
-        SetupStep.copy(replacing ? "このMacに表示するライブラリを「\(info.name)」に置き換えます。"
-                       : "名前とアドレスを確認してください。接続後に曲とプレイリストを読み込みます。")
+        SetupStep.heading(replacing ? "Replace Library?" : "Connect to This Library?", size: 22)
+        SetupStep.copy(replacing ? "This replaces the library shown on this Mac with \"\(info.name)\"."
+                       : "Check the name and address. Tracks and playlists load after you connect.")
         HStack(spacing: 16) {
             MacIcon("layers", size: 26).foregroundStyle(.white)
                 .frame(width: 48, height: 48)
@@ -173,12 +173,12 @@ struct HostConnectionView: View {
         .padding(.horizontal, 16).padding(.vertical, 4)
         .background(Studio.carbon, in: RoundedRectangle(cornerRadius: 12))
         HStack(spacing: 8) {
-            SetupStep.link("アドレスを編集") { flow.editAddress() }
+            SetupStep.link("Edit Address") { flow.editAddress() }
             Spacer()
             if replacing {
-                Button("置き換える", role: .destructive) { confirm(replacing: true) }.controlSize(.large)
+                Button("Replace", role: .destructive) { confirm(replacing: true) }.controlSize(.large)
             } else {
-                Button("接続") { confirm() }.buttonStyle(OnboardingButton(width: 112)).keyboardShortcut(.defaultAction)
+                Button("Connect") { confirm() }.buttonStyle(OnboardingButton(width: 112)).keyboardShortcut(.defaultAction)
             }
         }.padding(.top, 16)
     }
@@ -199,8 +199,8 @@ struct HostConnectionView: View {
     private func entry(error: String? = nil) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("ホストに接続").font(.title.bold()).accessibilityAddTraits(.isHeader)
-                Text("音楽を管理している端末のQRコードを読み取るか、ホストのアドレスを入力してください。")
+                Text("Connect to Host").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text("Scan the QR code of the device that manages your music, or enter the host address.")
                     .font(.callout).foregroundStyle(PhoneStyle.secondary)
                     .padding(.top, 12)
                 HStack(spacing: 0) {
@@ -223,16 +223,16 @@ struct HostConnectionView: View {
                             else { cameraDenied = true }
                         }
                     } label: {
-                        setupButtonLabel("QRコードを読み取る", primary: false)
+                        setupButtonLabel("Scan QR Code", primary: false)
                     }
                     .padding(.top, 48)
                 }
                 if cameraDenied || AVCaptureDevice.authorizationStatus(for: .video) == .denied {
-                    Text("アドレスを入力するか、設定でカメラへのアクセスを許可してください。")
+                    Text("Enter the address, or allow camera access in Settings.")
                         .font(.footnote).foregroundStyle(PhoneStyle.secondary).padding(.top, 8)
                 }
-                Text("ホストのアドレス").font(.subheadline).padding(.top, 48)
-                TextField("ホストのアドレス", text: $address, prompt: Text("music.example.ts.net"))
+                Text("Host Address").font(.subheadline).padding(.top, 48)
+                TextField("Host Address", text: $address, prompt: Text(verbatim: "music.example.ts.net"))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -245,7 +245,7 @@ struct HostConnectionView: View {
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(.red).padding(.top, 8)
                 }
-                Text("Tailscaleを使う場合は、この\(UIDevice.current.localizedModel)でもTailscaleをオンにしてください。")
+                Text("If you use Tailscale, turn it on for this \(UIDevice.current.localizedModel) too.")
                     .font(.footnote).foregroundStyle(PhoneStyle.secondary)
                     .padding(.top, 16)
                 // The welcome screen offers the sample too. Kept here for hosts
@@ -260,7 +260,7 @@ struct HostConnectionView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            Button { read(.text(address)) } label: { setupButtonLabel("ライブラリを確認", primary: true) }
+            Button { read(.text(address)) } label: { setupButtonLabel("Check Library", primary: true) }
                 .disabled(trimmedAddress.isEmpty)
                 .opacity(trimmedAddress.isEmpty ? 0.5 : 1)
                 .padding(.horizontal, 20).padding(.bottom, 8)
@@ -278,7 +278,7 @@ struct HostConnectionView: View {
                     .background(PhoneStyle.carbon, in: Circle())
                     .accessibilityHidden(true)
                     .padding(.top, 72)
-                Text(replacing ? "ライブラリを\n置き換えますか？" : "このライブラリに\n接続しますか？")
+                (replacing ? Text("Replace\nLibrary?") : Text("Connect to\nThis Library?"))
                     .font(.title.bold()).multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 40)
@@ -298,8 +298,8 @@ struct HostConnectionView: View {
                 .background(PhoneStyle.carbon, in: RoundedRectangle(cornerRadius: 18))
                 .accessibilityElement(children: .combine)
                 .padding(.top, 32)
-                Text(replacing ? "この\(UIDevice.current.localizedModel)に表示するライブラリを「\(info.name)」に置き換えます。"
-                     : "名前とアドレスを確認してください。\n接続後に曲とプレイリストを読み込みます。")
+                (replacing ? Text("This replaces the library shown on this \(UIDevice.current.localizedModel) with \"\(info.name)\".")
+                     : Text("Check the name and address.\nTracks and playlists load after you connect."))
                     .font(.subheadline).foregroundStyle(PhoneStyle.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 24)
@@ -313,14 +313,14 @@ struct HostConnectionView: View {
             VStack(spacing: 16) {
                 if replacing {
                     Button(role: .destructive) { confirm(replacing: true) } label: {
-                        Text("置き換える").font(.headline).foregroundStyle(.white)
+                        Text("Replace").font(.headline).foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .background(.red, in: Capsule())
                     }
                 } else {
-                    Button { confirm() } label: { setupButtonLabel("接続", primary: true) }
+                    Button { confirm() } label: { setupButtonLabel("Connect", primary: true) }
                 }
-                Button { flow.editAddress() } label: { setupButtonLabel("アドレスを編集", primary: false) }
+                Button { flow.editAddress() } label: { setupButtonLabel("Edit Address", primary: false) }
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
             .frame(maxWidth: 440)
@@ -337,7 +337,7 @@ struct HostConnectionView: View {
             .background(PhoneStyle.carbon, in: RoundedRectangle(cornerRadius: 26))
     }
 
-    private func setupButtonLabel(_ title: String, primary: Bool) -> some View {
+    private func setupButtonLabel(_ title: LocalizedStringKey, primary: Bool) -> some View {
         Text(title).font(.headline)
             .foregroundStyle(primary ? Color.white : PhoneStyle.signal)
             .frame(maxWidth: .infinity, minHeight: 56)
@@ -397,11 +397,11 @@ struct HostConnectionSettings: View {
             }
             .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
-            LabeledContent("曲数") { Text("\(library.tracks.count.formatted())曲") }
+            LabeledContent("Tracks") { Text(library.tracks.count, format: .number) }
             if let refreshed = transfer.hostRefreshedAt {
-                LabeledContent("最終更新") { Text(refreshed, format: .relative(presentation: .named)) }
+                LabeledContent("Last Refreshed") { Text(refreshed, format: .relative(presentation: .named)) }
             }
-            Button("ライブラリを更新") {
+            Button("Refresh Library") {
                 message = nil
                 Task {
                     do { _ = try await transfer.refreshHost() }
@@ -412,39 +412,39 @@ struct HostConnectionSettings: View {
             }.disabled(transfer.busy)
             .foregroundStyle(AppearanceColors.accent)
             if transfer.changedHostLibrary != nil {
-                Button("ホストの新しいライブラリを確認") {
+                Button("Check the Host's New Library") {
                     open(HostSetupRequest(input: .text(host.address.origin.absoluteString)))
                 }
             }
 #if os(macOS)
             HStack {
-                Button("ホストを変更…") { open(HostSetupRequest()) }.foregroundStyle(AppearanceColors.accent)
+                Button("Change Host…") { open(HostSetupRequest()) }.foregroundStyle(AppearanceColors.accent)
                 Spacer()
-                disconnectButton("接続を解除…")
+                disconnectButton("Disconnect from Host…")
             }
 #else
-            Button("ホストを変更") { open(HostSetupRequest()) }.foregroundStyle(AppearanceColors.accent)
-            disconnectButton("接続を解除")
+            Button("Change Host") { open(HostSetupRequest()) }.foregroundStyle(AppearanceColors.accent)
+            disconnectButton("Disconnect")
 #endif
             if let message { Text(message).font(.callout) }
         } else {
-            Button("ホストに接続") { open(HostSetupRequest()) }
+            Button("Connect to Host") { open(HostSetupRequest()) }
         }
     }
 
-    private func disconnectButton(_ title: String) -> some View {
+    private func disconnectButton(_ title: LocalizedStringKey) -> some View {
         Button(title, role: .destructive) { disconnecting = true }
             .foregroundStyle(.red)
-            .alert("接続を解除しますか？", isPresented: $disconnecting) {
-                Button("キャンセル", role: .cancel) {}
-                Button("接続を解除", role: .destructive) {
+            .alert("Disconnect from This Host?", isPresented: $disconnecting) {
+                Button("Cancel", role: .cancel) {}
+                Button("Disconnect", role: .destructive) {
                     Task {
                         do { try await transfer.disconnectHost(); message = nil }
                         catch {
-                            if !isHostCancellation(error) { message = "接続を解除できませんでした。" }
+                            if !isHostCancellation(error) { message = String(localized: "Couldn't disconnect from the host.") }
                         }
                     }
                 }
-            } message: { Text("この端末に保存した音楽は、接続を解除した後も再生できます。") }
+            } message: { Text("Music saved on this device stays playable after you disconnect.") }
     }
 }

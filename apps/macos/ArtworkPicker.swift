@@ -31,7 +31,7 @@ enum ArtworkChangeFailure {
     /// A host from before the write route answers 404 for the whole path, the same as for an unknown album.
     static func message(_ error: Error) -> String {
         if case HostAPIError.notFound = error {
-            return "このホストがアートワークの変更に対応していないか、アルバムが見つかりません。"
+            return String(localized: "This host doesn't support changing artwork, or the album wasn't found.")
         }
         return error.localizedDescription
     }
@@ -58,14 +58,14 @@ struct ArtworkPickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("「\(album.title)」のアートワーク").font(.headline)
+            Text("Artwork for \"\(album.title)\"").font(.headline)
             if let plugin {
                 HStack {
-                    TextField("\(plugin.name)で検索", text: $query).onSubmit(search)
+                    TextField("Search with \(plugin.name)", text: $query).onSubmit(search)
                         // Return while editing searches; it must not apply a release picked before the edit.
                         .disabled(working)
                         .onChange(of: query) { selection = nil; results = []; searched = false; failure = nil }
-                    Button("検索", action: search).disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || working)
+                    Button("Search", action: search).disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || working)
                 }
                 List(results, selection: $selection) { release in
                     HStack(spacing: 12) {
@@ -84,26 +84,26 @@ struct ArtworkPickerSheet: View {
                 }
                 .overlay {
                     if searched && results.isEmpty && !working {
-                        Text("一致するリリースがありません。").foregroundStyle(.secondary)
+                        Text("No matching releases.").foregroundStyle(.secondary)
                     }
                 }
             } else {
-                Text("選んだ画像はホストに保存され、同じライブラリを使う端末に表示されます。")
+                Text("The image you choose is saved on the host and shown on devices that use the same library.")
                     .foregroundStyle(.secondary)
             }
             if let failure {
                 Text(failure).font(.system(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Button("ファイルを選択…", action: chooseFile)
+                Button("Choose File…", action: chooseFile)
                 if library.hasChosenArtwork(album.id) {
-                    Button("自動選択に戻す") { apply { nil } }
+                    Button("Revert to Automatic") { apply { nil } }
                 }
                 Spacer()
                 if working { ProgressView().controlSize(.small) }
-                Button("キャンセル", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 if let plugin {
-                    Button("このアートワークを使う") {
+                    Button("Use This Artwork") {
                         guard let release = selection else { return }
                         apply { try await plugin.frontImage(release) }
                     }

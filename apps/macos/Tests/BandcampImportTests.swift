@@ -276,7 +276,7 @@ struct BandcampImportTests {
         let source = BandcampImport.Source.purchased(album, client: client, key: "test")
         let task = Task {
             try await BandcampImport.run(source, to: music) { progress in
-                if progress.hasPrefix("2 / 2") { withUnsafeCurrentTask { $0?.cancel() } }
+                if progress.hasPrefix("Downloading track 2 of 2") { withUnsafeCurrentTask { $0?.cancel() } }
             }
         }
         await #expect(throws: CancellationError.self) { try await task.value }

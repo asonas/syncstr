@@ -54,7 +54,7 @@ final class BandcampCollection: ObservableObject {
     func cancel() { task?.cancel() }
 
     func restore() {
-        perform("接続を確認中…") { [self] in
+        perform(String(localized: "Checking connection…")) { [self] in
             guard let credentials = try await loginStore.load() else { return }
             savedLogin = true
             try Task.checkCancellation()
@@ -76,7 +76,7 @@ final class BandcampCollection: ObservableObject {
 
     func fetch(reset: Bool) {
         guard let client else { restore(); return }
-        perform("購入済みの作品を取得中…") { [self] in
+        perform(String(localized: "Getting purchased releases…")) { [self] in
             let page = try await client.albums(offset: reset ? 0 : offset)
             try Task.checkCancellation()
             applyPage(page, reset: reset)
@@ -97,7 +97,7 @@ final class BandcampCollection: ObservableObject {
     }
 
     func disconnect() {
-        perform("連携を解除中…") { [self] in
+        perform(String(localized: "Disconnecting…")) { [self] in
             try await loginStore.remove()
             user = ""
             revision = nil
@@ -136,23 +136,23 @@ struct BandcampCollectionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
-                Button("ZIP・フォルダから取り込む…") { chooseSource() }
+                Button("Import from ZIP or Folder…") { chooseSource() }
                     .accessibilityIdentifier("bandcamp-import-files")
                 Spacer()
                 if collection.savedLogin {
-                    Button("更新") { collection.fetch(reset: true) }
-                    Button("連携を解除…") { confirmingDisconnect = true }
+                    Button("Refresh") { collection.fetch(reset: true) }
+                    Button("Disconnect…") { confirmingDisconnect = true }
                 }
             }
             .disabled(busy)
             if exportsOnly {
-                Text("保存先はこのMacのフォルダです。接続中のホストには追加されません。")
+                Text("Items are saved to a folder on this Mac. They aren't added to the connected host.")
                     .foregroundStyle(.secondary)
             } else if let folder = library.musicFolder {
-                Text("保存先に音楽フォルダ「\(folder.name)」を指定すると、ライブラリに追加されます。")
+                Text("Choosing the music folder \"\(folder.name)\" as the destination adds the items to the library.")
                     .foregroundStyle(.secondary)
             } else {
-                Text("保存先に選んだフォルダをライブラリとして開きます。").foregroundStyle(.secondary)
+                Text("The folder you choose as the destination opens as the library.").foregroundStyle(.secondary)
             }
             Divider()
             if let client = collection.client {
@@ -165,7 +165,7 @@ struct BandcampCollectionView: View {
                     ProgressView().controlSize(.small)
                     Text(progress)
                     Spacer()
-                    if canCancel { Button("キャンセル") { collection.cancel() } }
+                    if canCancel { Button("Cancel") { collection.cancel() } }
                 }
             } else if let message = collection.message {
                 Text(message).textSelection(.enabled)
@@ -184,31 +184,31 @@ struct BandcampCollectionView: View {
                 collection.imported = ids
             }
         }
-        .confirmationDialog("Bandcampの連携を解除しますか？", isPresented: $confirmingDisconnect) {
-            Button("連携を解除", role: .destructive) { collection.disconnect() }
+        .confirmationDialog("Disconnect Bandcamp?", isPresented: $confirmingDisconnect) {
+            Button("Disconnect Account", role: .destructive) { collection.disconnect() }
         } message: {
-            Text("このMacのキーチェーンから接続情報を削除します。取り込んだ音源は残ります。")
+            Text("This removes the connection details from this Mac's keychain. Imported audio remains.")
         }
     }
 
     private var signIn: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("購入済みの作品を取得").font(.title2.bold())
-            Text("BandcampのFan Settingsで発行したSubsonic専用の情報を入力してください。通常のログインパスワードは使いません。")
+            Text("Get Purchased Releases").font(.title2.bold())
+            Text("Enter the Subsonic-only details issued in Bandcamp Fan Settings. Your regular login password isn't used.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Link("Fan Settingsをブラウザで開く", destination: BandcampPage.fanSettings)
-            TextField("Subsonicユーザー名", text: $username)
+            Link("Open Fan Settings in Browser", destination: BandcampPage.fanSettings)
+            TextField("Subsonic Username", text: $username)
                 .accessibilityIdentifier("bandcamp-user")
-            SecureField("Subsonicパスワード", text: $password)
+            SecureField("Subsonic Password", text: $password)
                 .accessibilityIdentifier("bandcamp-password")
             HStack(spacing: 16) {
-                Text("接続後、このMacのキーチェーンに保存します。")
+                Text("After connecting, the details are saved in this Mac's keychain.")
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                Button("接続") {
+                Button("Connect") {
                     let credentials = BandcampCredentials(username: username.trimmingCharacters(in: .whitespacesAndNewlines),
                                                           password: password)
-                    collection.perform("接続中…") {
+                    collection.perform(String(localized: "Connecting…")) {
                         try await collection.connect(credentials, remember: true)
                         username = ""
                         password = ""
@@ -227,47 +227,47 @@ struct BandcampCollectionView: View {
     private func albums(_ client: BandcampClient) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 16) {
-                Toggle("未取り込みのみ", isOn: $onlyMissing).disabled(checkingFiles || exportsOnly)
-                if checkingFiles { Text("保存済みの音源を確認中…").foregroundStyle(.secondary) }
+                Toggle("Not Imported Only", isOn: $onlyMissing).disabled(checkingFiles || exportsOnly)
+                if checkingFiles { Text("Checking saved audio…").foregroundStyle(.secondary) }
             }
-            Text("「取り込む」ではSubsonicから届いた形式で保存します。FLACやALACを指定する場合は、作品のメニューから購入ページで取得したZIPを選んでください。")
+            Text("Import saves the audio in the format delivered by Subsonic. To use FLAC or ALAC, choose the ZIP you downloaded from the purchase page in the release's menu.")
                 .font(.callout).foregroundStyle(.secondary)
             List {
                 let visible = collection.albums.filter { !onlyMissing || !collection.isImported($0) }
                 if visible.isEmpty {
-                    Text(collection.albums.isEmpty ? "購入済みの作品がありません。" : "この一覧に未取り込みの作品はありません。")
+                    Text(collection.albums.isEmpty ? String(localized: "No purchased releases.") : String(localized: "No releases in this list are waiting to be imported."))
                         .foregroundStyle(.secondary)
                 }
                 ForEach(visible) { album in
                     HStack(spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(album.name).font(.headline)
-                            Text([album.artist, album.songCount.map { "\($0)曲" }].compactMap { $0 }.joined(separator: " · "))
+                            Text([album.artist, album.songCount.map { String(localized: "\($0) tracks") }].compactMap { $0 }.joined(separator: " · "))
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         if collection.isImported(album) {
-                            Text("取り込み済み").foregroundStyle(.secondary)
+                            Text("Imported").foregroundStyle(.secondary)
                         } else {
                             HStack(spacing: 8) {
-                                Button(exportsOnly ? "Macに保存…" : "取り込む…") {
+                                Button(exportsOnly ? String(localized: "Save to Mac…") : String(localized: "Import…")) {
                                     chooseDestination(for: .purchased(album, client: client, key: collection.key(album)))
                                 }
                                 Menu {
-                                    Button("この作品のZIP・フォルダを選ぶ…") { chooseSource(for: album) }
+                                    Button("Choose ZIP or Folder for This Release…") { chooseSource(for: album) }
                                 } label: {
-                                    Label("別の形式で取り込む", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                                    Label("Import in Another Format", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
                                 }
                                 .menuStyle(.borderlessButton)
                                 .menuIndicator(.hidden)
                                 .fixedSize()
-                                .help("この作品のZIP・フォルダを選ぶ")
+                                .help("Choose ZIP or Folder for This Release")
                             }
                             .disabled(checkingFiles)
                         }
                     }.padding(.vertical, 8)
                 }
-                if collection.hasMore { Button("さらに読み込む") { collection.fetch(reset: false) } }
+                if collection.hasMore { Button("Load More") { collection.fetch(reset: false) } }
             }
             .listStyle(.plain)
         }
@@ -279,8 +279,8 @@ struct BandcampCollectionView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowedContentTypes = [.folder, .zip, .audio]
-        panel.prompt = "選択"
-        if let album { panel.message = "「\(album.name)」の音源を選んでください。曲数、作品名、曲名を照合します。" }
+        panel.prompt = String(localized: "Choose", comment: "Open panel confirmation button.")
+        if let album { panel.message = String(localized: "Choose the audio for \"\(album.name)\". The song count, release title, and song titles are checked.") }
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             // AppKit has not necessarily restored keyWindow while dismissing the source panel.
@@ -303,16 +303,16 @@ struct BandcampCollectionView: View {
         let original = library.musicFolder?.access
         let export = exportsOnly
         panel.directoryURL = original?.url ?? FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
-        panel.prompt = export ? "保存" : "取り込む"
-        panel.message = original.map { "「\($0.url.lastPathComponent)」への書き込みを許可してください。" }
-            ?? (export ? "このMacでの保存先を選んでください。" : "保存先に選んだフォルダをライブラリとして開きます。")
+        panel.prompt = export ? String(localized: "Save", comment: "Short button title.") : String(localized: "Import", comment: "Open panel confirmation button.")
+        panel.message = original.map { String(localized: "Allow writing to \"\($0.url.lastPathComponent)\".") }
+            ?? (export ? String(localized: "Choose where to save on this Mac.") : String(localized: "The folder you choose as the destination opens as the library."))
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let root = panel.url else { return }
             if let original, original.url.standardizedFileURL.path != root.standardizedFileURL.path {
-                collection.message = "ライブラリで開いている音楽フォルダ「\(original.url.lastPathComponent)」を選んでください。"
+                collection.message = String(localized: "Choose the music folder \"\(original.url.lastPathComponent)\" that is open in the library.")
                 return
             }
-            collection.perform("取り込みを準備中…") {
+            collection.perform(String(localized: "Preparing import…")) {
                 importing = true
                 defer { importing = false; canCancel = true }
                 let sourceAccess = source.selectedFiles.map(MusicFolderAccess.init)
@@ -320,14 +320,14 @@ struct BandcampCollectionView: View {
                 defer { withExtendedLifetime((sourceAccess, destinationAccess)) {} }
                 let result = try await BandcampImport.run(source, to: root) { collection.progress = $0 }
                 canCancel = false
-                let summary = "\(result.names.count)曲（\(result.audioDetails.joined(separator: "、"))）"
+                let summary = String(localized: "\(result.names.count) tracks (\(result.audioDetails.joined(separator: String(localized: ", ", comment: "Separator between audio detail items."))))")
                 if export {
-                    collection.message = "\(summary)を「\(result.directory.lastPathComponent)」に保存しました。"
+                    collection.message = String(localized: "Saved \(summary) to \"\(result.directory.lastPathComponent)\".")
                 } else {
-                    collection.progress = "ライブラリを更新中…"
+                    collection.progress = String(localized: "Updating library…")
                     guard let folder = await library.refreshImportedFolder(root, original: original),
                           result.isRegistered(in: folder) else { throw BandcampError.savedOnly }
-                    collection.message = "\(summary)をライブラリに追加しました。"
+                    collection.message = String(localized: "Added \(summary) to the library.")
                 }
             }
         }

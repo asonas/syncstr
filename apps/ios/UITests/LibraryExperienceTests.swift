@@ -6,7 +6,7 @@ final class LibraryExperienceTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launch()
         let open = app.buttons["bandcamp-open"].firstMatch
         if !open.waitForExistence(timeout: 5), app.navigationBars.buttons["ライブラリ"].exists {
@@ -42,7 +42,7 @@ final class LibraryExperienceTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
         app.launch()
         let albums = app.descendants(matching: .any)["アルバム"].firstMatch
@@ -84,7 +84,7 @@ final class LibraryExperienceTests: XCTestCase {
     func testRelaunchOpensThePlayerPausedWithoutRepeatingPlayback() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
         app.launch()
         let album = app.buttons.containing(.staticText, identifier: "Album 1").firstMatch
@@ -108,7 +108,7 @@ final class LibraryExperienceTests: XCTestCase {
     func testRelaunchRestoresNestedPlaylistAfterCatalogLoads() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launchEnvironment["SYNCSTR_UI_LIBRARY_ID"] = UUID().uuidString
         app.launch()
         let browse = app.staticTexts["すべてのプレイリスト"].firstMatch
@@ -130,7 +130,7 @@ final class LibraryExperienceTests: XCTestCase {
     func testPlaylistNameOrderAtRootAndInsideFolder() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launch()
         let browse = app.staticTexts["すべてのプレイリスト"].firstMatch
         XCTAssertTrue(browse.waitForExistence(timeout: 10))
@@ -155,7 +155,7 @@ final class LibraryExperienceTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-fixture"]
+        app.launchArguments = XCUIApplication.japaneseLaunchArguments + ["--ui-fixture"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["最近追加した項目"].firstMatch.waitForExistence(timeout: 5))
         let albums = app.descendants(matching: .any)["アルバム"].firstMatch

@@ -18,10 +18,24 @@ private struct PhonePlayerAccessory<Content: View>: View {
 }
 
 enum TabletSection: String, CaseIterable, Identifiable, Codable {
+    // The raw values are persisted in restored navigation state; keep them stable
+    // and show `title` to the listener.
     case recent = "最近追加した項目", albums = "アルバム", artists = "アーティスト", songs = "曲"
     case hidden = "非表示にしたアルバム", search = "検索", settings = "設定"
     case playlists = "すべてのプレイリスト"
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .recent: String(localized: "Recently Added", comment: "Library section and screen title.")
+        case .albums: String(localized: "Albums", comment: "Library section and screen title.")
+        case .artists: String(localized: "Artists", comment: "Library section and screen title.")
+        case .songs: String(localized: "Songs", comment: "Library section and screen title.")
+        case .hidden: String(localized: "Hidden Albums", comment: "Library section and screen title.")
+        case .search: String(localized: "Search", comment: "Library section and screen title.")
+        case .settings: String(localized: "Settings", comment: "Library section and screen title.")
+        case .playlists: String(localized: "All Playlists", comment: "Library section and screen title.")
+        }
+    }
     var icon: String {
         switch self {
         case .recent, .albums, .hidden: "layers"
@@ -191,7 +205,7 @@ struct PhoneRoot: View {
             if library.restoringSession {
                 VStack(spacing: 16) {
                     ProgressView()
-                    Text("ライブラリに接続中…")
+                    Text("Connecting to Library…")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -238,11 +252,11 @@ struct PhoneRoot: View {
                         Text(message).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("library-error-message")
                         if !dynamicTypeSize.isAccessibilitySize {
-                            Button("閉じる") { library.message = nil }
+                            Button("Dismiss") { library.message = nil }
                         }
                     }
                     if dynamicTypeSize.isAccessibilitySize {
-                        Button("閉じる") { library.message = nil }
+                        Button("Dismiss") { library.message = nil }
                     }
                 }
                 .padding()
@@ -261,23 +275,23 @@ struct PhoneRoot: View {
     private var tabletNavigation: some View {
         NavigationSplitView {
             List(selection: $page.sidebarSelection) {
-                Section("ライブラリ") {
+                Section("Library") {
                     ForEach(TabletSection.allCases.filter { $0 != .playlists }) { section in
-                        Label { Text(section.rawValue) } icon: { RegenIcon(name: section.icon) }.tag(section)
+                        Label { Text(section.title) } icon: { RegenIcon(name: section.icon) }.tag(section)
                     }
                 }
 #if DEBUG
-                Section("見つける") {
+                Section("Discover") {
                     Button { bandcamp = BandcampRequest() } label: {
                         Label { Text("Bandcamp") } icon: { RegenIcon(name: "music") }
                     }.accessibilityIdentifier("bandcamp-open")
                 }
 #endif
-                Section("プレイリスト") {
-                    Label { Text(TabletSection.playlists.rawValue) } icon: { RegenIcon(name: "music") }.tag(TabletSection.playlists)
+                Section("Playlists") {
+                    Label { Text(TabletSection.playlists.title) } icon: { RegenIcon(name: "music") }.tag(TabletSection.playlists)
                 }
             }
-            .navigationTitle("ライブラリ")
+            .navigationTitle("Library")
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 300)
         } detail: {
             NavigationStack(path: $page.tabletPath) {
@@ -301,7 +315,7 @@ struct PhoneRoot: View {
             } else { catalog }
         case .hidden: PhoneAlbumBrowser(library: library, path: browserPath, openedID: $openedAlbumID, hidden: true)
         case .artists: artistList
-        case .songs: songList(library.catalogTracks).navigationTitle("曲")
+        case .songs: songList(library.catalogTracks).navigationTitle("Songs")
         case .playlists: PlaylistBrowser(library: library)
         case .search: search
         case .settings: settings
@@ -335,7 +349,7 @@ struct PhoneRoot: View {
                         .frame(width: 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(artist).font(.body.weight(.semibold)).foregroundStyle(AppearanceColors.primary)
-                        Text("\(albums.count)アルバム").font(.subheadline).foregroundStyle(PhoneStyle.secondary)
+                        Text("\(albums.count) albums").font(.subheadline).foregroundStyle(PhoneStyle.secondary)
                     }
                 }
                 .frame(minHeight: 60)
@@ -346,7 +360,7 @@ struct PhoneRoot: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(PhoneStyle.graphite)
-        .navigationTitle("アーティスト")
+        .navigationTitle("Artists")
         .navigationBarTitleDisplayMode(.large)
     }
 
@@ -362,7 +376,7 @@ struct PhoneRoot: View {
                                         .frame(width: dynamicTypeSize.isAccessibilitySize ? 80 : 128)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(album.title).font(.headline).foregroundStyle(AppearanceColors.primary)
-                                        Text("\(album.tracks.count)曲").font(.caption).foregroundStyle(.secondary)
+                                        Text("\(album.tracks.count) tracks").font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -386,7 +400,7 @@ struct PhoneRoot: View {
 #if DEBUG
         .toolbar {
             Button("Bandcamp") { bandcamp = BandcampRequest(page: BandcampPage.search(artist)) }
-                .accessibilityLabel("Bandcampで作品を探す")
+                .accessibilityLabel("Find Releases on Bandcamp")
                 .accessibilityIdentifier("bandcamp-artist")
         }
 #endif
@@ -394,7 +408,7 @@ struct PhoneRoot: View {
 
     private var tabs: some View {
         TabView(selection: $page.tab) {
-            Tab("ライブラリ", image: "regen-layers", value: PhoneTab.library) {
+            Tab("Library", image: "regen-layers", value: PhoneTab.library) {
                 HStack(spacing: 0) {
                     NavigationStack(path: listPath) {
                         catalog.navigationDestination(for: PhoneRoute.self, destination: detail)
@@ -408,9 +422,9 @@ struct PhoneRoot: View {
                     }
                 }
             }
-            Tab("設定", image: "regen-settings", value: PhoneTab.settings) { NavigationStack { settings } }
+            Tab("Settings", image: "regen-settings", value: PhoneTab.settings) { NavigationStack { settings } }
             Tab(value: PhoneTab.search, role: .search) { NavigationStack { search } } label: {
-                Label("検索", image: "regen-search")
+                Label("Search", image: "regen-search")
             }
         }
     }
@@ -434,36 +448,36 @@ struct PhoneRoot: View {
                 HStack(spacing: 8) {
                     Image("syncstr-mark").resizable().frame(width: 36, height: 36)
                         .clipShape(RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
-                    Text("Syncstr").font(.title2.bold())
+                    Text(verbatim: "Syncstr").font(.title2.bold())
                 }
                 .padding(.top, 24)
                 Image("OnboardingSleeves").resizable().scaledToFit()
                     .frame(maxHeight: dynamicTypeSize.isAccessibilitySize ? 120 : 240)
                     .padding(.vertical, 32)
                     .accessibilityHidden(true)
-                Text("いつもの音楽を、\nこの\(UIDevice.current.localizedModel)でも。")
+                Text("Your music,\non this \(UIDevice.current.localizedModel) too.")
                     .font(.largeTitle.bold()).multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text("自分のライブラリから好きな曲を再生。\n保存した曲はオフラインでも聴けます。")
+                Text("Play what you like from your own library.\nSaved tracks play offline too.")
                     .font(.subheadline).foregroundStyle(PhoneStyle.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 16)
                 VStack(spacing: 16) {
                     Button { hostSetup = HostSetupRequest() } label: {
-                        Text("ホストに接続").font(.headline).foregroundStyle(.white)
+                        Text("Connect to Host").font(.headline).foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .background(PhoneStyle.button, in: Capsule())
                     }
                     Button {
                         hostSetup = HostSetupRequest(input: .text(HostAddress.samples.origin.absoluteString))
                     } label: {
-                        Text("サンプルライブラリを試す").font(.headline).foregroundStyle(PhoneStyle.signal)
+                        Text("Try the Sample Library").font(.headline).foregroundStyle(PhoneStyle.signal)
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .background(PhoneStyle.carbon, in: Capsule())
                     }
                     .accessibilityIdentifier("welcome-sample")
 #if DEBUG
-                    Button("Bandcampで音楽を探す") { bandcamp = BandcampRequest() }
+                    Button("Find Music on Bandcamp") { bandcamp = BandcampRequest() }
                         .foregroundStyle(PhoneStyle.signal).frame(minHeight: 44)
                         .accessibilityIdentifier("bandcamp-open")
 #endif
@@ -482,11 +496,11 @@ struct PhoneRoot: View {
     private var catalog: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("ライブラリ").font(.headline)
+                Text("Library").font(.headline)
                 VStack(spacing: 0) {
                     ForEach([TabletSection.recent, .artists, .albums, .songs, .hidden]) { section in
                         NavigationLink(value: PhoneRoute.category(section)) {
-                            categoryLabel(section.rawValue, icon: section.icon)
+                            categoryLabel(section.title, icon: section.icon)
                         }
                     }
                 }
@@ -494,20 +508,20 @@ struct PhoneRoot: View {
 #if DEBUG
                 if !usesSidebar {
                     Button { bandcamp = BandcampRequest() } label: {
-                        categoryLabel("Bandcampで音楽を探す", icon: "music")
+                        categoryLabel(String(localized: "Find Music on Bandcamp"), icon: "music")
                     }.buttonStyle(.plain).accessibilityIdentifier("bandcamp-open")
                 }
 #endif
-                Text("プレイリスト").font(.headline)
+                Text("Playlists").font(.headline)
                 NavigationLink(value: PhoneRoute.category(.playlists)) {
-                    categoryLabel("すべてのプレイリスト", icon: "music")
+                    categoryLabel(TabletSection.playlists.title, icon: "music")
                 }.buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("最近追加した項目").font(.title3.bold())
+                    Text("Recently Added").font(.title3.bold())
                     if !library.connected && !library.transfer.usesHostCatalog {
-                        Button("ホストに接続") { hostSetup = HostSetupRequest() }
+                        Button("Connect to Host") { hostSetup = HostSetupRequest() }
                     } else if library.tracks.isEmpty {
-                        Text("音楽はまだありません。")
+                        Text("No music yet.")
                     }
                     recentAlbumGrid
                 }
@@ -517,7 +531,7 @@ struct PhoneRoot: View {
             .padding(.bottom, 20)
         }
         .background(PhoneStyle.graphite)
-        .navigationTitle("ライブラリ")
+        .navigationTitle("Library")
         .toolbarTitleDisplayMode(.inlineLarge)
         .modifier(LibraryRefresh(library: library))
     }
@@ -541,18 +555,18 @@ struct PhoneRoot: View {
         }
         .overlay {
             if library.recentlyAddedSections.isEmpty {
-                ContentUnavailableView("音楽はまだありません", systemImage: "square.stack")
+                ContentUnavailableView("No Music Yet", systemImage: "square.stack")
             }
         }
         .background(PhoneStyle.graphite)
-        .navigationTitle("最近追加した項目")
+        .navigationTitle("Recently Added")
     }
 
     private func recentHeader(_ month: Date?) -> some View {
         Group {
             if let month {
                 Text(month, format: .dateTime.year().month(.wide))
-            } else { Text("追加日不明") }
+            } else { Text("Date Added Unknown") }
         }.font(.headline).frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }
@@ -666,7 +680,7 @@ struct PhoneRoot: View {
                             } else {
                                 Text(album.detailArtist ?? album.artist).font(.body).foregroundStyle(PhoneStyle.secondary)
                             }
-                            Text("\(album.tracks.count)曲").font(.caption).foregroundStyle(PhoneStyle.secondary)
+                            Text("\(album.tracks.count) tracks").font(.caption).foregroundStyle(PhoneStyle.secondary)
                         }
                         .multilineTextAlignment(wide ? .leading : .center)
                         if wide { Spacer(minLength: 20) }
@@ -675,14 +689,14 @@ struct PhoneRoot: View {
                                 Image(systemName: "shuffle").font(.system(size: 24)).frame(width: 44, height: 44)
                             }
                             .buttonStyle(.plain).foregroundStyle(PhoneStyle.signal)
-                            .accessibilityLabel("アルバムをシャッフル再生")
+                            .accessibilityLabel("Shuffle Album")
                             .accessibilityIdentifier("album-shuffle")
                             Button {
                                 library.startAlbum(album.tracks)
                             } label: {
                                 HStack(spacing: 8) {
                                     RegenIcon(name: "filled-play")
-                                    Text("再生")
+                                    Text("Play")
                                 }
                                 .frame(width: 176).frame(minHeight: 44)
                                 .background(PhoneStyle.button, in: RoundedRectangle(cornerRadius: 8))
@@ -690,7 +704,7 @@ struct PhoneRoot: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(album.tracks.isEmpty)
-                            .accessibilityLabel("再生")
+                            .accessibilityLabel("Play")
                             .accessibilityIdentifier("album-play")
                             if library.showsOfflineSaveControls {
                                 OfflineSaveControls(library: library, tracks: album.tracks, scope: "album:" + album.id, iconOnly: true)
@@ -704,7 +718,7 @@ struct PhoneRoot: View {
                             if library.showsOfflineSaveControls {
                                 let progress = library.saveProgress(for: album.tracks, scope: "album:" + album.id)
                                 if progress.pending {
-                                    Text("\(progress.saved)/\(progress.total)曲を保存済み")
+                                    Text("\(progress.saved) of \(progress.total) tracks saved")
                                         .font(.caption).foregroundStyle(.secondary).offset(y: 20)
                                 }
                             }
@@ -731,7 +745,7 @@ struct PhoneRoot: View {
         .navigationBarTitleDisplayMode(.inline)
 #if DEBUG
         .toolbar {
-            Button("Bandcampで探す") {
+            Button("Find on Bandcamp") {
                 bandcamp = BandcampRequest(page: BandcampPage.search("\(album.artist) \(album.title)"))
             }
             .accessibilityIdentifier("bandcamp-album")
@@ -748,9 +762,9 @@ struct PhoneRoot: View {
         Group {
             if searchText.isEmpty {
                 ContentUnavailableView {
-                    Label { Text("音楽を検索") } icon: { RegenIcon(name: "search", size: 48) }
+                    Label { Text("Search Music") } icon: { RegenIcon(name: "search", size: 48) }
                 } description: {
-                    Text("曲、アルバム、アーティストを検索できます。")
+                    Text("Search for songs, albums, and artists.")
                 }
             } else if library.tracks(matching: searchText).isEmpty {
                 ContentUnavailableView.search(text: searchText)
@@ -758,8 +772,8 @@ struct PhoneRoot: View {
                 songList(library.tracks(matching: searchText))
             }
         }
-        .navigationTitle("検索")
-        .searchable(text: $searchText, placement: searchPlacement, prompt: "曲、アルバム、アーティスト")
+        .navigationTitle("Search")
+        .searchable(text: $searchText, placement: searchPlacement, prompt: "Songs, Albums, Artists")
         .searchFocused($searchFocused)
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
@@ -790,14 +804,14 @@ struct PhoneRoot: View {
                                     ProgressView().tint(.white).accessibilityLabel(library.playbackLoadingLabel)
                                 } else if current || hovered {
                                     RegenIcon(name: "filled-play").foregroundStyle(accented ? .white : PhoneStyle.signal)
-                                } else { Text("\(index)").font(.subheadline).foregroundStyle(PhoneStyle.secondary) }
+                                } else { Text(verbatim: "\(index)").font(.subheadline).foregroundStyle(PhoneStyle.secondary) }
                             }
                             .frame(width: 24)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(track.title).font(.callout)
                                 .foregroundStyle(accented ? .white : current ? PhoneStyle.signal : AppearanceColors.primary)
-                            Text(track.artist ?? "アーティスト不明")
+                            Text(track.artist ?? String(localized: "Unknown Artist"))
                                 .font(.subheadline).foregroundStyle(accented ? Color.white : PhoneStyle.secondary)
                         }
                         Spacer(minLength: 8)
@@ -806,7 +820,7 @@ struct PhoneRoot: View {
                                 ProgressView().accessibilityLabel(library.playbackLoadingLabel)
                             } else {
                                 RegenIcon(name: library.playing ? "activity" : "filled-pause")
-                                    .accessibilityLabel(library.playing ? "再生中" : "選択中")
+                                    .accessibilityLabel(library.playing ? String(localized: "Playing") : String(localized: "Selected"))
                             }
                         }
                         if index == nil, let duration = track.duration {
@@ -818,7 +832,7 @@ struct PhoneRoot: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("track-\(track.id)")
-                .accessibilityValue(library.current?.id == track.id ? (library.loading ? library.playbackLoadingLabel : library.playing ? "再生中" : "選択中") : "")
+                .accessibilityValue(library.current?.id == track.id ? (library.loading ? library.playbackLoadingLabel : library.playing ? String(localized: "Playing") : String(localized: "Selected")) : "")
                 if library.showsOfflineSaveControls {
                     OfflineSaveControls(library: library, tracks: [track], scope: "track:" + track.id, compact: true)
                         .buttonStyle(.borderless)
@@ -829,9 +843,9 @@ struct PhoneRoot: View {
         }
         .contextMenu {
             if library.showsOfflineSaveControls && library.isLocalCopyRemovalPending(track) {
-                Text("保存の解除待ち")
+                Text("Waiting to Remove Saved Copy")
             } else if library.showsOfflineSaveControls && library.canRemoveLocalCopy(track) {
-                Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = [track] }.disabled(library.transfer.busy)
+                Button("Remove from This Device", role: .destructive) { library.localCopiesToRemove = [track] }.disabled(library.transfer.busy)
             }
         }
     }
@@ -844,7 +858,7 @@ struct PhoneRoot: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(library.current?.title ?? "").fontWeight(.semibold).lineLimit(1)
                         if !compact && dynamicTypeSize <= .xLarge {
-                            Text(library.loading ? library.playbackLoadingLabel : library.playbackFailure != nil ? "再生できません。詳細を確認" : library.current?.artist ?? "").foregroundStyle(.secondary).lineLimit(1)
+                            Text(library.loading ? library.playbackLoadingLabel : library.playbackFailure != nil ? String(localized: "Can’t play. Check details.") : library.current?.artist ?? "").foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .font(.subheadline)
@@ -855,7 +869,7 @@ struct PhoneRoot: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(library.current?.title ?? "")の再生中画面を開く")
+            .accessibilityLabel("Open Now Playing for \(library.current?.title ?? "")")
             .accessibilityIdentifier("mini-player-open")
             .accessibilityValue(library.current?.artist ?? "")
             Button { library.togglePlayback() } label: {
@@ -865,7 +879,7 @@ struct PhoneRoot: View {
             }
             .buttonStyle(.plain)
             .disabled(library.current == nil || library.loading)
-            .accessibilityLabel(library.loading ? "再生" : library.playbackAction)
+            .accessibilityLabel(library.loading ? String(localized: "Play") : library.playbackAction)
         }
         .padding(.horizontal, compact ? 8 : 16)
     }
@@ -878,16 +892,16 @@ struct PhoneRoot: View {
             Section { AppearanceSettings() }
             SupportLinks()
             Section {
-                NavigationLink("再生診断") { PlaybackDiagnosticList(recorder: library.diagnostics) }
+                NavigationLink("Playback Diagnostics") { PlaybackDiagnosticList(recorder: library.diagnostics) }
                 AppVersionRow()
             }
         }
         .scrollContentBackground(.hidden)
         .background(PhoneStyle.graphite)
-        .navigationTitle("設定")
+        .navigationTitle("Settings")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("ライブラリへ戻る") { page.tab = .library }
+                Button("Back to Library") { page.tab = .library }
             }
         }
     }

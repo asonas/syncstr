@@ -13,10 +13,10 @@ enum PlaybackPreparation: Equatable {
 
     var label: String {
         switch self {
-        case .checking: "音源を確認中"
-        case .connecting: "接続中"
-        case .receiving: "音源を取得中"
-        case .preparing: "再生を準備中"
+        case .checking: String(localized: "Checking Audio")
+        case .connecting: String(localized: "Connecting")
+        case .receiving: String(localized: "Fetching Audio")
+        case .preparing: String(localized: "Preparing Playback")
         }
     }
 }

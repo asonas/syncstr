@@ -35,7 +35,7 @@ struct PhoneAlbumBrowser: View {
         .overlay {
             if albums.isEmpty {
                 ContentUnavailableView(
-                    query.isEmpty ? (hidden ? "非表示にしたアルバムはありません" : "アルバムはありません") : "一致するアルバムはありません",
+                    query.isEmpty ? (hidden ? String(localized: "No Hidden Albums") : String(localized: "No Albums")) : String(localized: "No Matching Albums"),
                     systemImage: "square.stack")
             }
         }
@@ -43,9 +43,9 @@ struct PhoneAlbumBrowser: View {
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
         .background(PhoneStyle.graphite)
-        .navigationTitle(hidden ? "非表示にしたアルバム" : "アルバム")
+        .navigationTitle(hidden ? TabletSection.hidden.title : TabletSection.albums.title)
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "アルバムを検索")
+        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Albums")
         .searchFocused($searchFocused)
         .toolbar { browserToolbar }
         .onAppear {
@@ -82,25 +82,25 @@ struct PhoneAlbumBrowser: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(album.title)、\(album.artist)")
+        .accessibilityLabel("\(album.title), \(album.artist)")
         .accessibilityIdentifier("album-\(album.id)")
     }
 
     @ToolbarContentBuilder private var browserToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
-                Picker("並び替え", selection: $library.albumSortField) {
-                    Text("タイトル").tag(AlbumSortField.title)
-                    Text("アーティスト").tag(AlbumSortField.artist)
+                Picker("Sort By", selection: $library.albumSortField) {
+                    Text("Title").tag(AlbumSortField.title)
+                    Text("Artist").tag(AlbumSortField.artist)
                 }
-                Picker("順序", selection: $library.albumSortDescending) {
-                    Text("昇順").tag(false)
-                    Text("降順").tag(true)
+                Picker("Order", selection: $library.albumSortDescending) {
+                    Text("Ascending").tag(false)
+                    Text("Descending").tag(true)
                 }
             } label: {
                 Image("album-sort").resizable().renderingMode(.template).frame(width: 24, height: 24)
             }
-            .accessibilityLabel("並び替え")
+            .accessibilityLabel("Sort By")
         }
     }
 

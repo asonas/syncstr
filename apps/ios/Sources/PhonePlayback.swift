@@ -138,7 +138,7 @@ final class PhonePlayback: ObservableObject {
         }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: track.title,
-            MPMediaItemPropertyArtist: track.artist ?? "アーティスト不明",
+            MPMediaItemPropertyArtist: track.artist ?? String(localized: "Unknown Artist", comment: "Now Playing artist when the track has none."),
             MPMediaItemPropertyAlbumTitle: track.album ?? "",
             MPMediaItemPropertyPlaybackDuration: library.duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: library.position,

@@ -7,7 +7,7 @@ extension Library {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.prompt = "開く"
+        panel.prompt = String(localized: "Open", comment: "Button in the music folder open panel.")
         panel.directoryURL = musicFolder?.access.url ?? FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
         guard let window = NSApp.keyWindow else { return }
         panel.beginSheetModal(for: window) { response in
@@ -38,23 +38,23 @@ struct OnboardingButton: ButtonStyle {
 struct SetupGuide: View {
     let goBack: () -> Void
 
-    private let steps = [
-        ("ホストを用意する", "MacやNASにSyncstr Headlessを設定し、聴きたい曲を登録します。\n曲を聴くときはホストの電源を入れておきます。"),
-        ("Tailscaleで端末をつなぐ", "両方の端末を同じTailscaleネットワークに接続します。\nホストでTailscale Serveを設定し、HTTPSアドレスを確認します。"),
-        ("聴きたい端末でSyncstrを開く", "「別の端末のライブラリに接続」からアドレスを入力し、\nライブラリ名を確認して接続します。")
+    private let steps: [(LocalizedStringKey, LocalizedStringKey)] = [
+        ("Set Up a Host", "Set up Syncstr Headless on a Mac or NAS and add the music you want to hear.\nKeep the host powered on while you listen."),
+        ("Connect Your Devices with Tailscale", "Connect both devices to the same Tailscale network.\nSet up Tailscale Serve on the host and note its HTTPS address."),
+        ("Open Syncstr on the Device You Listen On", "Choose \"Connect to a Library on Another Device,\" enter the address,\nconfirm the library name, and connect.")
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("ほかの端末でも音楽を聴く")
+                Text("Listen on Your Other Devices")
                     .font(.system(size: 20, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                Text("曲を共有するには、音楽を配信する端末（ホスト）が必要です。").foregroundStyle(Studio.fog)
+                Text("To share music, you need a device that serves it (the host).").foregroundStyle(Studio.fog)
             }
             VStack(alignment: .leading, spacing: 20) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .top, spacing: 16) {
-                        Text("\(index + 1)").foregroundStyle(Studio.signal)
+                        Text(verbatim: "\(index + 1)").foregroundStyle(Studio.signal)
                             .frame(width: 32, height: 32).background(Studio.control, in: Circle())
                         VStack(alignment: .leading, spacing: 4) {
                             Text(step.0).fontWeight(.medium).frame(minHeight: 20)
@@ -65,7 +65,7 @@ struct SetupGuide: View {
             }
             HStack {
                 Spacer()
-                Button("設定に戻る", action: goBack)
+                Button("Back to Setup", action: goBack)
                     .buttonStyle(OnboardingButton(width: 136)).keyboardShortcut(.defaultAction)
             }
         }
@@ -79,17 +79,17 @@ struct SetupGuide: View {
 enum SetupStep {
     static let width: CGFloat = 372
 
-    static func heading(_ text: String, size: CGFloat) -> some View {
+    static func heading(_ text: LocalizedStringKey, size: CGFloat) -> some View {
         Text(text).font(.system(size: size, weight: .bold)).tracking(-0.03 * size).lineSpacing(0.35 * size - 4)
             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
     }
 
-    static func copy(_ text: String) -> some View {
+    static func copy(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.system(size: 15)).lineSpacing(5).foregroundStyle(Studio.fog)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    static func link(_ title: String, action: @escaping () -> Void) -> some View {
+    static func link(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(title, action: action).buttonStyle(.link).font(.system(size: 14)).foregroundStyle(Studio.signal)
     }
 }
@@ -100,16 +100,16 @@ struct HostConnectionHelp: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            SetupStep.heading("別の端末のライブラリを開く方法", size: 23)
-            ForEach(Array([
-                "音楽を管理している端末で、Syncstrのホストのアドレスを確認します。",
-                "Tailscaleを使う場合は、両方の端末で同じネットワークに接続します。",
-                "前の画面でアドレスを入力し、ライブラリの名前を確認してから接続します。"
-            ].enumerated()), id: \.offset) { index, step in
-                Text("\(index + 1)　\(step)").font(.system(size: 14)).lineSpacing(5).foregroundStyle(Studio.fog)
+            SetupStep.heading("How to Open a Library on Another Device", size: 23)
+            ForEach(Array(([
+                "Find the Syncstr host address on the device that manages your music.",
+                "If you use Tailscale, connect both devices to the same network.",
+                "Enter the address on the previous screen, check the library name, then connect."
+            ] as [LocalizedStringKey]).enumerated()), id: \.offset) { index, step in
+                (Text(verbatim: "\(index + 1)　") + Text(step)).font(.system(size: 14)).lineSpacing(5).foregroundStyle(Studio.fog)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            SetupStep.link("アドレス入力に戻る", action: goBack)
+            SetupStep.link("Back to Address Entry", action: goBack)
         }
         .frame(width: SetupStep.width, alignment: .leading)
         .onExitCommand(perform: goBack)
@@ -154,7 +154,7 @@ struct OnboardingView: View {
                 Image(nsImage: logo).resizable().frame(width: 36, height: 36)
                     .clipShape(RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
             }
-            Text("Syncstr").font(.system(size: 25, weight: .bold)).tracking(-0.75)
+            Text(verbatim: "Syncstr").font(.system(size: 25, weight: .bold)).tracking(-0.75)
         }
     }
 
@@ -170,9 +170,9 @@ struct OnboardingView: View {
         switch library.folderSetup {
         case .scanning(let name, let done, let total): scanning(name: name, done: done, total: total)
         case .empty(let name):
-            retry("「\(name)」に曲が見つかりません", detail: "音楽ファイルが入ったフォルダを選んでください。")
+            retry("No Tracks Found in \"\(name)\"", detail: "Choose a folder that contains music files.")
         case .failure(let title):
-            retry(title, detail: "フォルダの場所とアクセス権を確認し、もう一度選んでください。")
+            retry("\(title)", detail: "Check the folder's location and permissions, then choose it again.")
         case nil:
             if let hostSetup {
                 HostConnectionView(transfer: library.transfer, request: hostSetup, close: closeHost)
@@ -180,20 +180,20 @@ struct OnboardingView: View {
         }
     }
 
-    private func choose(_ label: String) -> some View {
+    private func choose(_ label: LocalizedStringKey) -> some View {
         Button(label) { library.chooseMusicFolder() }
             .buttonStyle(OnboardingButton(width: 200)).keyboardShortcut(.defaultAction)
     }
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SetupStep.heading("このMacの音楽を聴く", size: 26)
-            SetupStep.copy("フォルダを選ぶと、曲がアルバムやアーティストごとに並びます。元のファイルは移動もコピーもしません。")
+            SetupStep.heading("Listen to Music on This Mac", size: 26)
+            SetupStep.copy("Choose a folder to browse your tracks by album and artist. Your original files are never moved or copied.")
             VStack(alignment: .leading, spacing: 20) {
-                choose("フォルダを選ぶ…")
-                SetupStep.link("別の端末のライブラリに接続…", action: connect)
+                choose("Choose Folder…")
+                SetupStep.link("Connect to a Library on Another Device…", action: connect)
 #if DEBUG
-                SetupStep.link("Bandcampで音楽を探す…", action: explore).accessibilityIdentifier("bandcamp-open")
+                SetupStep.link("Find Music on Bandcamp…", action: explore).accessibilityIdentifier("bandcamp-open")
 #endif
             }.padding(.top, 16)
         }
@@ -202,7 +202,7 @@ struct OnboardingView: View {
 
     private func scanning(name: String, done: Int, total: Int) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            SetupStep.heading("曲を読み込んでいます", size: 24)
+            SetupStep.heading("Loading Tracks", size: 24)
             HStack(spacing: 8) {
                 MacIcon("folder", size: 22).foregroundStyle(Studio.signal)
                 Text(name).font(.system(size: 16)).lineLimit(1).truncationMode(.middle)
@@ -219,25 +219,25 @@ struct OnboardingView: View {
                     .frame(height: 6).background(Studio.control, in: RoundedRectangle(cornerRadius: 3))
                     .accessibilityRepresentation { ProgressView(value: Double(done), total: Double(total)) }
                 }
-            }.accessibilityLabel("読み込み状況")
+            }.accessibilityLabel("Loading Progress")
             HStack {
-                Text(total == 0 ? "音楽ファイルを探しています…" : "\(done.formatted()) / \(total.formatted()) 曲")
+                (total == 0 ? Text("Looking for music files…") : Text("\(done) / \(total) tracks"))
                     .monospacedDigit().foregroundStyle(Studio.fog)
                 Spacer()
-                Button("キャンセル", action: library.cancelFolderSetup)
+                Button("Cancel", action: library.cancelFolderSetup)
                     .buttonStyle(OnboardingButton(width: 112, primary: false)).keyboardShortcut(.cancelAction)
             }
         }
         .frame(width: SetupStep.width, alignment: .leading)
     }
 
-    private func retry(_ heading: String, detail: String) -> some View {
+    private func retry(_ heading: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             SetupStep.heading(heading, size: 24)
             SetupStep.copy(detail)
             VStack(alignment: .leading, spacing: 20) {
-                choose("別のフォルダを選ぶ…")
-                SetupStep.link(library.connected ? "ライブラリに戻る" : "最初の画面に戻る", action: library.cancelFolderSetup)
+                choose("Choose Another Folder…")
+                SetupStep.link(library.connected ? "Back to Library" : "Back to Start", action: library.cancelFolderSetup)
                     .keyboardShortcut(.cancelAction)
             }.padding(.top, 16)
         }

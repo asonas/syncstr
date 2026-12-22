@@ -5,6 +5,7 @@ packages:
     exactVersion: 0.9.21
 options:
   bundleIdPrefix: as.ason.syncstr
+  developmentLanguage: en
   deploymentTarget:
     iOS: "27.0"
     macOS: "26.0"
@@ -64,6 +65,7 @@ targets:
       - path: ../macos/Appearance.swift
       - path: ../macos/Appearance.xcassets
       - path: ../macos/Assets.xcassets
+      - path: ../macos/Localizable.xcstrings
     settings:
       base:
         PRODUCT_NAME: Syncstr
@@ -95,6 +97,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: ../macos/Localizable.xcstrings
+      - path: InfoPlist.xcstrings
       - path: ../macos/Bandcamp
       - path: ../macos/PlaylistViews.swift
       - path: ../macos/Appearance.swift
@@ -142,7 +146,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: "NASのQRコードを読み取るために使用します。"
+        NSCameraUsageDescription: "Used to scan the QR code for your library host."
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

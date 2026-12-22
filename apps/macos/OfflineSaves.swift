@@ -41,7 +41,7 @@ struct OfflineSaveRequest: Codable, Identifiable {
     /// Written until failures were kept per track: one message for the request and the IDs that failed.
     private enum EarlierKeys: String, CodingKey { case error, failedTracks }
     /// The failure of a track whose cause is not known. The menus show the same words as the failed state.
-    static let unexplainedFailure = "保存できませんでした"
+    static var unexplainedFailure: String { String(localized: "Couldn't save", comment: "Save failure with no known cause.") }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -350,7 +350,7 @@ extension LocalTransfer {
             }
             restored.removeAll { $0.entries.isEmpty && $0.unresolved.isEmpty && $0.trackFailures.isEmpty }
             try persistSaves(restored)
-        } catch { status = "保存待ちを読み込めませんでした。\(error.localizedDescription)" }
+        } catch { status = String(localized: "Couldn't load the pending saves. \(error.localizedDescription)") }
     }
 
     private func persistSaves(_ requests: [OfflineSaveRequest]) throws {
@@ -459,7 +459,7 @@ extension LocalTransfer {
                 let repairable = rejected ? 0 : snapshot.unreadableIDs.subtracting(unrepairable).count + snapshot.unreadableWithoutID
                 // The repair is recorded with the number of rows; a row whose key and payload disagree has two IDs.
                 if repairable > 0 { requestCatalogRepair(snapshot.unreadableEntries, for: catalog.id) }
-                let unusable = "ホストのライブラリにあるこの曲の情報を読み込めないため、保存できません。"
+                let unusable = String(localized: "This song can't be saved because its details in the host library couldn't be read.")
                 // A track that is saved has no failure left to show. Another request can still hold one, for example
                 // an album that asked for audio the host has since replaced and failed earlier in this pass, so the
                 // track leaves that request as it does on a retry. Requests are only changed in place, never removed,
@@ -583,7 +583,7 @@ extension LocalTransfer {
                                 // A track that cannot be saved is not tried again in this request, so a request
                                 // still waiting for other tracks does not repeat a download that fails.
                                 saveRequests[index].trackFailures[requested.track.id] = (error as? CocoaError)?.code == .fileWriteOutOfSpace
-                                    ? "この端末の空き容量が不足しているため保存できません。空き容量を増やして再試行してください。"
+                                    ? String(localized: "This device doesn't have enough free space to save this song. Free up space and try again.")
                                     : error.localizedDescription
                             }
                         }
@@ -601,7 +601,7 @@ extension LocalTransfer {
                 // A file placed in the saved folder already has its pin, so nothing is left to protect.
             } catch {
                 snapshotReadFailed = processableLibrary == nil
-                if saveGeneration == token { status = "保存待ちを更新できませんでした。\(error.localizedDescription)" }
+                if saveGeneration == token { status = String(localized: "Couldn't update the pending saves. \(error.localizedDescription)") }
             }
         }
     }
@@ -803,9 +803,17 @@ struct OfflineSaveControls: View {
     /// A track shows why it failed; an album or a playlist shows how many of its tracks failed.
     private var failure: String? {
         if compact { return tracks.first.flatMap { request?.trackFailures[$0.id] } }
-        return progress.failedTracks > 0 ? "\(progress.failedTracks)曲を保存できませんでした" : nil
+        return progress.failedTracks > 0 ? String(localized: "\(progress.failedTracks) tracks couldn't be saved") : nil
     }
     private var failed: Bool { progress.failed }
+    private var saveActionTitle: String {
+        failed ? String(localized: "Retry Saving") : String(localized: "Save to This Device")
+    }
+    private var cancelSaveTitle: String {
+        compact && (request?.trackCount ?? 0) > 1 ? String(localized: "Cancel Album Save") : String(localized: "Cancel Saving")
+    }
+    private var couldNotSave: String { String(localized: "Couldn't save", comment: "Save failure with no known cause.") }
+    private var savedCountText: String { String(localized: "\(saved) of \(total) saved") }
 
     var body: some View {
 #if os(macOS)
@@ -818,13 +826,13 @@ struct OfflineSaveControls: View {
                     .frame(width: 36, height: 36).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(failed ? "保存を再試行" : "この端末に保存")
+            .accessibilityLabel(saveActionTitle)
             .accessibilityValue(saveStatus)
-            .syncstrHelp((failed ? "保存を再試行" : "この端末に保存") + "・" + saveStatus)
+            .syncstrHelp(saveActionTitle + " · " + saveStatus)
             .contextMenu {
                 Text(saveStatus)
                 if tracks.contains(where: library.canRemoveLocalCopy) {
-                    Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = tracks }
+                    Button("Remove from This Device", role: .destructive) { library.localCopiesToRemove = tracks }
                 }
             }
         } else {
@@ -842,16 +850,16 @@ struct OfflineSaveControls: View {
                 if !removalPending {
                     if let failure, failure != saveStatus { Text(failure) }
                     if pending, let request {
-                        Button(request.trackCount > tracks.count ? "アルバム全体の保存を中止" : "保存を中止") {
+                        Button(request.trackCount > tracks.count ? String(localized: "Cancel Saving the Whole Album") : String(localized: "Cancel Saving")) {
                             library.transfer.cancelSave(request)
                         }
                     } else if progress.offersSave {
-                        Button(failed ? "保存を再試行" : "この端末に保存") {
+                        Button(saveActionTitle) {
                             Task { await library.transfer.requestSave(tracks, scope: scope) }
                         }
                     }
                     if !pending && tracks.contains(where: library.canRemoveLocalCopy) {
-                        Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = tracks }
+                        Button("Remove from This Device", role: .destructive) { library.localCopiesToRemove = tracks }
                     }
                 }
             } label: {
@@ -873,7 +881,7 @@ struct OfflineSaveControls: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(compact ? "\(tracks.first?.title ?? "")の保存操作" : "アルバムの保存操作")
+            .accessibilityLabel(compact ? String(localized: "Save options for \(tracks.first?.title ?? "")") : String(localized: "Album save options"))
             .accessibilityValue(saveStatus)
 #if os(macOS)
             .syncstrHelp(saveStatus)
@@ -883,23 +891,23 @@ struct OfflineSaveControls: View {
         } else {
         VStack(alignment: .leading, spacing: 4) {
             if removalPending {
-                Text("保存の解除待ち").font(.caption).foregroundStyle(.secondary)
+                Text("Waiting to Remove").font(.caption).foregroundStyle(.secondary)
             } else if pending, let request {
-                Text(request.state == .wifi ? "Wi-Fi接続待ち" : request.state == .saving ? "保存中" : "接続待ち")
+                Text(request.state == .wifi ? String(localized: "Waiting for Wi-Fi") : request.state == .saving ? String(localized: "Saving") : String(localized: "Waiting for Connection"))
                     .font(.caption).foregroundStyle(.secondary)
-                if !compact { Text("\(saved)/\(total)曲を保存済み").font(.caption).monospacedDigit() }
-                Button(compact && request.trackCount > 1 ? "アルバム保存を中止" : "保存を中止") { library.transfer.cancelSave(request) }
+                if !compact { Text(savedCountText).font(.caption).monospacedDigit() }
+                Button(cancelSaveTitle) { library.transfer.cancelSave(request) }
                 if !compact, let failure { Text(failure).font(.caption).foregroundStyle(.secondary) }
             } else if allSaved {
-                Text(compact ? "保存済み" : "\(saved)曲を保存済み").font(.caption).foregroundStyle(.secondary)
+                Text(compact ? String(localized: "Saved") : String(localized: "\(saved) tracks saved")).font(.caption).foregroundStyle(.secondary)
             } else {
-                if saved > 0 { Text("\(saved)/\(total)曲を保存済み").font(.caption) }
+                if saved > 0 { Text(savedCountText).font(.caption) }
                 if failed {
-                    Text(compact ? "保存できませんでした" : failure ?? "保存できませんでした").font(.caption).foregroundStyle(.secondary)
+                    Text(compact ? couldNotSave : failure ?? couldNotSave).font(.caption).foregroundStyle(.secondary)
 #if os(macOS)
-                        .syncstrHelp(failure ?? "保存できませんでした")
+                        .syncstrHelp(failure ?? couldNotSave)
 #else
-                        .help(failure ?? "保存できませんでした")
+                        .help(failure ?? couldNotSave)
 #endif
                 }
                 Button {
@@ -914,35 +922,35 @@ struct OfflineSaveControls: View {
                             .frame(width: 32, height: 32)
 #endif
                     } else {
-                        Text(failed ? "保存を再試行" : compact ? "保存" : "この端末に保存")
+                        Text(failed ? String(localized: "Retry Saving") : compact ? String(localized: "Save", comment: "Short button title.") : String(localized: "Save to This Device"))
                     }
                 }
-                .accessibilityLabel(failed ? "保存を再試行" : "この端末に保存")
+                .accessibilityLabel(saveActionTitle)
 #if os(macOS)
-                .syncstrHelp(failed ? "保存を再試行" : "この端末に保存")
+                .syncstrHelp(saveActionTitle)
 #else
-                .help(failed ? "保存を再試行" : "この端末に保存")
+                .help(saveActionTitle)
 #endif
             }
             if !compact && tracks.contains(where: library.canRemoveLocalCopy) && !pending && !removalPending {
-                Button("この端末の保存を解除", role: .destructive) { library.localCopiesToRemove = tracks }
+                Button("Remove from This Device", role: .destructive) { library.localCopiesToRemove = tracks }
             }
         }
         .frame(maxWidth: compact ? 120 : nil, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(compact ? "\(tracks.first?.title ?? "")の保存" : "オフライン保存")
+        .accessibilityLabel(compact ? String(localized: "Save status for \(tracks.first?.title ?? "")") : String(localized: "Offline Save"))
         }
     }
 
     private var saveStatus: String {
-        if removalPending { return "保存の解除待ち" }
-        if allSaved { return "保存済み" }
-        if failed { return compact ? "保存できませんでした" : failure ?? "保存できませんでした" }
+        if removalPending { return String(localized: "Waiting to Remove") }
+        if allSaved { return String(localized: "Saved") }
+        if failed { return compact ? couldNotSave : failure ?? couldNotSave }
         switch request?.state {
-        case .wifi: return "Wi-Fi接続待ち"
-        case .waiting: return "接続待ち"
-        case .saving: return "保存中・\(saved)/\(total)曲を保存済み"
-        default: return saved > 0 ? "\(saved)/\(total)曲を保存済み" : "未保存"
+        case .wifi: return String(localized: "Waiting for Wi-Fi")
+        case .waiting: return String(localized: "Waiting for Connection")
+        case .saving: return String(localized: "Saving · \(saved) of \(total) saved")
+        default: return saved > 0 ? savedCountText : String(localized: "Not Saved")
         }
     }
 }
@@ -952,12 +960,12 @@ struct OfflineSaveRemoval: ViewModifier {
     var enabled = true
 
     func body(content: Content) -> some View {
-        content.alert("この端末の保存を解除しますか？", isPresented: Binding(
+        content.alert("Remove Saved Copy from This Device?", isPresented: Binding(
             get: { enabled && !library.localCopiesToRemove.isEmpty },
             set: { if !$0 { library.localCopiesToRemove = [] } }
         ), presenting: library.localCopiesToRemove) { tracks in
-            Button("キャンセル", role: .cancel) {}
-            Button("保存を解除", role: .destructive) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove Saved Copy", role: .destructive) {
                 let libraryID = library.localCatalog?.id
                 Task { @MainActor in
                     guard library.localCatalog?.id == libraryID else { return }
@@ -965,7 +973,7 @@ struct OfflineSaveRemoval: ViewModifier {
                 }
             }
         } message: { tracks in
-            Text("\(tracks.count)曲の管理されたコピーを削除します。対象の曲は再生を停止します。共有ライブラリ、他の端末の音源、元のファイルは残ります。")
+            Text("This deletes the managed copies of \(tracks.count) tracks. Playback of those tracks stops. The shared library, audio on other devices, and original files remain.")
         }
     }
 }
