@@ -99,8 +99,7 @@ The screen checks left from these steps are listed in
    - Switching between the one-column and side-by-side player recreates the
      seek slider, so a drag in progress during a resize may end early.
    - UI tests that reach the player or the unconnected state:
-     `LibraryExperienceTests`, `LibraryFlowTests`, `AppearanceFlowTests`,
-     `StorePreviewTests`.
+     `LibraryExperienceTests`, `LibraryFlowTests`, `AppearanceFlowTests`.
 5. Finish the screens not yet touched: Mac library grid, artist browser,
    settings and onboarding; iOS album detail and settings. Their structure
    already matches the designs, so expect visual adjustments only.

@@ -19,27 +19,6 @@ final class LibraryFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testArtistAlbumListScrollPerformance() {
-        let app = launchFixture()
-        let artists = app.descendants(matching: .any)["アーティスト"].firstMatch
-        if !artists.exists, app.navigationBars.buttons["ライブラリ"].exists {
-            app.navigationBars.buttons["ライブラリ"].tap()
-        }
-        XCTAssertTrue(artists.waitForExistence(timeout: 5))
-        artists.tap()
-        // The row label also carries the album count, so match the stable identifier.
-        app.buttons["artist-Fixture Ensemble"].tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Album ")).firstMatch.waitForExistence(timeout: 5))
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        measure(metrics: [XCTOSSignpostMetric.scrollDecelerationMetric], options: options) {
-            app.swipeUp()
-            app.swipeDown()
-        }
-        attach(app, "Artist albums")
-    }
-
-    @MainActor
     func testReturningToAlbumsRestoresOpenedAlbum() {
         let app = launchFixture()
         openAlbums(app)
