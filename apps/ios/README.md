@@ -105,10 +105,13 @@ App-owned navigation and playback icons use original SVGs from [Regen Icons](htt
 
 The [Verification workflow](../../.github/workflows/verification.yml) runs on pull
 requests and pushes to main. It runs macOS tests and the focused headless
-regression tests and Clippy. Simulator tests run separately in the
-[Weekly Simulator workflow](../../.github/workflows/weekly-simulator.yml) every
-Monday at 03:00 JST (Sunday 18:00 UTC). To run them manually, select **Actions >
-Weekly Simulator > Run workflow**, or use `gh workflow run weekly-simulator.yml`.
+regression tests and Clippy. Simulator tests run only when started manually in the
+[Weekly Simulator workflow](../../.github/workflows/weekly-simulator.yml): select
+**Actions > Weekly Simulator > Run workflow**, or use
+`gh workflow run weekly-simulator.yml`. The weekly schedule was removed on
+2026-12-22 because booted Simulators overload the hosted runner image
+([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
+Check that issue before starting a run.
 Unit and isolated responsiveness tests run on iPhone only; UI tests run on both
 iPhone and iPad. The former `run-simulator` PR label no longer starts tests.
 Persistent failures create a `needs-triage` issue in the Syncstr Linear project;
