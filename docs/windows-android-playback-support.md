@@ -1,6 +1,6 @@
 # Windows and Android playback support
 
-Status: daily-use contract and staged Windows/Android delivery accepted on 2026-11-07. [ASO-45](https://linear.app/asonas/issue/ASO-45) remains open for full-parity follow-up scope. The owner agreed to both local-only and cluster entry paths and implemented macOS behavior as the target. This document does not establish delivered platform parity.
+Status: daily-use contract and staged Windows/Android delivery accepted on 2026-11-07. ASO-45 remains open for full-parity follow-up scope. The owner agreed to both local-only and cluster entry paths and implemented macOS behavior as the target. This document does not establish delivered platform parity.
 
 Deliver v5 identity and save compatibility first, then require the daily-use contract below before describing Windows or Android as a supported daily player. The owner agreed to require continuous playback, automatic acquisition, offline restart, OS media controls and background/lock-screen playback. These are separate acceptance gates: a successful build or a saved-track playback check cannot establish background playback, queue continuity, or physical audio behavior.
 
@@ -88,14 +88,14 @@ The Syncstr project inventory was read on 2026-11-07, including archived entries
 
 | Existing issue | Status | Responsibility |
 | --- | --- | --- |
-| [ASO-10](https://linear.app/asonas/issue/ASO-10) | Backlog | Android v5 client, logical IDs, independent saves, offline restart and native verification |
-| [ASO-11](https://linear.app/asonas/issue/ASO-11) | Backlog | gpui Windows v5 client and Win32 profile/behavior preservation; explicitly waits for ASO-45/48 agreement |
-| [ASO-45](https://linear.app/asonas/issue/ASO-45) | Backlog | This per-platform support contract and bounded follow-up slices; design only |
-| [ASO-48](https://linear.app/asonas/issue/ASO-48) | Backlog | Shared Rust core, binding and migration design; native UI/audio stay platform-owned |
-| [ASO-12](https://linear.app/asonas/issue/ASO-12) | Backlog | Cross-platform shared-audio identity/save verification after ASO-9/10/11 |
-| [ASO-57](https://linear.app/asonas/issue/ASO-57) | Done | gpui scaffold and Windows/macOS CI; fixture UI, not audio playback |
-| [ASO-56](https://linear.app/asonas/issue/ASO-56) | Backlog | Windows gpui IME overlap; adopted patch validation belongs here |
-| [ASO-51](https://linear.app/asonas/issue/ASO-51) | In Progress | Toolkit experiment and its remaining list/memory/media-key evidence |
+| ASO-10 | Backlog | Android v5 client, logical IDs, independent saves, offline restart and native verification |
+| ASO-11 | Backlog | gpui Windows v5 client and Win32 profile/behavior preservation; explicitly waits for ASO-45/48 agreement |
+| ASO-45 | Backlog | This per-platform support contract and bounded follow-up slices; design only |
+| ASO-48 | Backlog | Shared Rust core, binding and migration design; native UI/audio stay platform-owned |
+| ASO-12 | Backlog | Cross-platform shared-audio identity/save verification after ASO-9/10/11 |
+| ASO-57 | Done | gpui scaffold and Windows/macOS CI; fixture UI, not audio playback |
+| ASO-56 | Backlog | Windows gpui IME overlap; adopted patch validation belongs here |
+| ASO-51 | In Progress | Toolkit experiment and its remaining list/memory/media-key evidence |
 
 ASO-50 is Done for choosing gpui. ASO-58 evaluates gpui on macOS; it is not a Windows/Android porting ticket. ASO-9 is Done for Apple v5 implementation, while its older body and ASO-10/12 still contain pre-merge notes; main already includes the server and Apple client. Use current source and the latest validation record instead of those stale starting-point statements.
 
@@ -123,10 +123,10 @@ The following Backlog issues record the bounded platform work under the accepted
 
 | Capability | Windows | Android |
 | --- | --- | --- |
-| Queue, native playback and restoration | [ASO-72](https://linear.app/asonas/issue/ASO-72) | [ASO-75](https://linear.app/asonas/issue/ASO-75) |
-| Library browsing and save controls | [ASO-73](https://linear.app/asonas/issue/ASO-73) | [ASO-76](https://linear.app/asonas/issue/ASO-76) |
-| Standalone local audio import | [ASO-74](https://linear.app/asonas/issue/ASO-74) | [ASO-77](https://linear.app/asonas/issue/ASO-77) |
-| OS controls and playback lifecycle | [ASO-78](https://linear.app/asonas/issue/ASO-78) | [ASO-79](https://linear.app/asonas/issue/ASO-79) |
+| Queue, native playback and restoration | ASO-72 | ASO-75 |
+| Library browsing and save controls | ASO-73 | ASO-76 |
+| Standalone local audio import | ASO-74 | ASO-77 |
+| OS controls and playback lifecycle | ASO-78 | ASO-79 |
 
 The [shared Rust design](shared-rust-client-design.md#published-implementation-issues) links ASO-68–71 for the binding experiment, Apple packaging measurements, logical catalog and verified save ownership. Settings, appearance and diagnostic parity still need agreed platform boundaries before separate implementation issues are created.
 

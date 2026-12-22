@@ -113,18 +113,16 @@ These are recommendations for owner review, not a declaration that all proposed 
 
 ## Published tracking — 2026-11-06
 
-[Linear design document](https://linear.app/asonas/document/v5-completion-design-and-delivery-boundaries-7bf03b53cfba)
-
 | Issue | Design scope | Finalization dependency |
 | --- | --- | --- |
-| [ASO-38](https://linear.app/asonas/issue/ASO-38/design-v5-client-mutation-contracts) | Design v5 client mutation contracts | No blocking design dependency |
-| [ASO-39](https://linear.app/asonas/issue/ASO-39/design-enrollment-after-v5-activation) | Design enrollment after v5 activation | No blocking design dependency |
-| [ASO-40](https://linear.app/asonas/issue/ASO-40/design-v5-remote-access-continuity) | Design v5 remote-access continuity | No blocking design dependency |
-| [ASO-41](https://linear.app/asonas/issue/ASO-41/design-v5-source-correspondence-migration) | Design v5 source-correspondence migration | ASO-38 mutation contract |
-| [ASO-42](https://linear.app/asonas/issue/ASO-42/design-durable-offline-playlist-editing) | Design durable offline playlist editing | ASO-38 mutation contract |
-| [ASO-43](https://linear.app/asonas/issue/ASO-43/design-v5-activation-and-recovery-gates) | Design v5 activation and recovery gates | No blocking design dependency |
-| [ASO-44](https://linear.app/asonas/issue/ASO-44/design-cluster-setup-and-host-role-lifecycle) | Design cluster setup and host-role lifecycle | No blocking design dependency |
-| [ASO-45](https://linear.app/asonas/issue/ASO-45/define-windows-and-android-playback-support) | Define Windows and Android playback support | No blocking design dependency |
+| ASO-38 | Design v5 client mutation contracts | No blocking design dependency |
+| ASO-39 | Design enrollment after v5 activation | No blocking design dependency |
+| ASO-40 | Design v5 remote-access continuity | No blocking design dependency |
+| ASO-41 | Design v5 source-correspondence migration | ASO-38 mutation contract |
+| ASO-42 | Design durable offline playlist editing | ASO-38 mutation contract |
+| ASO-43 | Design v5 activation and recovery gates | No blocking design dependency |
+| ASO-44 | Design cluster setup and host-role lifecycle | No blocking design dependency |
+| ASO-45 | Define Windows and Android playback support | No blocking design dependency |
 
 All eight design issues are Backlog with needs-triage, without an assignee or implementation delegation. ASO-41/42 have native blocked-by relations to ASO-38. Enrollment, remote access and recovery are linked for coordination, not made into an artificial sequential chain.
 

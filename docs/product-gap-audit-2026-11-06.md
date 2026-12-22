@@ -31,14 +31,14 @@ The documents currently disagree even within a single file: the playlist plan's 
 
 | Existing issue | Live status | Evidence and remaining work |
 | --- | --- | --- |
-| [ASO-5](https://linear.app/asonas/issue/ASO-5) XML latency | Done | PR #13 is merged, but its scope is fixture/API-call timing. The latest comment and [validation record](validation/playlist-latency.md) explicitly leave UI E2E timing, operation correlation, phase attribution, representative data and history batching assessment open. Reconcile status/acceptance and finish here. |
-| [ASO-6](https://linear.app/asonas/issue/ASO-6) lightweight matching | Backlog | No PR. Avoiding artwork reads is already scoped. Its baseline dependency on ASO-5 remains technically unmet despite ASO-5's Done state. |
-| [ASO-7](https://linear.app/asonas/issue/ASO-7) XML progress/retry/completion | Backlog | No PR. Already covers the proposed Figma flow, retained review, stale-preview recovery, accessibility and cross-Apple verification. Do not create another import-progress issue. |
-| [ASO-8](https://linear.app/asonas/issue/ASO-8) v5 server | Done | Description explicitly defines delivery as the published server branch, not main integration or deployment. PR #15 includes this prerequisite. Remaining enrollment/activation constraints are documented; Done is not a production-readiness claim. |
-| [ASO-9](https://linear.app/asonas/issue/ASO-9) Apple v5 | Done | PR #14 merged only a save-intent repair. Draft #15 contains the broader work. The latest comment explicitly says In Progress and lists final iOS/UI gaps, contradicting the current status. Keep acceptance and projection repairs with this issue/PR. |
-| [ASO-10](https://linear.app/asonas/issue/ASO-10) Android v5 | Backlog | Scope includes identity, offline saves, refresh and device verification. No issue comments or open PR establish completed delivery. |
-| [ASO-11](https://linear.app/asonas/issue/ASO-11) Windows v5 | Backlog | Scope includes identity, offline saves, responsiveness and native verification. No issue comments or open PR establish completed delivery. |
-| [ASO-12](https://linear.app/asonas/issue/ASO-12) combined acceptance | Backlog | Already owns the compatible two-host/four-client acceptance matrix. Depends on ASO-9/10/11. Explicitly excludes production migration and leaves rollout as a separate decision. |
+| ASO-5 XML latency | Done | PR #13 is merged, but its scope is fixture/API-call timing. The latest comment and [validation record](validation/playlist-latency.md) explicitly leave UI E2E timing, operation correlation, phase attribution, representative data and history batching assessment open. Reconcile status/acceptance and finish here. |
+| ASO-6 lightweight matching | Backlog | No PR. Avoiding artwork reads is already scoped. Its baseline dependency on ASO-5 remains technically unmet despite ASO-5's Done state. |
+| ASO-7 XML progress/retry/completion | Backlog | No PR. Already covers the proposed Figma flow, retained review, stale-preview recovery, accessibility and cross-Apple verification. Do not create another import-progress issue. |
+| ASO-8 v5 server | Done | Description explicitly defines delivery as the published server branch, not main integration or deployment. PR #15 includes this prerequisite. Remaining enrollment/activation constraints are documented; Done is not a production-readiness claim. |
+| ASO-9 Apple v5 | Done | PR #14 merged only a save-intent repair. Draft #15 contains the broader work. The latest comment explicitly says In Progress and lists final iOS/UI gaps, contradicting the current status. Keep acceptance and projection repairs with this issue/PR. |
+| ASO-10 Android v5 | Backlog | Scope includes identity, offline saves, refresh and device verification. No issue comments or open PR establish completed delivery. |
+| ASO-11 Windows v5 | Backlog | Scope includes identity, offline saves, responsiveness and native verification. No issue comments or open PR establish completed delivery. |
+| ASO-12 combined acceptance | Backlog | Already owns the compatible two-host/four-client acceptance matrix. Depends on ASO-9/10/11. Explicitly excludes production migration and leaves rollout as a separate decision. |
 
 The audit does not infer who changed issue states or why. Recommended follow-up: reconcile ASO-5 and ASO-9 against their unmet criteria, preserve ASO-8's explicit branch-delivery boundary, and record which later ticket owns production readiness. No statuses or comments were changed during this audit.
 

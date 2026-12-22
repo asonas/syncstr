@@ -1,8 +1,8 @@
 # Shared Rust client module
 
-Status: Windows/Android contract and staged delivery accepted on 2026-11-07; see the [accepted decisions](native-client-merge-decisions.md). [ASO-48](https://linear.app/asonas/issue/ASO-48) remains open for Apple execution, linking/size measurements and migration decisions. The original inventory was assessed at `ecf8e4e` and prepared at `50d4d95`; this PR changes documentation only.
+Status: Windows/Android contract and staged delivery accepted on 2026-11-07; see the [accepted decisions](native-client-merge-decisions.md). ASO-48 remains open for Apple execution, linking/size measurements and migration decisions. The original inventory was assessed at `ecf8e4e` and prepared at `50d4d95`; this PR changes documentation only.
 
-Use one Rust client module for authenticated protocol handling, logical catalog projection and offline-save ownership. Windows calls its Rust interface directly; Swift and Kotlin use generated bindings to that same interface. Keep native UI, credentials, file-access permissions, audio decoding/output and OS media integration on each platform. The existing macOS behavior is the functional reference, with [ASO-45](https://linear.app/asonas/issue/ASO-45) defining the Windows/Android acceptance scope.
+Use one Rust client module for authenticated protocol handling, logical catalog projection and offline-save ownership. Windows calls its Rust interface directly; Swift and Kotlin use generated bindings to that same interface. Keep native UI, credentials, file-access permissions, audio decoding/output and OS media integration on each platform. The existing macOS behavior is the functional reference, with ASO-45 defining the Windows/Android acceptance scope.
 
 This follows the direction already agreed in ASO-48. It does not move Apple off SwiftUI or make the gpui development target a replacement for the macOS app.
 
@@ -121,10 +121,10 @@ The existing Swift tests become behavioral reference cases, not mocks of the Rus
 
 | Issue | Boundary | Prerequisite |
 | --- | --- | --- |
-| [ASO-68](https://linear.app/asonas/issue/ASO-68) | Swift/Kotlin binding experiment, cancellation, dispatch and lifetime behavior | Supplies evidence for ASO-48; does not migrate production clients |
-| [ASO-69](https://linear.app/asonas/issue/ASO-69) | Apple A/B/C transport and packaging measurements | ASO-68 experiment and an Apple build environment |
-| [ASO-70](https://linear.app/asonas/issue/ASO-70) | Shared logical catalog and exact playlist projection | Accepted D1–D4 contract |
-| [ASO-71](https://linear.app/asonas/issue/ASO-71) | Verified audio acquisition, protected assets and durable save ownership | Accepted contract and ASO-70 identity/projection |
+| ASO-68 | Swift/Kotlin binding experiment, cancellation, dispatch and lifetime behavior | Supplies evidence for ASO-48; does not migrate production clients |
+| ASO-69 | Apple A/B/C transport and packaging measurements | ASO-68 experiment and an Apple build environment |
+| ASO-70 | Shared logical catalog and exact playlist projection | Accepted D1–D4 contract |
+| ASO-71 | Verified audio acquisition, protected assets and durable save ownership | Accepted contract and ASO-70 identity/projection |
 
 ASO-68 is In Progress with Windows and Android execution recorded; ASO-69–71 remain Backlog in the 2026-11-07 tracking snapshot. Existing ASO-10/11 own Android/Windows integration, and ASO-12 owns cross-platform identity acceptance. The [playback support contract](windows-android-playback-support.md#published-implementation-issues) links the separate daily-player follow-ups. Production Apple migration still needs an agreed import/rollback contract and a bounded implementation issue; the packaging experiment does not authorize that migration.
 

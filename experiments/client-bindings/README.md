@@ -1,6 +1,6 @@
 # Client binding experiment
 
-Isolated [ASO-68](https://linear.app/asonas/issue/ASO-68) experiment, based on main `01d02f3`. This directory does not change production client dependencies, credentials or storage. The catalog and delayed work are synthetic; no network, audio or real profile migration is implemented.
+Isolated ASO-68 experiment, based on main `01d02f3`. This directory does not change production client dependencies, credentials or storage. The catalog and delayed work are synthetic; no network, audio or real profile migration is implemented.
 
 ## Reproduce on Windows
 

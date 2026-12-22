@@ -10,7 +10,7 @@ Issues and specs for this repo live in GitHub Issues on this repository. Use `gh
 - **Comment**: add findings and verification results with `gh issue comment`.
 - **Labels**: use the mapping in [triage-labels.md](triage-labels.md). Add or remove one label at a time with `gh issue edit --add-label` or `--remove-label` so unrelated labels are kept. Create a mapped label with `gh label create` the first time it is needed.
 - **Resolve**: close with `gh issue close`, using `--reason completed` or `--reason "not planned"`. Link the pull request or verification result in a comment.
-- **References**: use `#<number>` or the issue URL. Earlier Linear identifiers such as `ASO-48` remain historical references; do not create Linear issues or migrate them without a separate request.
+- **References**: use `#<number>` or the issue URL. Identifiers such as `ASO-48` in older documents come from a retired tracker and are historical.
 
 ## When a skill says "publish to the issue tracker"
 

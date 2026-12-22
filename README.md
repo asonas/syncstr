@@ -14,7 +14,7 @@ The macOS, iPhone, Windows GPUI and Android apps read a host's `/api/v1` over HT
 
 Each Apple window remembers its place in the current library. After a refresh or relaunch, Back returns to the list that opened a detail. A new library or a missing page opens on Recently Added (the Library landing page on iPhone). Playback resumes only on request. Search text, setup prompts, web sheets and confirmations are temporary.
 
-Start with the [macOS guide](apps/macos/README.md) or [iPhone guide](apps/ios/README.md) for build and verification steps. [Issue #11](https://github.com/asonas/syncstr/issues/11) records implementation milestones; the [Syncstr project in Linear](docs/agents/issue-tracker.md) tracks follow-up work. Record local builds, distribution, and device verification separately.
+Start with the [macOS guide](apps/macos/README.md) or [iPhone guide](apps/ios/README.md) for build and verification steps. [Issue #11](https://github.com/asonas/syncstr/issues/11) records implementation milestones; [GitHub issues](docs/agents/issue-tracker.md) track follow-up work. Record local builds, distribution, and device verification separately.
 
 ## Hidden albums
 
@@ -79,7 +79,7 @@ Record the expected behavior before, during, and after the interaction, includin
 
 Cross-device playback-state synchronization remains deferred. Music XML migration and Windows/Android clients have partial implementations; see their guides for supported behavior and outstanding acceptance. Passkey authentication belongs to the superseded account-based design and is not a requirement for opening a host library.
 
-The service specification preserves the local-transfer milestone. [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md), the identity ADRs and specific player/save/playlist contracts define subsequent direction. The [cluster model](docs/cluster-model-design.md) describes the design that ADR 0008 replaces. Historical plans do not reinstate NAS authority or account requirements. Use the app guides and source code for implemented behavior, and GitHub issues for work status. Earlier Linear issue references (`ASO-*`) are historical.
+The service specification preserves the local-transfer milestone. [ADR 0008](docs/adr/0008-one-primary-host-over-a-private-network.md), the identity ADRs and specific player/save/playlist contracts define subsequent direction. The [cluster model](docs/cluster-model-design.md) describes the design that ADR 0008 replaces. Historical plans do not reinstate NAS authority or account requirements. Use the app guides and source code for implemented behavior, and GitHub issues for work status. Earlier issue references (`ASO-*`) come from a retired tracker and are historical.
 
 - [Service specification](docs/design-spec.md), [service overview](docs/service-overview.md), [design decisions](docs/decisions.md)
 - [Design interview](docs/grill-me.md), [long-term plans](docs/plans/README.md), [initial roadmap](docs/plans/2026-08-15-syncstr-implementation-plan.md)

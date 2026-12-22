@@ -2,7 +2,7 @@
 
 > [ADR 0008](adr/0008-one-primary-host-over-a-private-network.md), accepted on 2026-11-18, replaces the design that this document describes. This document stays as the record of the code that still implements that design. See [Syncstr on a private network](private-network-architecture.md).
 
-Status: design draft (ASO-38). The owner accepted the recommended option of every decision on 2026-11-06. This document does not change code or the wire protocol, and it does not authorize implementation. Each slice below is delivered under its own issue. The [v5 completion design](https://linear.app/asonas/document/v5-completion-design-and-delivery-boundaries-7bf03b53cfba) gives the surrounding plan.
+Status: design draft (ASO-38). The owner accepted the recommended option of every decision on 2026-11-06. This document does not change code or the wire protocol, and it does not authorize implementation. Each slice below is delivered under its own issue. The [v5 completion design](v5-completion-design.md) gives the surrounding plan.
 
 ## Problem
 
@@ -278,6 +278,6 @@ Each slice needs design approval first and is delivered under its own issue.
 
 These came up while reading the code. Each has its own issue.
 
-- **Apple sends legacy mutations on v5 sessions** ([ASO-53](https://linear.app/asonas/issue/ASO-53/disable-legacy-mutations-on-apple-v5-sessions)). `upload`, `resolve`, `album-title` and `metadata` have no v5 guard (`apps/macos/ClusterTransport.swift:543-595`). The v5 host closes the connection. Reading the code suggests that a queued upload is then retried every 15 seconds without end. This was not reproduced. Slice 1 fixes it.
-- **The QUIC handshake stores proof before authorization** ([ASO-54](https://linear.app/asonas/issue/ASO-54/authorize-v5-quic-peers-before-storing-their-proof)). The host merges the caller's grants and revocations into its store before it checks that the caller is a member (`headless/src/shared_audio_net.rs:183-186`).
-- **One playlist conflict blocks every playlist read** ([ASO-55](https://linear.app/asonas/issue/ASO-55/keep-v5-playlist-reads-working-during-a-conflict)). The projection fails with "playlist conflict requires resolution" (`headless/src/playlists.rs:206-209`). After that, every playlist read and update fails, and so does the QUIC Catalog snapshot. The comment at `headless/src/shared_audio.rs:661` expects conflicts to be kept and reported instead.
+- **Apple sends legacy mutations on v5 sessions** (ASO-53). `upload`, `resolve`, `album-title` and `metadata` have no v5 guard (`apps/macos/ClusterTransport.swift:543-595`). The v5 host closes the connection. Reading the code suggests that a queued upload is then retried every 15 seconds without end. This was not reproduced. Slice 1 fixes it.
+- **The QUIC handshake stores proof before authorization** (ASO-54). The host merges the caller's grants and revocations into its store before it checks that the caller is a member (`headless/src/shared_audio_net.rs:183-186`).
+- **One playlist conflict blocks every playlist read** (ASO-55). The projection fails with "playlist conflict requires resolution" (`headless/src/playlists.rs:206-209`). After that, every playlist read and update fails, and so does the QUIC Catalog snapshot. The comment at `headless/src/shared_audio.rs:661` expects conflicts to be kept and reported instead.
