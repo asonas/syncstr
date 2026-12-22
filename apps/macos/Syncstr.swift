@@ -547,7 +547,7 @@ struct LibraryView: View {
     private func albumDetail(_ album: Album) -> some View {
         detailPage(title: album.title, tracks: album.tracks, scope: "album:" + album.id,
                    shuffleLabel: "Shuffle Album") {
-            Artwork(url: artworkURL(album.coverArt)).contextMenu { artworkMenu(album) }
+            Artwork(url: artworkURL(album.coverArt), radius: ArtworkRadius.grid).contextMenu { artworkMenu(album) }
         } details: {
             if album.detailArtist == "V.A." && library.musicFolder == nil {
                 Text(verbatim: "V.A.").font(.system(size: 20)).foregroundStyle(Studio.fog)
@@ -577,25 +577,14 @@ struct LibraryView: View {
                     layout {
                         cover().frame(width: wide ? 272 : 200, height: wide ? 272 : 200)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(title).font(.system(size: 28, weight: .semibold))
+                            Text(title).font(.system(size: 28, weight: .bold))
                                 .textSelection(.enabled)
                                 .padding(.top, wide ? 48 : 0)
                                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                             details()
                             Spacer(minLength: 20)
-                            HStack(alignment: .center, spacing: 16) {
-                                Button { library.startAlbum(tracks, shuffled: true) } label: {
-                                    Image(systemName: "shuffle").frame(width: 36, height: 36)
-                                }
-                                .buttonStyle(.plain).foregroundStyle(AppearanceColors.primary)
-                                // The 14-point symbol sits 10 points inside its 36-point target, so pull the target out to put the glyph under the title's leading edge.
-                                .padding(.leading, -10)
-                                .accessibilityLabel(shuffleLabel)
-                                playButton(tracks)
-                                if library.showsOfflineSaveControls {
-                                    OfflineSaveControls(library: library, tracks: tracks, scope: scope, iconOnly: true)
-                                }
-                            }.disabled(!actionsEnabled)
+                            detailActions(tracks, scope: scope, shuffleLabel: shuffleLabel)
+                                .disabled(!actionsEnabled)
                         }.frame(minHeight: wide ? 272 : nil, alignment: .topLeading)
                         if wide { Spacer(minLength: 0) }
                     }
@@ -700,19 +689,27 @@ struct LibraryView: View {
     }
 
     private func artistAlbumActions(_ album: Album, songs: [Track]) -> some View {
+        // A save covers the whole album, so offer it only when the artist's songs are the album.
+        detailActions(songs, scope: "album:" + album.id, shuffleLabel: "Shuffle Album",
+                      offersSave: songs.map(\.id) == album.tracks.map(\.id))
+            .disabled(songs.isEmpty)
+    }
+
+    private func detailActions(_ tracks: [Track], scope: String, shuffleLabel: LocalizedStringKey,
+                               offersSave: Bool = true) -> some View {
         HStack(spacing: 8) {
-            Button { library.startAlbum(songs, shuffled: true) } label: {
+            Button { library.startAlbum(tracks, shuffled: true) } label: {
                 Image(systemName: "shuffle").frame(width: 36, height: 36)
                     .background(Studio.control, in: Circle()).contentShape(Circle())
             }
             .buttonStyle(.plain).foregroundStyle(AppearanceColors.primary)
-            .accessibilityLabel("Shuffle Album")
-            playButton(songs)
-            // A save covers the whole album, so offer it only when the artist's songs are the album.
-            if library.showsOfflineSaveControls && songs.map(\.id) == album.tracks.map(\.id) {
-                OfflineSaveControls(library: library, tracks: songs, scope: "album:" + album.id, iconOnly: true)
+            .accessibilityLabel(shuffleLabel)
+            playButton(tracks)
+            if library.showsOfflineSaveControls && offersSave {
+                OfflineSaveControls(library: library, tracks: tracks, scope: scope, iconOnly: true)
+                    .frame(width: 36, height: 36).background(Studio.control, in: Circle())
             }
-        }.disabled(songs.isEmpty)
+        }
     }
 
     private var songs: some View {
@@ -1116,7 +1113,8 @@ private struct MacTrackRow: View {
         .padding(.horizontal, 8)
         .background {
             TrackHoverDecoration(hovered: $isHovered) { hovered in
-                RoundedRectangle(cornerRadius: showsCover ? 10 : 4)
+                let shape = RoundedRectangle(cornerRadius: dense ? 4 : 10)
+                shape
                     .fill(selected ? (dense ? Studio.control : Studio.button)
                           : hovered ? Studio.control
                           : striped ? Studio.carbon : Color.clear)
@@ -1293,9 +1291,9 @@ private struct PlaylistCover: View {
                         }
                     }
                 }
-            }.modifier(ArtworkChrome())
+            }.modifier(ArtworkChrome(radius: ArtworkRadius.grid))
         } else {
-            Artwork(url: urls.first)
+            Artwork(url: urls.first, radius: ArtworkRadius.grid)
         }
     }
 }

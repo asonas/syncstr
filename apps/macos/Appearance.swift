@@ -32,7 +32,7 @@ enum AppearanceColors {
 }
 
 /// Corner radii for album artwork. Larger covers take larger radii; the
-/// album detail and the Mac grid keep the 4-point radius.
+/// iPhone and iPad album detail keeps the 4-point radius, and Mac details use `grid`.
 enum ArtworkRadius {
     static let detail: CGFloat = 4
     static let queue: CGFloat = 6

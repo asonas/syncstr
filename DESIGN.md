@@ -50,8 +50,9 @@ Outline artwork inside its rounded bounds with a single physical pixel of the
 adaptive separator color so white artwork remains distinct from light content.
 
 Artwork corner radii follow the [Elyx screens](design/screens/README.md) and
-scale with the cover: 4 points in album details, 6 in queue rows, 7 in list
-rows and the iPhone mini-player, 10 in album grids and the Mac artist browser,
+scale with the cover: 4 points in iPhone and iPad album details, 6 in queue
+rows, 7 in list rows and the iPhone mini-player, 10 in album grids and the Mac
+artist browser, album details and playlist details,
 12 in the Recently Added shelf, and 14 in the full players. Artist rows use a
 circular cover. `ArtworkRadius` in the shared appearance file holds these
 values. They replace the 4-pixel image radius of the later web reference.
@@ -106,9 +107,9 @@ The [macOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK
 
 - Keep the sidebar 208 points wide. Use a 300-point artist browser on wide windows, reducing it to 180 points when the content area is below 800 points. Keep artist selection visible while browsing grouped albums.
 - Use 32-point content margins, 20-point grid column gaps, 32-point grid row gaps, and 4-point title/artist gaps. The album grid adapts from a minimum card width of 196 points, so the Elyx `albums` board width (859 points for the grid after the sidebar, its divider and the margins) shows four covers of about 200 points. Cards match that board: 10-point cover radius, a 15-point bold title and a 13-point artist. The Recently Added month grid uses the same cards.
-- On wide album details, use 272-point artwork, a 32-point artwork/metadata gap, and 48 points above the title group. Stack artwork and metadata when the content area is below 640 points.
-- Draw the Play action in album, playlist and artist details as a 112-by-36-point capsule with an 18-point glyph and a 14-point label, following the artist detail in the Elyx library design.
-- Use 48-point album track rows and 32-point song table rows. Draw separators inside row bounds. Preserve full titles in accessibility labels and help text when visible text truncates.
+- On wide album details, use 272-point artwork, a 32-point artwork/metadata gap, and 48 points above the title group. Stack artwork and metadata when the content area is below 640 points. Set the title in 28-point bold.
+- Draw the Play action in album, playlist and artist details as a 112-by-36-point capsule with an 18-point glyph and a 14-point label, following the artist detail in the Elyx library design. Place Shuffle before it and Save after it as 36-point icon buttons on a circular control background, with 8-point gaps.
+- Use 48-point album track rows and 32-point song table rows. Round the current row's background by 10 points in album, artist, playlist and queue rows, and by 4 in the song table. Draw separators inside row bounds. Preserve full titles in accessibility labels and help text when visible text truncates.
 - Use original Regen Icons SVGs, pinned to `64c0e165c3ce6d5c9d7329acf5762306f86d6b1d`, for app-owned library and playback controls. Keep native window chrome and search icons system-managed. In macOS track rows, center the original 20-point dots SVG in a 32-point target inside the row's 8-point horizontal padding. Its visible edge is 16.5 points from the selected background edge (8 padding + 6 target inset + 2.5 SVG inset). Do not offset the target outside the row. This differs from the iPhone full-player artwork/seek alignment rule.
 - Center the native Liquid Glass player in the content area excluding the sidebar. Limit it to 704 by 72 points, with a 20-point bottom inset. In compact windows keep track information and transport visible; seeking remains available in the full playback view. Reserve scrollable space below content so the player does not prevent access to the final row.
 - These dimensions describe controls and responsive constraints, not an additional spacing scale. Use only the shared spacing tokens for gaps and padding.
