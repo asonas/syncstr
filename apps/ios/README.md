@@ -2,7 +2,7 @@
 
 A SwiftUI player for a host library, targeting iOS 27 or later. Both Apple targets share the catalog, host API client, playback, and offline-save code in `apps/macos/`.
 
-Debug builds open [Bandcamp Discover](../../docs/validation/bandcamp.md) from Library on iPhone and the sidebar on iPad. The player keeps the queue during previews. A local wishlist stores release links on this device.
+Open [Bandcamp Discover](../../docs/validation/bandcamp.md) from Library on iPhone and the sidebar on iPad. The player keeps the queue during previews. A local wishlist stores release links on this device.
 
 ## Library entry and offline saves
 

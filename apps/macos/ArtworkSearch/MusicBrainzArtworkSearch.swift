@@ -1,4 +1,3 @@
-#if DEBUG
 import Foundation
 
 /// Share the MusicBrainz request limit between the artwork picker and release search.
@@ -134,4 +133,3 @@ enum CoverArtError: LocalizedError {
         }
     }
 }
-#endif

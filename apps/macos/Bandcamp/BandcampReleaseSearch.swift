@@ -1,4 +1,4 @@
-#if DEBUG && os(macOS)
+#if os(macOS)
 import Foundation
 
 /// Send just the filters chosen by the listener. Match titles against the local

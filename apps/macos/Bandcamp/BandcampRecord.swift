@@ -1,4 +1,4 @@
-#if DEBUG && os(macOS)
+#if os(macOS)
 import Foundation
 
 /// Stored alongside a complete album. File names are lookup keys only.

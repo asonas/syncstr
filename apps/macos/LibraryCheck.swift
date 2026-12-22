@@ -149,7 +149,6 @@ struct LibraryCheck {
         library.togglePlayback(in: albumTracks)
         try await wait("First track did not play") { library.playing && library.position > 0 }
         print("PASS: saved host audio plays offline")
-#if DEBUG
         let previewPlayer = mediaPlayers.last!
         let previewQueue = library.queue
         library.pauseForBandcamp()
@@ -164,7 +163,6 @@ struct LibraryCheck {
         }
         try require(mediaPlayers.last === previewPlayer && !library.canResumeAfterPreview)
         print("PASS: preview pause holds the current player, queue, and position until explicit resume")
-#endif
         try require(library.canGoPrevious && library.canGoNext)
         browser.navigate(.artists)
         library.next()

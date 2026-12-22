@@ -84,7 +84,6 @@ final class PlayerInteractionTests: XCTestCase {
     }
 #endif
 
-#if DEBUG
     func testPreviewDuringPreparationKeepsQueuePositionAndOnlyOffersExplicitResume() async throws {
         let library = try library()
         defer { library.closeLibrary() }
@@ -110,7 +109,6 @@ final class PlayerInteractionTests: XCTestCase {
         library.next()
         XCTAssertFalse(library.loading)
     }
-#endif
 
 #if os(macOS)
     // Play on an A, B, A playlist read 再生 on track 2 and restarted track 1.

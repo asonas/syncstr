@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 import WebKit
 
@@ -286,5 +285,4 @@ private struct BandcampWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView { webView }
     func updateUIView(_ view: WKWebView, context: Context) {}
 }
-#endif
 #endif

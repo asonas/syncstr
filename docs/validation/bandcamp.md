@@ -1,9 +1,10 @@
-# Bandcamp in Debug builds
+# Bandcamp in the Apple apps
 
 On Mac, open **Bandcamp** in the sidebar or **Bandcampで音楽を探す** on first launch.
 On iPhone, choose **Bandcampで音楽を探す** in Library. On iPad, use the sidebar.
 The [Mac](../../apps/macos/README.md#build-and-run) and [iOS](../../apps/ios/README.md#build-and-run)
-build guides cover setup. Release builds exclude the Bandcamp UI, service client and import code.
+build guides cover setup. Debug and Release builds, including TestFlight, contain the same Bandcamp features.
+The Mac app's sandbox allows writing only to folders the listener selects.
 
 ## Discover and preview music
 
@@ -42,7 +43,7 @@ the search form also offers a direct Bandcamp search or Discover.
 
 ## Import purchases on Mac
 
-In the Mac Debug build, choose **購入済みの作品** in the sidebar, or open
+On Mac, choose **購入済みの作品** in the sidebar, or open
 **Bandcamp** and select **購入済み**. On first launch, use **Bandcampで音楽を探す**
 and select **購入済み**. The connection form is on this tab.
 
@@ -89,7 +90,7 @@ runs WebKit and a muted AVPlayer together, covering both an audio element in the
 document and a player created with JavaScript. The UI test opens an offline fixture,
 saves a release, reopens it and removes it. No account is needed for the automated checks.
 
-Before distribution, verify the following with authorized content.
+Before App Store submission, verify the following with authorized content.
 
 1. On Mac and a physical iPhone, listen for overlap when starting a preview.
    Check resume, a previously paused track, headphone removal and interruptions.

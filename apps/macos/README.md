@@ -2,7 +2,7 @@
 
 The Mac app plays music from a folder on this Mac or from a host over HTTPS.
 
-In Debug builds, open [Bandcamp](../../docs/validation/bandcamp.md) from the sidebar or the first launch screen to explore releases, preview music and import purchased audio into a folder you select.
+Open [Bandcamp](../../docs/validation/bandcamp.md) from the sidebar or the first launch screen to explore releases, preview music and import purchased audio into a folder you select.
 
 ## Library entry and offline saves
 
@@ -58,7 +58,7 @@ Click an album to open it. **Hidden Albums** lists the albums the host hides. Th
 
 To replace a host cover, Control-click an album in the grid or its detail page and choose **Change Artwork…**. Select a local image, which the app resizes to at most 400 pixels and saves on the host for all its listeners. **Return to Automatic Artwork** removes the choice. The public sample library is read-only.
 
-Artwork search is optional. Implement `ArtworkSearchPlugin` and register the provider in `ArtworkSearchPlugins` at build time. Debug builds include the MusicBrainz provider. Only an explicit search sends the query and loads cover previews. Release builds contain no search provider and never download executable plugins.
+Artwork search is optional. Implement `ArtworkSearchPlugin` and register the provider in `ArtworkSearchPlugins` at build time. Debug builds include the MusicBrainz provider. Only an explicit search sends the query and loads cover previews. Release builds register no artwork search provider and never download executable plugins. [Bandcamp release search](../../docs/validation/bandcamp.md#find-releases-on-mac) uses MusicBrainz in every build.
 
 The three-line menu beside search sorts albums by title or artist in ascending or descending natural order. The other field breaks ties. Sorting also applies to search results and hidden albums and does not change the playback queue.
 

@@ -1,4 +1,3 @@
-#if DEBUG
 import Combine
 import WebKit
 
@@ -103,7 +102,7 @@ final class BandcampBrowser: NSObject, ObservableObject, WKNavigationDelegate {
         guard BandcampPage.canBrowse(page) else { return }
         requested = page
         failed = false
-#if os(iOS)
+#if DEBUG && os(iOS)
         if MobileUITestFixture.showBandcampPage(page, in: webView) { return }
 #endif
         webView.load(URLRequest(url: page))
@@ -200,4 +199,3 @@ final class BandcampBrowser: NSObject, ObservableObject, WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { failed = true }
 }
-#endif

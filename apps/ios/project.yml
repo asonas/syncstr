@@ -77,9 +77,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ../macos/Syncstr.entitlements
         ENABLE_APP_SANDBOX: YES
         ENABLE_HARDENED_RUNTIME: YES
-      configs:
-        Debug:
-          CODE_SIGN_ENTITLEMENTS: ../macos/Debug.entitlements
     info:
       path: ../macos/TestFlight-Info.plist
       properties:

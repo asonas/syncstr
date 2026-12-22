@@ -1,4 +1,3 @@
-#if DEBUG
 import AVFoundation
 import CryptoKit
 import Foundation
@@ -335,4 +334,3 @@ struct BandcampImportTests {
         #expect(try fm.contentsOfDirectory(atPath: music.path).isEmpty)
     }
 }
-#endif

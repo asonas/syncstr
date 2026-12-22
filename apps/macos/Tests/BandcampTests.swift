@@ -1,4 +1,3 @@
-#if DEBUG
 import AVFoundation
 import Foundation
 import Testing
@@ -137,4 +136,3 @@ struct BandcampTests {
         #expect(wishlist.links == [other])
     }
 }
-#endif

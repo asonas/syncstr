@@ -118,9 +118,7 @@ struct HostConnectionHelp: View {
 
 struct OnboardingView: View {
     @ObservedObject var library: Library
-#if DEBUG
     let explore: () -> Void
-#endif
     let connect: () -> Void
     /// Host connection steps replace the welcome step in the same window.
     let hostSetup: HostSetupRequest?
@@ -192,9 +190,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 20) {
                 choose("Choose Folder…")
                 SetupStep.link("Connect to a Library on Another Device…", action: connect)
-#if DEBUG
                 SetupStep.link("Find Music on Bandcamp…", action: explore).accessibilityIdentifier("bandcamp-open")
-#endif
             }.padding(.top, 16)
         }
         .frame(width: SetupStep.width, alignment: .leading)

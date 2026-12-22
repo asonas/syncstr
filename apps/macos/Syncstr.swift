@@ -54,20 +54,13 @@ struct LibraryView: View {
     @State private var queueSearch = ""
     // The queue position the keyboard is on, separate from the playing track.
     @State private var queueSelection: Int?
-#if DEBUG
     @State private var bandcamp: BandcampRequest?
-#endif
 
     var body: some View {
         VStack(spacing: 0) {
             if showsOnboarding {
-#if DEBUG
                 OnboardingView(library: library, explore: { bandcamp = BandcampRequest() },
                                connect: { onboardingHost = HostSetupRequest() }, hostSetup: onboardingHost) { onboardingHost = nil }
-#else
-                OnboardingView(library: library, connect: { onboardingHost = HostSetupRequest() },
-                               hostSetup: onboardingHost) { onboardingHost = nil }
-#endif
             } else if library.connected {
                 HStack(spacing: 0) {
                     sidebar
@@ -147,9 +140,7 @@ struct LibraryView: View {
             else { hostSetup = HostSetupRequest(input: .link(url)) }
         }
         .sheet(item: $artworkAlbum) { album in ArtworkPickerSheet(library: library, album: album) }
-#if DEBUG
         .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
-#endif
         .alert("Couldn't Restore the Artwork", isPresented: Binding(get: { artworkFailure != nil }, set: { if !$0 { artworkFailure = nil } })) {
             Button("OK") { artworkFailure = nil }
         } message: { Text(artworkFailure ?? "") }
@@ -222,14 +213,12 @@ struct LibraryView: View {
                             browser.navigate(destination)
                         }
                     }
-#if DEBUG
                     sidebarCaption("Discover").padding(.top, 16)
                     sidebarRow(Text(verbatim: "Bandcamp"), icon: "music") { bandcamp = BandcampRequest() }
                         .accessibilityIdentifier("bandcamp-open")
                     sidebarRow(Text("Purchased Releases"), icon: "cloud-download") {
                         bandcamp = BandcampRequest(section: .collection)
                     }
-#endif
                     if let folder = library.musicFolder {
                         sidebarCaption("This Mac").padding(.top, 16)
                         HStack(spacing: 8) {
@@ -397,11 +386,9 @@ struct LibraryView: View {
 
     @ViewBuilder
     private func artworkMenu(_ album: Album) -> some View {
-#if DEBUG
         Button("Find on Bandcamp…") {
             bandcamp = BandcampRequest(page: BandcampPage.search("\(album.artist) \(album.title)"))
         }
-#endif
         if library.canChooseArtwork {
             Button("Change Artwork…") { artworkAlbum = album }
             if library.hasChosenArtwork(album.id) {
@@ -658,7 +645,6 @@ struct LibraryView: View {
                         Text(artist).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
                         Text("\(albums.count) albums, \(tracks.count) tracks")
                             .font(.system(size: 12)).foregroundStyle(Studio.fog)
-#if DEBUG
                         HStack(spacing: 16) {
                             Button("Find Releases on Bandcamp…") {
                                 bandcamp = BandcampRequest(page: BandcampPage.search(artist), artist: artist)
@@ -667,7 +653,6 @@ struct LibraryView: View {
                                 bandcamp = BandcampRequest(section: .releases, artist: artist)
                             }
                         }.buttonStyle(.link)
-#endif
                     }
                     ForEach(albums) { album in
                         let songs = library.musicFolder != nil && album.artist == artist

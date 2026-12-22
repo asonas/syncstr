@@ -67,11 +67,7 @@ final class PhonePlayback: ObservableObject {
                 let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
                 Task { @MainActor in
                     guard type == AVAudioSession.InterruptionType.began.rawValue, let library = self?.library else { return }
-#if DEBUG
                     guard library.hasPlaybackIntent || library.bandcampBrowser != nil else { return }
-#else
-                    guard library.playing || library.loading else { return }
-#endif
                     library.pauseForAudioInterruption()
                 }
             }

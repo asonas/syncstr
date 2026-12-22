@@ -177,9 +177,7 @@ struct PhoneRoot: View {
     @Binding var page: PhonePage
     @State private var searchText = ""
     @State private var openedAlbumID: String?
-#if DEBUG
     @State private var bandcamp: BandcampRequest?
-#endif
     @FocusState private var searchFocused: Bool
     @State private var width: CGFloat = 0
     @State private var landscape = false
@@ -234,9 +232,7 @@ struct PhoneRoot: View {
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
         .modifier(OfflineSaveRemoval(library: library, enabled: !page.showingNowPlaying))
         .sheet(item: $hostSetup) { HostConnectionView(transfer: library.transfer, request: $0) }
-#if DEBUG
         .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
-#endif
         .sheet(isPresented: $page.showingNowPlaying) {
             PhoneNowPlaying(library: library, landscape: landscape)
                 // The default form sheet on iPad stays narrower than the 700 points the queue-beside layout needs.
@@ -280,13 +276,11 @@ struct PhoneRoot: View {
                         Label { Text(section.title) } icon: { RegenIcon(name: section.icon) }.tag(section)
                     }
                 }
-#if DEBUG
                 Section("Discover") {
                     Button { bandcamp = BandcampRequest() } label: {
                         Label { Text("Bandcamp") } icon: { RegenIcon(name: "music") }
                     }.accessibilityIdentifier("bandcamp-open")
                 }
-#endif
                 Section("Playlists") {
                     Label { Text(TabletSection.playlists.title) } icon: { RegenIcon(name: "music") }.tag(TabletSection.playlists)
                 }
@@ -397,13 +391,11 @@ struct PhoneRoot: View {
         }
         .background(PhoneStyle.graphite)
         .navigationTitle(artist)
-#if DEBUG
         .toolbar {
             Button("Bandcamp") { bandcamp = BandcampRequest(page: BandcampPage.search(artist)) }
                 .accessibilityLabel("Find Releases on Bandcamp")
                 .accessibilityIdentifier("bandcamp-artist")
         }
-#endif
     }
 
     private var tabs: some View {
@@ -476,11 +468,9 @@ struct PhoneRoot: View {
                             .background(PhoneStyle.carbon, in: Capsule())
                     }
                     .accessibilityIdentifier("welcome-sample")
-#if DEBUG
                     Button("Find Music on Bandcamp") { bandcamp = BandcampRequest() }
                         .foregroundStyle(PhoneStyle.signal).frame(minHeight: 44)
                         .accessibilityIdentifier("bandcamp-open")
-#endif
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 32)
@@ -505,13 +495,11 @@ struct PhoneRoot: View {
                     }
                 }
                 .buttonStyle(.plain)
-#if DEBUG
                 if !usesSidebar {
                     Button { bandcamp = BandcampRequest() } label: {
                         categoryLabel(String(localized: "Find Music on Bandcamp"), icon: "music")
                     }.buttonStyle(.plain).accessibilityIdentifier("bandcamp-open")
                 }
-#endif
                 Text("Playlists").font(.headline)
                 NavigationLink(value: PhoneRoute.category(.playlists)) {
                     categoryLabel(TabletSection.playlists.title, icon: "music")
@@ -743,14 +731,12 @@ struct PhoneRoot: View {
             .background(PhoneStyle.graphite)
         }
         .navigationBarTitleDisplayMode(.inline)
-#if DEBUG
         .toolbar {
             Button("Find on Bandcamp") {
                 bandcamp = BandcampRequest(page: BandcampPage.search("\(album.artist) \(album.title)"))
             }
             .accessibilityIdentifier("bandcamp-album")
         }
-#endif
     }
 
     private var searchPlacement: SearchFieldPlacement {

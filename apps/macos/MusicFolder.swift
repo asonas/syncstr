@@ -80,9 +80,7 @@ struct MusicFolder: Sendable {
         var files: [String: URL] = [:]
         var artists: [String: String] = [:]
         var artwork: [String: URL] = [:]
-#if DEBUG
         var records: [URL: BandcampRecord] = [:]
-#endif
         for (index, url) in urls.enumerated() {
             try Task.checkCancellation()
             if index.isMultiple(of: max(1, urls.count / 100)) { await progress(index, urls.count) }
@@ -112,7 +110,6 @@ struct MusicFolder: Sendable {
             var artist = await text(common.first { $0.commonKey == .commonKeyArtist })
             var track = await number(.iTunesMetadataTrackNumber, .id3MetadataTrackNumber)
             var disc = await number(.iTunesMetadataDiscNumber, .id3MetadataPartOfASet)
-#if DEBUG
             if parent.lastPathComponent.hasSuffix(" [Bandcamp]") {
                 if records[parent] == nil { records[parent] = BandcampRecord.load(in: parent) }
                 if let record = records[parent], let song = record.files[url.lastPathComponent] {
@@ -124,7 +121,6 @@ struct MusicFolder: Sendable {
                     disc = disc ?? song.disc
                 }
             }
-#endif
             let credit = artist ?? albumArtist ?? String(localized: "Unknown Artist", comment: "Artist name when the track has none.")
             let group = identifier((albumArtist ?? credit) + "\0" + (album ?? parent.path))
             if let albumArtist { artists[group] = albumArtist }

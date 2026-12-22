@@ -199,7 +199,6 @@ final class Library: ObservableObject {
     private var pendingLocalPlaybackTrack: (id: String, request: UUID)?
     private var orderedQueue: [Track] = []
     private var wantsPlayback = false
-#if DEBUG
     weak var bandcampBrowser: BandcampBrowser?
     private var interruptedPlayback: UUID?
     var canResumeAfterPreview: Bool {
@@ -212,7 +211,6 @@ final class Library: ObservableObject {
         pause()
         interruptedPlayback = playbackRequest
     }
-#endif
     private var backgrounded = false
     private var playbackRequest = UUID()
     private var diagnostic: PlaybackDiagnosticContext?
@@ -511,7 +509,6 @@ final class Library: ObservableObject {
         else { folderSetup = nil }
     }
 
-#if DEBUG
     /// Do not turn an export into a source switch if the listener changed libraries while downloading.
     func refreshImportedFolder(_ url: URL, original: MusicFolderAccess?) async -> MusicFolder? {
         guard folderTask == nil, folderSetup == nil, !transfer.busy else { return nil }
@@ -526,7 +523,6 @@ final class Library: ObservableObject {
         }
         return musicFolder
     }
-#endif
 
     private func applyFolder(_ folder: MusicFolder) {
         let sameFolder = musicFolder?.id == folder.id
@@ -767,7 +763,6 @@ final class Library: ObservableObject {
     }
 
     func resumePlayback() {
-#if DEBUG
         if let browser = bandcampBrowser, current != nil, !loading, !playing {
             let request = UUID()
             playbackRequest = request
@@ -779,7 +774,6 @@ final class Library: ObservableObject {
             }
             return
         }
-#endif
         resumeLibraryPlayback()
     }
 
@@ -1066,18 +1060,14 @@ final class Library: ObservableObject {
     }
 
     func pauseForAudioInterruption() {
-#if DEBUG
         bandcampBrowser?.pausePreview()
         if canResumeAfterPreview { return }
-#endif
         pause()
     }
 
     func setBackgrounded(_ backgrounded: Bool) {
         self.backgrounded = backgrounded
-#if DEBUG
         if backgrounded { bandcampBrowser?.pausePreview() }
-#endif
         transfer.setSavesBackgrounded(backgrounded)
         if backgrounded, loading, player == nil {
             pause()
