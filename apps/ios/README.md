@@ -105,25 +105,11 @@ App-owned navigation and playback icons use original SVGs from [Regen Icons](htt
 
 The [Verification workflow](../../.github/workflows/verification.yml) runs on pull
 requests and pushes to main. It runs macOS tests and the focused headless
-regression tests and Clippy. Simulator tests run only when started manually in the
-[Weekly Simulator workflow](../../.github/workflows/weekly-simulator.yml): select
-**Actions > Weekly Simulator > Run workflow**, or use
-`gh workflow run weekly-simulator.yml`. The weekly schedule was removed on
-2026-12-22 because booted Simulators overload the hosted runner image
-([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
-Check that issue before starting a run.
-Unit and isolated responsiveness tests run on iPhone only; UI tests run on both
-iPhone and iPad. The former `run-simulator` PR label no longer starts tests.
-Persistent failures create a `needs-triage` issue in the Syncstr Linear project;
-subsequent failures comment on the existing open weekly failure issue. Each report
-links the run and lists devices and failing tests. The workflow summary also lists
-flaky tests that pass on retry. It uses GitHub's
-[Xcode 27 image](https://github.blog/changelog/2026-10-15-xcode-27-runner-image-generally-available/).
-Xcode Cloud remains the distribution workflow; its Archive action does not
-replace these regression tests.
+regression tests and Clippy. No CI workflow runs the Simulator tests. Xcode Cloud
+is the distribution workflow; its Archive action does not run them either.
 
-For the same Simulator verification locally, install XcodeGen and the iOS 27.0
-runtime, select Xcode, then run from the repository root:
+To run the Simulator tests, install XcodeGen and the iOS 27.0 runtime, select
+Xcode, then run from the repository root:
 
 ```sh
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
@@ -131,6 +117,9 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   python3 apps/ios/scripts/verify_simulator.py --device ipad
 ```
+
+Unit and isolated responsiveness tests run on iPhone only; UI tests run on both
+iPhone and iPad.
 
 Each run creates its own Simulator, reboots it after initial data migration,
 and deletes it on success or failure. Before each test phase,
@@ -149,23 +138,14 @@ or another test that already exhausted its retry still fails the run.
 Cleanup has a 60-second timeout per command. UI execution and its crash fallback
 each allow 1800 seconds; unit, responsiveness, and other commands retain their
 1200-second limits, and boot-status and readiness checks allow 420 seconds. Completed UI phases
-in weekly runs 42438084095 and 42454766252 took 901.740–1126.470 seconds;
+in CI runs 42438084095 and 42454766252 took 901.740–1126.470 seconds;
 run 42434464322 hit the old 1200-second UI limit without a readable result.
 The 1800-second limit gives the largest completed phase about 60% headroom.
-Since 2026-11-20 a first boot on hosted runners took 160–201 seconds, and weekly
+Since 2026-11-20 a first boot on hosted runners took 160–201 seconds, and CI
 run 46323253338 hit the old 180-second boot-status limit on both attempts before
 any test ran. The 420-second limit is about twice the longest wait observed.
 
-The CI job allows 100 minutes. Across those three weekly runs, the largest
-measured non-UI job duration was 1480.530 seconds (iPhone run 42454766252:
-2607 seconds total minus 1126.470 seconds UI). Subtract both UI and UI fallback
-execution when computing this baseline. The budget is 1480.530 + 1800 + 1800 +
-900 seconds of headroom = 5980.530 seconds (99.676 minutes), rounded up to
-100 minutes. Per-command limits detect hangs; the outer job limit covers this
-measured recovery budget rather than the sum of every command ceiling firing
-at once. Non-UI timings include setup, cleanup, and artifact handling; fresh-device
-recovery remains subject to the outer guard. Existing
-Simulators are not reset or reconfigured. Tests run serially in Japanese with the
+Existing Simulators are not reset or reconfigured. Tests run serially in Japanese with the
 Japan region; the library experience test fixes portrait orientation. Fresh iPad
 devices avoid inherited multitasking window sizes. UI queries use album/control
 identifiers or exact fixture titles rather than punctuation in combined labels.

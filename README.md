@@ -61,7 +61,7 @@ The earlier Win32 cluster client uses its own visibility controls.
 | Signed endpoint discovery | [Rendezvous setup and protocol](docs/peer-rendezvous.md), [Cloudflare directory](rendezvous/src/index.ts), [headless publisher](headless/src/rendezvous.rs) |
 | Device identity and direct/relay connectivity experiment | [Connectivity probe](headless/connectivity-probe/README.md). Isolated from deployed services; independent-network verification is pending |
 | Xcode Cloud and distribution for both platforms | [project.yml](apps/ios/project.yml), [ci_post_clone.sh](apps/ios/ci_scripts/ci_post_clone.sh). Generate the Xcode project from YAML |
-| Automated regression checks and reproducible Simulators | [PR/push verification](.github/workflows/verification.yml), [manual Simulator workflow](.github/workflows/weekly-simulator.yml), [Simulator runs and results](apps/ios/README.md#verification), [headless verification](headless/README.md#verification) |
+| Automated regression checks and reproducible Simulators | [PR/push verification](.github/workflows/verification.yml), [local Simulator runner](apps/ios/README.md#verification), [headless verification](headless/README.md#verification) |
 | Advisory PR quality and intent review | [Jevlint setup, API key, and review limitations](docs/agents/jevlint.md) |
 | API contract gate design | [OpenAPI contracts, breaking-change rules, and Jev decision rule](docs/api-contract-gate-design.md) |
 | English and Japanese UI text | [Localization guide](docs/localization.md), [Apple String Catalog](apps/macos/Localizable.xcstrings), [Android strings](apps/android/app/src/main/res/values/strings.xml), [Windows GPUI messages](apps/desktop/src/i18n.rs) |
