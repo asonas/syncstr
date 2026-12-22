@@ -9,14 +9,14 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            Tab("General", systemImage: "gearshape", value: 0) {
+            Tab("General", image: "regen-settings", value: 0) {
                 settingsForm {
                     Section { AppearanceSettings() }
                     SupportLinks()
                     Section { AppVersionRow() }
                 }
             }
-            Tab("Library", systemImage: "music.note.house", value: 1) {
+            Tab("Library", image: "regen-layers", value: 1) {
                 settingsForm {
                     if let folder = library.musicFolder {
                         Section {
@@ -36,12 +36,14 @@ struct SettingsView: View {
                                 }
                                 Spacer()
                                 Button("View Setup Steps…") { sharing = true }
-                                    .buttonStyle(OnboardingButton(width: 144, primary: false))
+                                    .buttonStyle(OnboardingButton(width: 144, primary: false, height: 36))
                             }
                         }
                     } else if library.transfer.hostConnection != nil {
-                        LibrarySettingsSection(library: library) { hostSetup = $0 }
+                        Section { HostConnectionSettings(library: library) { hostSetup = $0 } }
+                            .buttonStyle(.borderless)
                     }
+                } footer: {
                     HStack(spacing: 16) {
                         Button("Choose Folder…") { library.chooseMusicFolder { dismiss() } }
                             .buttonStyle(.link).foregroundStyle(Studio.signal)
@@ -52,17 +54,17 @@ struct SettingsView: View {
                                 .disabled(library.folderSetup != nil || library.restoringSession || library.transfer.busy)
                         }
                         Spacer()
-                        Button("Done") { dismiss() }.buttonStyle(OnboardingButton(width: 96))
+                        Button("Done") { dismiss() }.buttonStyle(OnboardingButton(width: 96, height: 32))
                     }
                 }
             }
-            Tab("Storage", systemImage: "internaldrive", value: 2) {
+            Tab("Storage", image: "settings-disk", value: 2) {
                 settingsForm {
                     SavedMusicSettingsSection(library: library)
                     PlaybackCacheSettingsSection(library: library)
                 }
             }
-            Tab("Advanced", systemImage: "stethoscope", value: 3) {
+            Tab("Advanced", image: "regen-activity", value: 3) {
                 PlaybackDiagnosticList(recorder: library.diagnostics)
             }
         }
@@ -73,7 +75,7 @@ struct SettingsView: View {
         .onChange(of: library.showLibrarySettings, initial: true) { _, show in
             if show { selectedTab = 1; library.showLibrarySettings = false }
         }
-        .sheet(isPresented: $sharing) { SetupGuide(sharing: true) { sharing = false } }
+        .sheet(isPresented: $sharing) { SetupGuide { sharing = false } }
         .sheet(item: $hostSetup) { HostConnectionView(transfer: library.transfer, request: $0) }
     }
 
@@ -81,6 +83,17 @@ struct SettingsView: View {
         Form {
             content()
             if let message = library.message { Section { Text(message).textSelection(.enabled) } }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// The footer sits below the grouped panels, as in the Library tab of the Elyx settings design.
+    private func settingsForm<Content: View, Footer: View>(@ViewBuilder _ content: () -> Content,
+                                                          @ViewBuilder footer: () -> Footer) -> some View {
+        Form {
+            content()
+            if let message = library.message { Section { Text(message).textSelection(.enabled) } }
+            Section { } footer: { footer() }
         }
         .formStyle(.grouped)
     }

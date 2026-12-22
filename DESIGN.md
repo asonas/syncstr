@@ -49,6 +49,13 @@ reference. Album artwork is library content and does not change with appearance.
 Outline artwork inside its rounded bounds with a single physical pixel of the
 adaptive separator color so white artwork remains distinct from light content.
 
+Artwork corner radii follow the [Elyx screens](design/screens/README.md) and
+scale with the cover: 4 points in album details, 6 in queue rows, 7 in list
+rows and the iPhone mini-player, 10 in album grids and the Mac artist browser,
+12 in the Recently Added shelf, and 14 in the full players. Artist rows use a
+circular cover. `ArtworkRadius` in the shared appearance file holds these
+values. They replace the 4-pixel image radius of the later web reference.
+
 ## iPhone UI Guidance
 
 In the playlist browser on iPhone and iPad, list folders first at each level. Sort folder names and the combined list of smart playlist snapshots and regular playlists in the same UTF-8 byte order as the Mac sidebar.
@@ -60,6 +67,10 @@ The [iOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK5L
 - In the full player, inset artwork 20 points from each edge. Inset metadata and seeking 32 points from the leading edge and 20 from the trailing edge. Align the visible trailing edge of the original Regen dots SVG with artwork and seeking, accounting for its 3-point transparent inset separately from its 44-point hit target.
 - Group title and artist with 4-point spacing and equal text size, emphasizing the title with weight. Use 20 points between artwork, metadata, and seeking; use 32 points before and between transport controls. Transport targets are 64 points with 36-point skip icons and a 48-point play/pause icon.
 - Center album artwork and metadata above Play and the track list. Keep mini-player artwork small and its playback action separate from opening the player.
+- The full player places Shuffle, Previous, Play/Pause, Next, and Repeat in one row. Play/Pause is a 64-point Button Blue circle with a white icon; Shuffle and Repeat are 44-point circles on the sidebar surface and use the accent color when active. Repeat still cycles off, all, and one, and marks one with a small “1”. Seeking uses the accent color. Volume is an icon and slider below the transport. Queue rows show the position, cover, title, artist, and duration; the current row uses Button Blue with white text.
+- In compact width, Recently Added shows the newest month as a horizontally scrolling shelf of large covers and earlier months as rows. Wider layouts and accessibility text sizes keep the month grid. The library landing page keeps its category links above this content. Artist rows show a circular cover and the album count.
+- A first launch with no library shows a welcome page with Connect to Host and the sample library. Both enter the existing inspect-then-confirm connection flow. On iPhone and iPad the address and confirmation steps follow `ios-onboarding.elyx`: a back button instead of Cancel, the host-to-device diagram, QR scanning, the address field, and full-width capsule actions at the bottom. The address step keeps a small sample-library link, because a host changed later from Settings has no other way to it.
+- Choose layouts from the available space. A window at least 700 points wide keeps the library list beside the album opened from it, and a wide player shows the queue beside the controls. Narrowing the window returns to one pane with the same album, queue, and position. iPad keeps its category sidebar. Phone landscape has no player design: there the title and artist stay on one line each and the vertical spacing tightens so the transport stays on screen. The iOS player puts the queue beside the controls when its sheet is at least 700 points wide and the window, not the sheet, is wider than tall: the iPad page sheet stays taller than wide in a landscape window. Known limitation: rotating while dragging the seek slider ends the drag, because the player rebuilds the slider for the other layout. Playback stays at the last position reached.
 - Use original SVGs from `kazdenc/regen-icons` for app-owned icons. Native system chrome remains system-managed. Artwork comes from the library, not the fictional Figma fixture.
 - Treat safe areas, native control metrics, icon optical offsets, and touch-target sizes as constraints rather than spacing tokens. Verify normal text, long text, accessibility text sizes, and narrow screens on iOS 27. Physical-device playback remains a separate check.
 
@@ -94,8 +105,9 @@ The [iPhone and iPad layout reference](https://www.figma.com/design/KtfBubkg9KiK
 The [macOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK5LuLHIm8Qt?node-id=47-2) defines the library layout and reusable controls. Keep the Syncstr palette and native system typography; Inter and Noto Sans JP in Figma are preview substitutes.
 
 - Keep the sidebar 208 points wide. Use a 300-point artist browser on wide windows, reducing it to 180 points when the content area is below 800 points. Keep artist selection visible while browsing grouped albums.
-- Use 32-point content margins, 20-point grid column gaps, 32-point grid row gaps, and 4-point title/artist gaps. The album grid adapts from a minimum card width of 180 points.
+- Use 32-point content margins, 20-point grid column gaps, 32-point grid row gaps, and 4-point title/artist gaps. The album grid adapts from a minimum card width of 196 points, so the Elyx `albums` board width (859 points for the grid after the sidebar, its divider and the margins) shows four covers of about 200 points. Cards match that board: 10-point cover radius, a 15-point bold title and a 13-point artist. The Recently Added month grid uses the same cards.
 - On wide album details, use 272-point artwork, a 32-point artwork/metadata gap, and 48 points above the title group. Stack artwork and metadata when the content area is below 640 points.
+- Draw the Play action in album, playlist and artist details as a 112-by-36-point capsule with an 18-point glyph and a 14-point label, following the artist detail in the Elyx library design.
 - Use 48-point album track rows and 32-point song table rows. Draw separators inside row bounds. Preserve full titles in accessibility labels and help text when visible text truncates.
 - Use original Regen Icons SVGs, pinned to `64c0e165c3ce6d5c9d7329acf5762306f86d6b1d`, for app-owned library and playback controls. Keep native window chrome and search icons system-managed. In macOS track rows, center the original 20-point dots SVG in a 32-point target inside the row's 8-point horizontal padding. Its visible edge is 16.5 points from the selected background edge (8 padding + 6 target inset + 2.5 SVG inset). Do not offset the target outside the row. This differs from the iPhone full-player artwork/seek alignment rule.
 - Center the native Liquid Glass player in the content area excluding the sidebar. Limit it to 704 by 72 points, with a 20-point bottom inset. In compact windows keep track information and transport visible; seeking remains available in the full playback view. Reserve scrollable space below content so the player does not prevent access to the final row.
@@ -110,6 +122,7 @@ The [macOS Music-inspired exploration](https://www.figma.com/design/KtfBubkg9KiK
 - Communicate selection and playback through backgrounds, colors, and icons. Do not repeat visually apparent state with “Selected” or “Playing” text. Supply VoiceOver labels and accessibility attributes such as selection state.
 - Show waiting, sending, failure, and other states needed to choose the next action. This is not a blanket rule to remove status text.
 - Keep Recently Added, albums, artists, tracks, hidden albums, and the host's playlists in the persistent sidebar, each destination with its own icon. List playlists as a folder tree under a “Playlists” caption, with folders first at each level. Sort folders by name and sort smart playlist snapshots together with regular playlists by name. Compare UTF-8 bytes so ASCII names use case-sensitive ASCII order. A folder row expands in place, a playlist row opens the playlist detail, which reuses the album detail layout and track rows. Pin “Refresh Library” below the scrolling list. Do not add a heading that repeats the brand or a button to close the sidebar.
+- The macOS Now Playing view places a 400-point cover, title, artist and album, seeking, transport, and volume in a 400-point column beside the queue when the content is at least 800 points wide, and stacks them otherwise. It carries its own transport, so the floating player is hidden while it is open. Queue rows show the cover with the title above the artist; the heading shows only the track count. Queue rows have no save column: a saved track shows a small check beside the duration, and a pending save shows its state there.
 - In the macOS Now Playing view, Shuffle and Repeat are circular, icon-only buttons like Back. An active mode uses the accent color. Repeat cycles through off, all, and one, and marks one with a small “1”. Shuffle keeps the SF Symbol exception; Repeat and the volume icon beside the trailing volume slider are Regen icons. Search there filters the queue by title and artist without changing the library search, and clears when the view closes.
 - Put host connection controls in Settings on both platforms. Keep save progress and cancellation visible.
 
@@ -122,12 +135,18 @@ Follow Music.app's information placement: group the album title, artist, and tra
 - Abbreviate an aggregate of multiple track artists to `V.A.` in the detail header. Preserve a consistent, explicit album artist, full credits in browsing, and individual track artists.
 - In album track rows, show Play in place of the track number when hovered or when the track is current. Preserve the existing playback action. Follow the [approved track selection design](https://www.figma.com/design/KtfBubkg9KiK5LuLHIm8Qt?node-id=103-1142): Iron background on hover, Button Blue background with white text and icons for the current row. Keep song-table row styling separate.
 
+### Onboarding
+
+- Follow `macos-onboarding.elyx`. Windows at least 800 points wide show a 372-point column with the logo and covers beside a 372-point step column, 48 points from it. Narrower windows stack the logo above the step.
+- Welcome, folder scanning, the host address, confirmation and help are steps in this column, not sheets. Connecting to a host from Settings keeps the same steps in a sheet.
+- The confirmation step draws no Cancel button; Edit Address returns to the address step and Escape cancels.
+
 ### Settings
 
 The [approved settings proposal](https://www.figma.com/design/KtfBubkg9KiK5LuLHIm8Qt?node-id=200-3) groups the settings by what a host reader manages.
 
 - iPhone and iPad use one native `Form`: Library, Saved Music, Playback Cache, Appearance, then Playback Diagnostics and the version. Appearance and diagnostics open their own screens.
-- The Mac Settings window uses tabs: General (appearance, version), Library, Storage (saved music, playback cache), and Advanced (playback diagnostics). Tab icons are SF Symbols because the tab bar is native window chrome.
+- The Mac Settings window uses tabs: General (appearance, version), Library, Storage (saved music, playback cache), and Advanced (playback diagnostics). Tab icons follow the Elyx settings design: the Regen settings, layers and activity glyphs, and the design's disk glyph for Storage. The Library tab puts Choose Folder and Done below its panel; the host actions are blue and red text.
 - Library shows the library name and host address, track count, last refresh time, Refresh Library, Change Host, and Disconnect. Without a host it shows only Connect to Host. Checking a changed host library appears only after a refresh finds one.
 - Saved music and the playback cache are separate sections. The separation tells that saved music does not count toward the cache limit; do not add a caption for it. The automatic cellular transfer toggle sits in Saved Music on iPhone and iPad.
 - Let grouping and placement explain. Add a caption only where an action's result could be misread: the diagnostics footer says copied records include track titles and device identifiers, and deleting all saved music or disconnecting asks for confirmation. Clearing the cache keeps the playing file and needs no confirmation.

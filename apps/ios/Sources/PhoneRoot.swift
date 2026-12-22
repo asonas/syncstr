@@ -54,6 +54,45 @@ enum PhoneRoute: Hashable, Codable {
     case playlist(String)
 }
 
+// With the album pane open, the list column leaves out the album the pane
+// shows, and the album an artist page was opened from. Returning from that
+// artist restores its album to the pane, so one Back pops only one page:
+// popping twice during one transition left the album in both columns.
+enum PaneRoutes {
+    /// The list column's routes. `inPane` tells whether the pane can show an album.
+    static func list(_ path: [PhoneRoute], inPane: (String) -> Bool) -> [PhoneRoute] {
+        var routes: [PhoneRoute] = []
+        for (index, route) in path.enumerated() {
+            if case let .album(id) = route, inPane(id) {
+                let next = path.indices.contains(index + 1) ? path[index + 1] : nil
+                if next == nil { continue }
+                if case let .artist(_, origin)? = next, origin == id { continue }
+            }
+            routes.append(route)
+        }
+        return routes
+    }
+
+    /// The full path after the list column changed from `path`'s list to `list`.
+    static func path(from list: [PhoneRoute], replacing path: [PhoneRoute],
+                     inPane: (String) -> Bool) -> [PhoneRoute] {
+        let previous = Self.list(path, inPane: inPane)
+        if list == previous { return path }
+        var routes: [PhoneRoute] = []
+        for route in list {
+            if case let .artist(_, origin?) = route, inPane(origin), routes.last != .album(origin) {
+                routes.append(.album(origin))
+            }
+            routes.append(route)
+        }
+        if list.count < previous.count, Array(previous.prefix(list.count)) == list,
+           case let .artist(_, origin?) = previous[list.count], inPane(origin) {
+            routes.append(.album(origin))
+        }
+        return routes
+    }
+}
+
 struct PhonePage: LibraryPage {
     var tab = PhoneTab.library
     var section = TabletSection.recent
@@ -142,8 +181,24 @@ struct PhoneRoot: View {
     @State private var bandcamp: BandcampRequest?
 #endif
     @FocusState private var searchFocused: Bool
+    @State private var width: CGFloat = 0
+    @State private var landscape = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    // iPad keeps its category sidebar. Every other layout choice follows the
+    // available space, so a resizable iPhone window needs no device check.
+    private var usesSidebar: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    private var showsWelcome: Bool {
+        !library.connected && !library.transfer.usesHostCatalog && library.tracks.isEmpty
+    }
+    // A wide iPhone window keeps the list beside the album opened from it.
+    private var showsAlbumPane: Bool { width >= 700 && !dynamicTypeSize.isAccessibilitySize }
+    private var paneAlbum: Album? {
+        guard showsAlbumPane, case let .album(id)? = page.path.last else { return nil }
+        return library.album(id: id)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -155,7 +210,9 @@ struct PhoneRoot: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Group {
-                    if UIDevice.current.userInterfaceIdiom == .pad {
+                    if showsWelcome {
+                        welcome
+                    } else if usesSidebar {
                         tabletNavigation
                             .safeAreaInset(edge: .bottom) {
                                 if library.current != nil {
@@ -173,13 +230,17 @@ struct PhoneRoot: View {
             }
         }
         .background(PhoneStyle.graphite)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
         .modifier(OfflineSaveRemoval(library: library, enabled: !page.showingNowPlaying))
         .sheet(item: $hostSetup) { HostConnectionView(transfer: library.transfer, request: $0) }
 #if DEBUG
         .sheet(item: $bandcamp) { request in BandcampView(library: library, request: request) }
 #endif
         .sheet(isPresented: $page.showingNowPlaying) {
-            PhoneNowPlaying(library: library)
+            PhoneNowPlaying(library: library, landscape: landscape)
+                // The default form sheet on iPad stays narrower than the 700 points the queue-beside layout needs.
+                .presentationSizing(.page)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(PhoneStyle.graphite)
         }
@@ -250,9 +311,9 @@ struct PhoneRoot: View {
             if library.connected { recentAlbums } else { catalog }
         case .albums:
             if library.connected {
-                PhoneAlbumBrowser(library: library, path: $page.path, openedID: $openedAlbumID)
+                PhoneAlbumBrowser(library: library, path: browserPath, openedID: $openedAlbumID)
             } else { catalog }
-        case .hidden: PhoneAlbumBrowser(library: library, path: $page.path, openedID: $openedAlbumID, hidden: true)
+        case .hidden: PhoneAlbumBrowser(library: library, path: browserPath, openedID: $openedAlbumID, hidden: true)
         case .artists: artistList
         case .songs: songList(library.catalogTracks).navigationTitle("Songs")
         case .playlists: PlaylistBrowser(library: library)
@@ -281,11 +342,26 @@ struct PhoneRoot: View {
 
     private var artistList: some View {
         List(library.artistNames, id: \.self) { artist in
-            NavigationLink(artist, value: PhoneRoute.artist(artist))
+            let albums = library.albums(for: artist)
+            NavigationLink(value: PhoneRoute.artist(artist)) {
+                HStack(spacing: 16) {
+                    PhoneArtwork(url: albums.first?.coverArt.flatMap { library.artworkURL(for: $0) }, radius: 28)
+                        .frame(width: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(artist).font(.body.weight(.semibold)).foregroundStyle(AppearanceColors.primary)
+                        Text("\(albums.count) albums").font(.subheadline).foregroundStyle(PhoneStyle.secondary)
+                    }
+                }
+                .frame(minHeight: 60)
+            }
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("artist-\(artist)")
         }
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(PhoneStyle.graphite)
         .navigationTitle("Artists")
+        .navigationBarTitleDisplayMode(.large)
     }
 
     private func artistDetail(_ artist: String, origin: String? = nil) -> some View {
@@ -333,8 +409,17 @@ struct PhoneRoot: View {
     private var tabs: some View {
         TabView(selection: $page.tab) {
             Tab("Library", image: "regen-layers", value: PhoneTab.library) {
-                NavigationStack(path: $page.path) {
-                    catalog.navigationDestination(for: PhoneRoute.self, destination: detail)
+                HStack(spacing: 0) {
+                    NavigationStack(path: listPath) {
+                        catalog.navigationDestination(for: PhoneRoute.self, destination: detail)
+                    }
+                    .environment(\.horizontalSizeClass, paneAlbum == nil ? horizontalSizeClass : .compact)
+                    if let album = paneAlbum {
+                        Divider()
+                        NavigationStack { albumDetail(album) }
+                            .id(album.id)
+                            .frame(width: width / 2)
+                    }
                 }
             }
             Tab("Settings", image: "regen-settings", value: PhoneTab.settings) { NavigationStack { settings } }
@@ -342,6 +427,70 @@ struct PhoneRoot: View {
                 Label("Search", image: "regen-search")
             }
         }
+    }
+
+    // With the album pane showing, the list stack ends at the page that
+    // opened the album. Narrowing the window pushes the album onto it again.
+    private var listPath: Binding<[PhoneRoute]> {
+        let inPane = { (id: String) in showsAlbumPane && library.album(id: id) != nil }
+        return Binding(
+            get: { PaneRoutes.list(page.path, inPane: inPane) },
+            set: { page.path = PaneRoutes.path(from: $0, replacing: page.path, inPane: inPane) })
+    }
+
+    // Opening an album from the list replaces the one in the pane rather than
+    // pushing it onto the list. The iPad split view has no pane.
+    private var browserPath: Binding<[PhoneRoute]> { usesSidebar ? $page.path : listPath }
+
+    private var welcome: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Image("syncstr-mark").resizable().frame(width: 36, height: 36)
+                        .clipShape(RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
+                    Text(verbatim: "Syncstr").font(.title2.bold())
+                }
+                .padding(.top, 24)
+                Image("OnboardingSleeves").resizable().scaledToFit()
+                    .frame(maxHeight: dynamicTypeSize.isAccessibilitySize ? 120 : 240)
+                    .padding(.vertical, 32)
+                    .accessibilityHidden(true)
+                Text("Your music,\non this \(UIDevice.current.localizedModel) too.")
+                    .font(.largeTitle.bold()).multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Play what you like from your own library.\nSaved tracks play offline too.")
+                    .font(.subheadline).foregroundStyle(PhoneStyle.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 16)
+                VStack(spacing: 16) {
+                    Button { hostSetup = HostSetupRequest() } label: {
+                        Text("Connect to Host").font(.headline).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(PhoneStyle.button, in: Capsule())
+                    }
+                    Button {
+                        hostSetup = HostSetupRequest(input: .text(HostAddress.samples.origin.absoluteString))
+                    } label: {
+                        Text("Try the Sample Library").font(.headline).foregroundStyle(PhoneStyle.signal)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(PhoneStyle.carbon, in: Capsule())
+                    }
+                    .accessibilityIdentifier("welcome-sample")
+#if DEBUG
+                    Button("Find Music on Bandcamp") { bandcamp = BandcampRequest() }
+                        .foregroundStyle(PhoneStyle.signal).frame(minHeight: 44)
+                        .accessibilityIdentifier("bandcamp-open")
+#endif
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 32)
+                .padding(.bottom, 20)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: 440)
+            .frame(maxWidth: .infinity)
+        }
+        .background(PhoneStyle.graphite)
     }
 
     private var catalog: some View {
@@ -357,7 +506,7 @@ struct PhoneRoot: View {
                 }
                 .buttonStyle(.plain)
 #if DEBUG
-                if UIDevice.current.userInterfaceIdiom == .phone {
+                if !usesSidebar {
                     Button { bandcamp = BandcampRequest() } label: {
                         categoryLabel(String(localized: "Find Music on Bandcamp"), icon: "music")
                     }.buttonStyle(.plain).accessibilityIdentifier("bandcamp-open")
@@ -404,22 +553,96 @@ struct PhoneRoot: View {
         ScrollView {
             recentAlbumGrid.padding(20)
         }
+        .overlay {
+            if library.recentlyAddedSections.isEmpty {
+                ContentUnavailableView("No Music Yet", systemImage: "square.stack")
+            }
+        }
         .background(PhoneStyle.graphite)
         .navigationTitle("Recently Added")
     }
 
-    private var recentAlbumGrid: some View {
+    private func recentHeader(_ month: Date?) -> some View {
+        Group {
+            if let month {
+                Text(month, format: .dateTime.year().month(.wide))
+            } else { Text("Date Added Unknown") }
+        }.font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    // Compact width: the newest month is a shelf of large covers and earlier
+    // months are rows. Wider layouts and accessibility sizes keep the grid.
+    @ViewBuilder private var recentAlbumGrid: some View {
+        if horizontalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(library.recentlyAddedSections.enumerated()), id: \.element.id) { index, section in
+                    recentHeader(section.month).padding(.top, index == 0 ? 0 : 16)
+                    if index == 0 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(alignment: .top, spacing: 16) {
+                                ForEach(section.albums) { album in
+                                    NavigationLink(value: PhoneRoute.album(album.id)) {
+                                        albumTile(album, radius: ArtworkRadius.shelf, title: .headline).frame(width: 228)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("album-\(album.id)")
+                                }
+                            }
+                            .padding(.horizontal, 20)
+                        }
+                        .padding(.horizontal, -20)
+                        .padding(.top, 16)
+                        .padding(.bottom, 16)
+                    } else {
+                        ForEach(section.albums) { album in
+                            NavigationLink(value: PhoneRoute.album(album.id)) {
+                                HStack(spacing: 16) {
+                                    PhoneArtwork(url: album.coverArt.flatMap { library.artworkURL(for: $0) }, radius: ArtworkRadius.row)
+                                        .frame(width: 56)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(album.title).font(.body.weight(.semibold))
+                                            .foregroundStyle(AppearanceColors.primary).lineLimit(2)
+                                        Text(album.artist).font(.subheadline)
+                                            .foregroundStyle(PhoneStyle.secondary).lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    RegenIcon(name: "chevron-right", size: 18).foregroundStyle(PhoneStyle.secondary)
+                                }
+                                .frame(minHeight: 76)
+                                .overlay(alignment: .bottom) { Divider().padding(.leading, 72) }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("album-\(album.id)")
+                        }
+                    }
+                }
+            }
+        } else {
+            recentMonthGrid
+        }
+    }
+
+    private func albumTile(_ album: Album, radius: CGFloat = ArtworkRadius.grid, title: Font = .callout) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PhoneArtwork(url: album.coverArt.flatMap { library.artworkURL(for: $0) }, radius: radius)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(album.title).font(title.bold()).foregroundStyle(AppearanceColors.primary)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                Text(album.artist).font(.subheadline).foregroundStyle(PhoneStyle.secondary)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            }
+        }
+    }
+
+    private var recentMonthGrid: some View {
         LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 160), spacing: 20)], alignment: .leading, spacing: 32) {
             ForEach(library.recentlyAddedSections) { section in
                 Section {
                     albumGridItems(section.albums)
                 } header: {
-                    Group {
-                        if let month = section.month {
-                            Text(month, format: .dateTime.year().month(.wide))
-                        } else { Text("Date Added Unknown") }
-                    }.font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityAddTraits(.isHeader)
+                    recentHeader(section.month)
                 }
             }
         }
@@ -433,15 +656,7 @@ struct PhoneRoot: View {
 
     private func albumGridItems(_ albums: [Album]) -> some View {
         ForEach(albums) { album in
-            NavigationLink(value: PhoneRoute.album(album.id)) {
-                VStack(alignment: .leading, spacing: 4) {
-                    PhoneArtwork(url: album.coverArt.flatMap { library.artworkURL(for: $0) })
-                    Text(album.title).font(.subheadline.bold()).foregroundStyle(AppearanceColors.primary)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                    Text(album.artist).font(.subheadline).foregroundStyle(PhoneStyle.secondary)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                }
-            }
+            NavigationLink(value: PhoneRoute.album(album.id)) { albumTile(album) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("album-\(album.id)")
         }
@@ -539,7 +754,7 @@ struct PhoneRoot: View {
     }
 
     private var searchPlacement: SearchFieldPlacement {
-        UIDevice.current.userInterfaceIdiom == .phone && verticalSizeClass == .compact
+        !usesSidebar && verticalSizeClass == .compact
             ? .navigationBarDrawer(displayMode: .always) : .automatic
     }
 
@@ -639,7 +854,7 @@ struct PhoneRoot: View {
         HStack(spacing: 8) {
             Button { page.showingNowPlaying = true } label: {
                 HStack(spacing: 8) {
-                    artwork(library.current?.coverArt, size: 28)
+                    artwork(library.current?.coverArt, size: compact ? 28 : 36)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(library.current?.title ?? "").fontWeight(.semibold).lineLimit(1)
                         if !compact && dynamicTypeSize <= .xLarge {
@@ -659,6 +874,7 @@ struct PhoneRoot: View {
             .accessibilityValue(library.current?.artist ?? "")
             Button { library.togglePlayback() } label: {
                 RegenIcon(name: !library.loading && library.playing ? "filled-pause" : "filled-play", size: 28)
+                    .foregroundStyle(PhoneStyle.signal)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -691,7 +907,7 @@ struct PhoneRoot: View {
     }
 
     private func artwork(_ id: String?, size: CGFloat) -> some View {
-        PhoneArtwork(url: id.flatMap { library.artworkURL(for: $0) })
+        PhoneArtwork(url: id.flatMap { library.artworkURL(for: $0) }, radius: ArtworkRadius.row)
             .frame(width: size, height: size)
     }
 

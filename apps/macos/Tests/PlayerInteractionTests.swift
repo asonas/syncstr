@@ -68,6 +68,24 @@ final class PlayerInteractionTests: XCTestCase {
     }
 #endif
 
+#if os(macOS)
+    // Play on an A, B, A playlist read 再生 on track 2 and restarted track 1.
+    func testPlayControlsAPlaylistThatMixesAlbums() throws {
+        let library = Library(localStore: LocalMusicStore(root: root))
+        defer { library.closeLibrary() }
+        let entries = ["A", "B", "A"].enumerated().map { index, album in
+            LocalEntry(track: Track(id: "track-\(index)", title: "Track \(index)", artist: "Artist", album: album,
+                duration: 20, suffix: "wav", size: 4), sha256: String(repeating: String(index), count: 64), artwork: nil)
+        }
+        try showHostCatalog(LocalCatalog(id: "mixed-library", name: "Mixed", entries: entries), in: library)
+        let playlist = library.tracks
+        library.playPlaylist(playlist, at: 1)
+        XCTAssertEqual(library.current?.album, "B")
+        XCTAssertTrue(library.controlsAlbum(playlist))
+        XCTAssertFalse(library.controlsAlbum(Array(playlist.prefix(2))))
+    }
+#endif
+
     func testAlbumPlaybackReplacesQueueAndNormalPlayClearsShuffle() throws {
         let library = try library()
         defer { library.closeLibrary() }

@@ -138,6 +138,7 @@ targets:
     info:
       path: Info.plist
       properties:
+        CFBundleLocalizations: [ja, en]
         CFBundleURLTypes:
           - CFBundleURLName: as.ason.syncstr.host
             CFBundleURLSchemes: [syncstr]

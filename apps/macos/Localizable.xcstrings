@@ -56,6 +56,34 @@
         }
       }
     },
+    "%lld albums" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld album"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld albums"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldアルバム"
+          }
+        }
+      }
+    },
     "%lld albums, %lld tracks" : {
       "comment" : "Artist summary.",
       "localizations" : {
@@ -508,16 +536,6 @@
         }
       }
     },
-    "Ask the administrator of the device sharing the music (the host)\nfor the Syncstr connection address." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音楽を共有している端末（ホスト）の管理者に、\nSyncstrの接続用アドレスを確認してください。"
-          }
-        }
-      }
-    },
     "Asking MusicBrainz…" : {
       "localizations" : {
         "ja" : {
@@ -548,22 +566,22 @@
         }
       }
     },
+    "Back to Address Entry" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレス入力に戻る"
+          }
+        }
+      }
+    },
     "Back to Album" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "アルバムへ戻る"
-          }
-        }
-      }
-    },
-    "Back to Entry" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入力に戻る"
           }
         }
       }
@@ -714,7 +732,17 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接続先を変える"
+            "value" : "ホストを変更"
+          }
+        }
+      }
+    },
+    "Change Host…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストを変更…"
           }
         }
       }
@@ -765,6 +793,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HTTPSのホストアドレスを確認してください。"
+          }
+        }
+      }
+    },
+    "Check the name and address.\nTracks and playlists load after you connect." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前とアドレスを確認してください。\n接続後に曲とプレイリストを読み込みます。"
+          }
+        }
+      }
+    },
+    "Check the name and address. Tracks and playlists load after you connect." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前とアドレスを確認してください。接続後に曲とプレイリストを読み込みます。"
           }
         }
       }
@@ -900,12 +948,12 @@
         }
       }
     },
-    "Choose a music folder to browse your tracks by album and artist." : {
+    "Choose a folder to browse your tracks by album and artist. Your original files are never moved or copied." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音楽フォルダを選ぶと、アルバムやアーティストごとに曲が並びます。"
+            "value" : "フォルダを選ぶと、曲がアルバムやアーティストごとに並びます。元のファイルは移動もコピーもしません。"
           }
         }
       }
@@ -1040,12 +1088,12 @@
         }
       }
     },
-    "Connect to \"%@\"?" : {
+    "Connect to\nThis Library?" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」に接続しますか？"
+            "value" : "このライブラリに\n接続しますか？"
           }
         }
       }
@@ -1070,22 +1118,22 @@
         }
       }
     },
+    "Connect to This Library?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このライブラリに接続しますか？"
+          }
+        }
+      }
+    },
     "Connect to a Library on Another Device…" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "別の端末のライブラリに接続…"
-          }
-        }
-      }
-    },
-    "Connect to the library \"%@\" at %@?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ のライブラリ「%1$@」に接続しますか？"
           }
         }
       }
@@ -1524,6 +1572,16 @@
         }
       }
     },
+    "Decrease Limit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限を減らす"
+          }
+        }
+      }
+    },
     "Decrease Volume" : {
       "localizations" : {
         "ja" : {
@@ -1560,6 +1618,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存した音楽をすべて削除しますか？"
+          }
+        }
+      }
+    },
+    "Delete All Saved Music…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した音楽をすべて削除…"
           }
         }
       }
@@ -1601,6 +1669,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bandcampの連携を解除しますか？"
+          }
+        }
+      }
+    },
+    "Disconnect from Host…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続を解除…"
           }
         }
       }
@@ -1696,22 +1774,22 @@
         }
       }
     },
-    "Enter the address and choose \"Check Library.\"\nIf the library name shown is correct, choose \"Connect.\"" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アドレスを入力して「ライブラリを確認」を選びます。\n表示されたライブラリ名が合っていれば「接続」を押します。"
-          }
-        }
-      }
-    },
     "Enter the address of the device that manages your music." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音楽を管理している端末のアドレスを入力してください。"
+            "value" : "音楽を管理する端末のアドレスを入力します。"
+          }
+        }
+      }
+    },
+    "Enter the address on the previous screen, check the library name, then connect." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前の画面でアドレスを入力し、ライブラリの名前を確認してから接続します。"
           }
         }
       }
@@ -1860,6 +1938,16 @@
         }
       }
     },
+    "Find the Syncstr host address on the device that manages your music." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽を管理している端末で、Syncstrのホストのアドレスを確認します。"
+          }
+        }
+      }
+    },
     "Finished" : {
       "localizations" : {
         "ja" : {
@@ -1906,16 +1994,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購入済みの作品を取得"
-          }
-        }
-      }
-    },
-    "Get the Host Address" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ホストのアドレスを確認する"
           }
         }
       }
@@ -1980,22 +2058,22 @@
         }
       }
     },
-    "If you don't have a host, you can try playback and offline saving with the sample tracks from ason.as." : {
+    "If you use Tailscale, connect both devices to the same network." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ホストをお持ちでない方は、ason.as のサンプル曲で再生やオフライン保存を試せます。"
+            "value" : "Tailscaleを使う場合は、両方の端末で同じネットワークに接続します。"
           }
         }
       }
     },
-    "If you use Tailscale, turn it on for this Mac too." : {
+    "If you use Tailscale, turn it on for this %@ too." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscaleを使っている場合は、このMacでもオンにします。"
+            "value" : "Tailscaleを使う場合は、この%@でもTailscaleをオンにしてください。"
           }
         }
       }
@@ -2057,6 +2135,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取り込む…"
+          }
+        }
+      }
+    },
+    "Increase Limit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限を増やす"
           }
         }
       }
@@ -2222,16 +2310,6 @@
         }
       }
     },
-    "Make the Host Reachable from This Mac" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このMacからホストに接続できるようにする"
-          }
-        }
-      }
-    },
     "Match System" : {
       "comment" : "Appearance option.",
       "localizations" : {
@@ -2329,6 +2407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一致するアルバムはありません"
+          }
+        }
+      }
+    },
+    "No Music Yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽はまだありません"
           }
         }
       }
@@ -2533,16 +2621,6 @@
         }
       }
     },
-    "Once connected, you can listen to the tracks in \"%@\" on this Mac." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接続すると、このMacで「%@」の曲を聴けます。"
-          }
-        }
-      }
-    },
     "One Song" : {
       "localizations" : {
         "ja" : {
@@ -2644,16 +2722,6 @@
         }
       }
     },
-    "Open the Library" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリを開く"
-          }
-        }
-      }
-    },
     "Order" : {
       "localizations" : {
         "ja" : {
@@ -2702,6 +2770,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再生"
+          }
+        }
+      }
+    },
+    "Play what you like from your own library.\nSaved tracks play offline too." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のライブラリから好きな曲を再生。\n保存した曲はオフラインでも聴けます。"
           }
         }
       }
@@ -3010,22 +3088,22 @@
         }
       }
     },
+    "Replace\nLibrary?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを\n置き換えますか？"
+          }
+        }
+      }
+    },
     "Replace Library?" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ライブラリを置き換えますか？"
-          }
-        }
-      }
-    },
-    "Replace the library shown on this device with \"%@\" at %@?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この端末に表示するライブラリを、%2$@ の「%1$@」に置き換えますか？"
           }
         }
       }
@@ -3217,6 +3295,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QRコードを読み取る"
+          }
+        }
+      }
+    },
+    "Scan the QR code of the device that manages your music, or enter the host address." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽を管理している端末のQRコードを読み取るか、ホストのアドレスを入力してください。"
           }
         }
       }
@@ -3823,16 +3911,6 @@
         }
       }
     },
-    "These steps apply if a device is already sharing music." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すでに音楽を共有している端末がある場合の手順です。"
-          }
-        }
-      }
-    },
     "This Mac" : {
       "localizations" : {
         "ja" : {
@@ -3995,6 +4073,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このMacのキーチェーンから接続情報を削除します。取り込んだ音源は残ります。"
+          }
+        }
+      }
+    },
+    "This replaces the library shown on this %@ with \"%@\"." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@に表示するライブラリを「%2$@」に置き換えます。"
           }
         }
       }
@@ -4323,12 +4411,12 @@
         }
       }
     },
-    "Your original files are never moved or copied." : {
+    "Your music,\non this %@ too." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "元のファイルは移動もコピーもしません。"
+            "value" : "いつもの音楽を、\nこの%@でも。"
           }
         }
       }

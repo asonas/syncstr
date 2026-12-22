@@ -240,7 +240,7 @@ struct LibraryCheck {
         let localAlbum = library.albums[0]
         library.startAlbum(localAlbum.tracks)
         try await wait("Folder track did not play") { library.playing && library.position > 0 }
-        try require(library.controlsFolderAlbum(localAlbum.tracks))
+        try require(library.controlsAlbum(localAlbum.tracks))
         let localPlayer = mediaPlayers.last!
         let asset = localPlayer.currentItem?.asset as? AVURLAsset
         try require(asset?.url.resolvingSymlinksInPath() == original.resolvingSymlinksInPath())

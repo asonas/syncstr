@@ -388,7 +388,6 @@ struct PlaybackDiagnosticList: View {
                                 Text(verbatim: Self.started(trace) + Self.fieldSeparator)
                                 Text(Self.outcome(trace.outcome))
                                     .foregroundStyle(trace.outcome == "failed" ? Color.red : .secondary)
-                                Text(verbatim: Self.fieldSeparator + trace.lastStage)
                             }
                             .font(.callout).foregroundStyle(.secondary)
                             if !trace.isComplete(persistenceFailed: persistenceFailed) {
@@ -403,6 +402,11 @@ struct PlaybackDiagnosticList: View {
                             .accessibilityLabel("Copy diagnostic log for \(trace.title)")
                     }
                 }
+            } header: {
+#if os(macOS)
+                // On iOS the navigation title already names the page.
+                Text("Playback Diagnostics")
+#endif
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     if persistenceFailed { Text("Couldn't save the diagnostic log. Only some records may be available to copy.") }

@@ -25,7 +25,7 @@ struct SavedMusicSettingsSection: View {
                                                        set: library.transfer.setAutomaticCellular))
 #endif
             LabeledContent("Used", value: ByteCountFormatter.string(fromByteCount: saved.bytes, countStyle: .decimal))
-            Button("Delete All Saved Music", role: .destructive) { confirming = true }
+            Button(Self.deleteAllTitle, role: .destructive) { confirming = true }
                 .disabled(!hasAnythingToDelete)
                 .alert("Delete All Saved Music?", isPresented: $confirming) {
                     Button("Cancel", role: .cancel) {}
@@ -38,6 +38,12 @@ struct SavedMusicSettingsSection: View {
         }
         .task { await library.transfer.refreshSavedAudio() }
     }
+
+#if os(macOS)
+    private static let deleteAllTitle: LocalizedStringKey = "Delete All Saved Music…"
+#else
+    private static let deleteAllTitle: LocalizedStringKey = "Delete All Saved Music"
+#endif
 }
 
 struct PlaybackCacheSettingsSection: View {
@@ -50,9 +56,9 @@ struct PlaybackCacheSettingsSection: View {
             LabeledContent("Limit") {
                 HStack {
                     Text(verbatim: "\(cache.limitGB) GB")
-                    Stepper("Limit", value: Binding(
+                    let limit = Binding(
                         get: { cache.limitGB },
-                        set: { value in
+                        set: { (value: Int) in
                             do {
                                 try cache.setLimit(value) { error in
                                     library.message = String(localized: "Couldn't clean up the cache. \(error.localizedDescription)")
@@ -61,7 +67,19 @@ struct PlaybackCacheSettingsSection: View {
                                 Task { await cache.maintenance?.value; library.objectWillChange.send() }
                             } catch { library.message = String(localized: "Couldn't change the cache size. \(error.localizedDescription)") }
                         }
-                    ), in: 1...1000).labelsHidden()
+                    )
+#if os(macOS)
+                    // The Elyx settings design draws the stepper as a horizontal − | + pair.
+                    ControlGroup {
+                        Button { limit.wrappedValue -= 1 } label: { Image(systemName: "minus") }
+                            .disabled(cache.limitGB <= 1).accessibilityLabel("Decrease Limit")
+                        Button { limit.wrappedValue += 1 } label: { Image(systemName: "plus") }
+                            .disabled(cache.limitGB >= 1000).accessibilityLabel("Increase Limit")
+                    }
+                    .controlGroupStyle(.navigation).fixedSize()
+#else
+                    Stepper("Limit", value: limit, in: 1...1000).labelsHidden()
+#endif
                 }
             }
             LabeledContent("Used", value: ByteCountFormatter.string(fromByteCount: cache.usedBytes, countStyle: .decimal))
@@ -81,9 +99,25 @@ struct PlaybackCacheSettingsSection: View {
 struct SupportLinks: View {
     var body: some View {
         Section {
-            Link("Support & Contact", destination: URL(string: "https://ason.as/syncstr/support/")!)
-            Link("Privacy Policy", destination: URL(string: "https://ason.as/syncstr/toc/")!)
+            link("Support & Contact", URL(string: "https://ason.as/syncstr/support/")!)
+            link("Privacy Policy", URL(string: "https://ason.as/syncstr/toc/")!)
         }
+    }
+
+    @ViewBuilder
+    private func link(_ title: LocalizedStringKey, _ destination: URL) -> some View {
+#if os(macOS)
+        Link(destination: destination) {
+            HStack {
+                Text(title)
+                Spacer()
+                Image(systemName: "arrow.up.right").accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+#else
+        Link(title, destination: destination)
+#endif
     }
 }
 
