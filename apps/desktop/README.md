@@ -110,7 +110,7 @@ cargo +1.99.1 run --locked
 ```
 
 The package uses edition 2024 and requires Rust 1.99 or newer. CI pins Rust 1.99.1
-and builds/tests on `xcode-27` and `windows-2025`; Windows also runs Clippy.
+and builds/tests on `macos-26` and `windows-2025`; Windows also runs Clippy.
 
 Do not build or fetch dependencies on the resource-constrained implementation
 machine. In particular, do not run Cargo build, check, test, fetch, or lockfile
