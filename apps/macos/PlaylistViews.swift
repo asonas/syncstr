@@ -158,7 +158,11 @@ struct PlaylistDetail: View {
                     Image(systemName: "shuffle").frame(width: 44, height: 44)
                 }.buttonStyle(.plain).accessibilityLabel("Shuffle Play")
                 Button { library.startAlbum(playable.map(\.track)) } label: {
-                    Label { Text("Play").lineLimit(1).minimumScaleFactor(0.5) } icon: { Image("regen-filled-play").renderingMode(.template) }
+                    // A label in a list reserves a wide icon column at large text sizes.
+                    HStack(spacing: 8) {
+                        Image("regen-filled-play").renderingMode(.template).accessibilityHidden(true)
+                        Text("Play").lineLimit(1).minimumScaleFactor(0.5)
+                    }
                         .foregroundStyle(unavailable ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white))
                         .frame(maxWidth: .infinity, minHeight: 32)
                 }.buttonStyle(.borderedProminent).tint(AppearanceColors.action)
