@@ -35,6 +35,9 @@ struct HostConnectionView: View {
 #if os(iOS)
     @State private var scanning = false
     @State private var cameraDenied = false
+    // Phone landscape has too little height for the decoration above the content.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var short: Bool { verticalSizeClass == .compact }
 #else
     @State private var showingHelp = false
     @FocusState private var editingAddress: Bool
@@ -197,25 +200,35 @@ struct HostConnectionView: View {
     }
 
     private func entry(error: String? = nil) -> some View {
+        ScrollViewReader { proxy in
+            entryForm(error: error)
+                // Each failure shows a new form, so this runs once per failure.
+                .task(id: error) { if error != nil { proxy.scrollTo("host-error", anchor: .bottom) } }
+        }
+    }
+
+    private func entryForm(error: String?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Connect to Host").font(.title.bold()).accessibilityAddTraits(.isHeader)
                 Text("Scan the QR code of the device that manages your music, or enter the host address.")
                     .font(.callout).foregroundStyle(PhoneStyle.secondary)
                     .padding(.top, 12)
-                HStack(spacing: 0) {
-                    setupTile("setup-server", size: 42)
-                    Spacer()
-                    HStack(spacing: 12) {
-                        ForEach(0..<3, id: \.self) { _ in Circle().fill(PhoneStyle.signal).frame(width: 6, height: 6) }
+                if !short {
+                    HStack(spacing: 0) {
+                        setupTile("setup-server", size: 42)
+                        Spacer()
+                        HStack(spacing: 12) {
+                            ForEach(0..<3, id: \.self) { _ in Circle().fill(PhoneStyle.signal).frame(width: 6, height: 6) }
+                        }
+                        Spacer()
+                        setupTile("setup-phone", size: 48)
                     }
-                    Spacer()
-                    setupTile("setup-phone", size: 48)
+                    .frame(width: 246)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 48)
+                    .accessibilityHidden(true)
                 }
-                .frame(width: 246)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 48)
-                .accessibilityHidden(true)
                 if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                     Button {
                         Task {
@@ -225,13 +238,13 @@ struct HostConnectionView: View {
                     } label: {
                         setupButtonLabel("Scan QR Code", primary: false)
                     }
-                    .padding(.top, 48)
+                    .padding(.top, short ? 20 : 48)
                 }
                 if cameraDenied || AVCaptureDevice.authorizationStatus(for: .video) == .denied {
                     Text("Enter the address, or allow camera access in Settings.")
                         .font(.footnote).foregroundStyle(PhoneStyle.secondary).padding(.top, 8)
                 }
-                Text("Host Address").font(.subheadline).padding(.top, 48)
+                Text("Host Address").font(.subheadline).padding(.top, short ? 20 : 48)
                 TextField("Host Address", text: $address, prompt: Text(verbatim: "music.example.ts.net"))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -243,7 +256,7 @@ struct HostConnectionView: View {
                     .background(PhoneStyle.carbon, in: RoundedRectangle(cornerRadius: 14))
                     .padding(.top, 12)
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(.red).padding(.top, 8)
+                    Text(error).font(.footnote).foregroundStyle(.red).padding(.top, 8).id("host-error")
                 }
                 Text("If you use Tailscale, turn it on for this \(UIDevice.current.localizedModel) too.")
                     .font(.footnote).foregroundStyle(PhoneStyle.secondary)
@@ -273,15 +286,17 @@ struct HostConnectionView: View {
     private func confirmation(_ host: HostAddress, info: HostLibraryInfo, replacing: Bool) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                RegenIcon(name: "circle-check", size: 60).foregroundStyle(PhoneStyle.signal)
-                    .frame(width: 100, height: 100)
-                    .background(PhoneStyle.carbon, in: Circle())
-                    .accessibilityHidden(true)
-                    .padding(.top, 72)
+                if !short {
+                    RegenIcon(name: "circle-check", size: 60).foregroundStyle(PhoneStyle.signal)
+                        .frame(width: 100, height: 100)
+                        .background(PhoneStyle.carbon, in: Circle())
+                        .accessibilityHidden(true)
+                        .padding(.top, 72)
+                }
                 (replacing ? Text("Replace\nLibrary?") : Text("Connect to\nThis Library?"))
                     .font(.title.bold()).multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.top, 40)
+                    .padding(.top, short ? 0 : 40)
                 HStack(spacing: 16) {
                     RegenIcon(name: "layers", size: 26).foregroundStyle(.white)
                         .frame(width: 48, height: 48)
@@ -297,7 +312,7 @@ struct HostConnectionView: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
                 .background(PhoneStyle.carbon, in: RoundedRectangle(cornerRadius: 18))
                 .accessibilityElement(children: .combine)
-                .padding(.top, 32)
+                .padding(.top, short ? 16 : 32)
                 (replacing ? Text("This replaces the library shown on this \(UIDevice.current.localizedModel) with \"\(info.name)\".")
                      : Text("Check the name and address.\nTracks and playlists load after you connect."))
                     .font(.subheadline).foregroundStyle(PhoneStyle.secondary)
@@ -310,7 +325,8 @@ struct HostConnectionView: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 16) {
+            let layout = short ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 16))
+            layout {
                 if replacing {
                     Button(role: .destructive) { confirm(replacing: true) } label: {
                         Text("Replace").font(.headline).foregroundStyle(.white)

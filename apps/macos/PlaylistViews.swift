@@ -148,7 +148,8 @@ struct PlaylistDetail: View {
     }
 
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let unavailable = playable.isEmpty || library.playlistConflicts.contains(document.id)
+        return VStack(alignment: .leading, spacing: 16) {
             Text(document.name).font(.title2.bold())
             Text("\(document.items.count) tracks · \(playable.count) playable").font(.caption).foregroundStyle(.secondary)
             if document.kind == "snapshot" { Text("A snapshot of the tracks at import time. Automatic updates from rules aren't supported.").font(.caption).foregroundStyle(.secondary) }
@@ -157,13 +158,15 @@ struct PlaylistDetail: View {
                     Image(systemName: "shuffle").frame(width: 44, height: 44)
                 }.buttonStyle(.plain).accessibilityLabel("Shuffle Play")
                 Button { library.startAlbum(playable.map(\.track)) } label: {
-                    Label { Text("Play") } icon: { Image("regen-filled-play").renderingMode(.template) }.frame(maxWidth: .infinity, minHeight: 32)
-                }.buttonStyle(.borderedProminent)
+                    Label { Text("Play").lineLimit(1).minimumScaleFactor(0.5) } icon: { Image("regen-filled-play").renderingMode(.template) }
+                        .foregroundStyle(unavailable ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white))
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }.buttonStyle(.borderedProminent).tint(AppearanceColors.action)
                 if library.showsOfflineSaveControls {
                     OfflineSaveControls(library: library, tracks: playable.map(\.track), scope: "playlist:" + document.id, iconOnly: true).frame(width: 44)
                 }
             }
-            .disabled(playable.isEmpty || library.playlistConflicts.contains(document.id))
+            .disabled(unavailable)
         }
     }
 

@@ -55,7 +55,9 @@ struct PhoneAlbumBrowser: View {
             if let returnQuery { query = returnQuery }
             returnQuery = nil
             if let openedID {
-                scrollPosition.scrollTo(id: openedID, anchor: .center)
+                // Center only vertically. Before the iPad split view settles,
+                // centering both ways also moves the grid sideways.
+                scrollPosition.scrollTo(id: openedID, anchor: UnitPoint(x: 0, y: 0.5))
                 self.openedID = nil
             }
         }
