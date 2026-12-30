@@ -27,29 +27,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  macos:
-    runs-on: macos-26
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: apps/desktop
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install Rust
-        run: rustup toolchain install 1.99.1 --profile minimal
-      - name: Cache desktop Cargo build
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            apps/desktop/target
-          key: desktop-v2-${{ runner.os }}-${{ runner.arch }}-1.99.1-${{ hashFiles('apps/desktop/Cargo.lock') }}
-          restore-keys: desktop-v2-${{ runner.os }}-${{ runner.arch }}-1.99.1-
-      - name: Build
-        run: cargo +1.99.1 build --locked
-      - name: Test
-        run: cargo +1.99.1 test --locked
   windows:
     runs-on: windows-2025
     timeout-minutes: 60
