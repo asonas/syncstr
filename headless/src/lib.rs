@@ -50,3 +50,5 @@ pub mod shared_audio_net;
 pub mod playlists;
 #[cfg(feature = "p2p")]
 pub mod playlist_sync;
+#[cfg(feature = "p2p")]
+pub(crate) mod source_identity;

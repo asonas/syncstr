@@ -126,6 +126,8 @@ The first version has no route for the changes since a marker, because the store
 
 `playlists` lists `Document` objects as `headless/src/playlists.rs` defines them, without the signed envelope. `conflictedPlaylists` lists the IDs with competing heads. An item refers to a track by `trackId` and `sha256`. One marker covers tracks and playlists together, so a device or a mirror never holds them from two different states.
 
+When building the catalog, the host links unresolved rows that the migration can identify by source ID, never by title or audio hash. Existing references are kept, and conflicted playlists are left unchanged. The signed record is not changed, so a reader that needs the stored reference must read the record rather than take it from the catalog.
+
 ### Audio by content hash, with ranges
 
 `GET /api/v1/audio/{sha256}` returns one audio file, 200 for the whole file and 206 for a range. The host serves every audio file it holds and has verified, whether or not the catalog it serves names it yet, because a caller may know a newer catalog than the host it asks. Files that exist only in a held copy are never served. An unknown hash gets 404.
