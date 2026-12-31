@@ -225,9 +225,8 @@ pub(crate) fn link_migrated_tracks<'a>(
             ) else {
                 continue;
             };
-            let canonical = organization.canonical_track(&id);
-            if let Some(hash) = tracks.get(canonical.as_str()) {
-                item.track_id = Some(canonical);
+            if let Some(hash) = tracks.get(id.as_str()) {
+                item.track_id = Some(id);
                 item.sha256 = Some((*hash).to_owned());
             }
         }

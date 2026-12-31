@@ -1073,6 +1073,21 @@ async fn catalog_links_playlist_rows_to_migrated_tracks_without_changing_records
     let c = "b894f39e-0eca-5046-bfdc-a1aa5b701e9a";
     let first = migrate(&host, a, b"audio A").await?;
     let second = migrate(&host, b, b"audio B").await?;
+    let e = "fbb75871-ea46-5fc2-96be-9e0f6b2d1d16";
+    let stored = host.store.catalog().await?.organization;
+    let mut registration = stored.tracks.into_iter().find(|t| t.id == a).unwrap();
+    registration.id = e.into();
+    host.store
+        .merge_organization(syncstr_headless::organization::Organization {
+            albums: stored.albums,
+            tracks: vec![registration],
+            ..Default::default()
+        })
+        .await?;
+    assert_eq!(
+        host.store.catalog().await?.organization.canonical_track(e),
+        a
+    );
     let folder = json!({"id":"0123456789ABCDEF:folder","sourceLibrary":"0123456789ABCDEF",
         "sourcePlaylist":"folder","sourceFingerprint":"a".repeat(64),"name":"Fixture folder",
         "kind":"folder","parent":null,"definition":{},"items":[]});
@@ -1083,6 +1098,7 @@ async fn catalog_links_playlist_rows_to_migrated_tracks_without_changing_records
         "00000000000000A1",
         "17",
         "00000000000000C3",
+        "00000000000000E5",
     ]
     .into_iter()
     .enumerate()
@@ -1128,6 +1144,7 @@ async fn catalog_links_playlist_rows_to_migrated_tracks_without_changing_records
     );
     let again: Value = host.get("catalog").send().await?.json().await?;
     assert_eq!(again["marker"], catalog["marker"]);
+    assert_eq!(again["playlists"], expected);
     assert_eq!(
         host.get("catalog")
             .header(header::IF_NONE_MATCH, &etag)
@@ -1175,6 +1192,8 @@ async fn catalog_links_playlist_rows_to_migrated_tracks_without_changing_records
     );
     assert_eq!(conflict["playlists"][1]["items"][0]["trackId"], Value::Null);
     assert_eq!(conflict["playlists"][1]["items"][0]["sha256"], Value::Null);
+    assert_eq!(conflict["playlists"][1]["items"][6]["trackId"], Value::Null);
+    assert_eq!(conflict["playlists"][1]["items"][6]["sha256"], Value::Null);
     Ok(())
 }
 
