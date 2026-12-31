@@ -1027,6 +1027,159 @@ async fn errors_cover_unknown_routes_resources_and_methods() -> anyhow::Result<(
 
 #[cfg(feature = "p2p")]
 #[tokio::test]
+async fn catalog_links_playlist_rows_to_migrated_tracks_without_changing_records()
+-> anyhow::Result<()> {
+    async fn migrate(host: &Host, id: &str, bytes: &[u8]) -> anyhow::Result<Entry> {
+        let mut entry: Entry =
+            serde_json::from_slice(include_bytes!("../fixtures/local-entry.json"))?;
+        entry.track.id = id.into();
+        entry.track.size = bytes.len() as u64;
+        entry.sha256 = hex::encode(Sha256::digest(bytes));
+        let mut organization = syncstr_headless::organization::Organization::default();
+        organization.import(&entry);
+        assert!(organization.tracks.iter().any(|track| track.id == id));
+        let mut file = host.store.stage().await?;
+        file.write_all(bytes)?;
+        let saved = host
+            .store
+            .commit_organized(entry, file, false, Some(organization))
+            .await?;
+        assert_ne!(saved.track.id, id);
+        assert_eq!(uuid::Uuid::parse_str(&saved.track.id)?.get_version_num(), 4);
+        assert_eq!(
+            host.store
+                .catalog()
+                .await?
+                .organization
+                .canonical_track(&saved.track.id),
+            id
+        );
+        Ok(saved)
+    }
+    fn records(host: &Host) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
+        let db = rusqlite::Connection::open(host.root.path().join("node.sqlite"))?;
+        let mut statement = db.prepare("SELECT id, payload FROM playlist_records ORDER BY id")?;
+        Ok(statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?)
+    }
+    let host = Host::start().await?;
+    let key = host.root.path().join("key");
+    syncstr_headless::peer::Identity::initialize(&key)?;
+    let signer = syncstr_headless::peer::Identity::open(&key)?;
+    let cluster = host.store.create_cluster(signer.id().to_string()).await?.id;
+    let a = "2fef9fc8-fedb-5a40-8af2-2243918d2af9";
+    let b = "6988c811-5320-5ac7-a3a2-53709e442284";
+    let c = "b894f39e-0eca-5046-bfdc-a1aa5b701e9a";
+    let first = migrate(&host, a, b"audio A").await?;
+    let second = migrate(&host, b, b"audio B").await?;
+    let folder = json!({"id":"0123456789ABCDEF:folder","sourceLibrary":"0123456789ABCDEF",
+        "sourcePlaylist":"folder","sourceFingerprint":"a".repeat(64),"name":"Fixture folder",
+        "kind":"folder","parent":null,"definition":{},"items":[]});
+    let items: Vec<_> = [
+        "00000000000000A1",
+        "00000000000000A1",
+        "00000000000000D4",
+        "00000000000000A1",
+        "17",
+        "00000000000000C3",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, source)| {
+        json!({"id":format!("row-{index}"),"sourceTrack":source,"title":first.track.title,
+                "artist":first.track.artist,"album":null,
+                "trackId":if index == 1 { Some(b) } else { None },
+                "sha256":if index == 1 { Some(second.sha256.as_str()) } else { None }})
+    })
+    .collect();
+    let playlist = json!({"id":"0123456789ABCDEF:mix","sourceLibrary":"0123456789ABCDEF",
+        "sourcePlaylist":"mix","sourceFingerprint":"b".repeat(64),"name":"Fixture mix",
+        "kind":"snapshot","parent":folder["id"],"definition":{"rule":"fixture"},"items":items});
+    host.store
+        .import_playlists(
+            &signer,
+            cluster,
+            vec![
+                serde_json::from_value(folder.clone())?,
+                serde_json::from_value(playlist.clone())?,
+            ],
+        )
+        .await?;
+    let raw = records(&host)?;
+    let mut expected = json!([folder, playlist]);
+    for index in [0, 3] {
+        expected[1]["items"][index]["trackId"] = json!(a);
+        expected[1]["items"][index]["sha256"] = json!(first.sha256);
+    }
+    let response = host.get("catalog").send().await?.error_for_status()?;
+    let etag = response.headers()[header::ETAG].to_str()?.to_owned();
+    let catalog: Value = response.json().await?;
+    assert_eq!(catalog["playlists"], expected);
+    assert_eq!(
+        host.get(&format!("audio/{}", first.sha256))
+            .send()
+            .await?
+            .error_for_status()?
+            .bytes()
+            .await?
+            .as_ref(),
+        b"audio A"
+    );
+    let again: Value = host.get("catalog").send().await?.json().await?;
+    assert_eq!(again["marker"], catalog["marker"]);
+    assert_eq!(
+        host.get("catalog")
+            .header(header::IF_NONE_MATCH, &etag)
+            .send()
+            .await?
+            .status(),
+        304
+    );
+    assert_eq!(records(&host)?, raw);
+    let root = tempfile::tempdir()?;
+    std::fs::copy(
+        host.root.path().join("node.sqlite"),
+        root.path().join("node.sqlite"),
+    )?;
+    let host = Host::open(root).await?;
+    let reopened: Value = host.get("catalog").send().await?.json().await?;
+    assert_eq!(reopened["marker"], catalog["marker"]);
+    assert_eq!(reopened["playlists"], expected);
+    assert_eq!(records(&host)?, raw);
+    let third = migrate(&host, c, b"audio C").await?;
+    expected[1]["items"][5]["trackId"] = json!(c);
+    expected[1]["items"][5]["sha256"] = json!(third.sha256);
+    let updated: Value = host.get("catalog").send().await?.json().await?;
+    assert_ne!(updated["marker"], catalog["marker"]);
+    assert_eq!(updated["playlists"], expected);
+    assert_eq!(records(&host)?, raw);
+
+    let mut concurrent = host
+        .store
+        .playlist_records()
+        .await?
+        .into_iter()
+        .find(|record| record.payload.contains("Fixture mix"))
+        .unwrap();
+    concurrent.payload = concurrent.payload.replace("Fixture mix", "Concurrent mix");
+    concurrent.signature = hex::encode(signer.sign(concurrent.payload.as_bytes()));
+    concurrent.id = hex::encode(Sha256::digest(concurrent.payload.as_bytes()));
+    host.store
+        .receive_playlist(signer.id().to_string(), 1, concurrent)
+        .await?;
+    let conflict: Value = host.get("catalog").send().await?.json().await?;
+    assert_eq!(
+        conflict["conflictedPlaylists"],
+        json!(["0123456789ABCDEF:mix"])
+    );
+    assert_eq!(conflict["playlists"][1]["items"][0]["trackId"], Value::Null);
+    assert_eq!(conflict["playlists"][1]["items"][0]["sha256"], Value::Null);
+    Ok(())
+}
+
+#[cfg(feature = "p2p")]
+#[tokio::test]
 async fn catalog_projects_signed_playlists_and_reports_broken_records() -> anyhow::Result<()> {
     let host = Host::start().await?;
     let key = host.root.path().join("key");

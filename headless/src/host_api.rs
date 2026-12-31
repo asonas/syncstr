@@ -237,7 +237,15 @@ impl SnapshotRows {
             let mut playlists = playlists;
             if let Some(proof) = self.proof {
                 let records = crate::store::decode_rows(self.playlist_records)?;
-                for (id, snapshot) in crate::playlists::project(&records, &proof.decode()?)? {
+                let mut snapshots = crate::playlists::project(&records, &proof.decode()?)?;
+                crate::playlists::link_migrated_tracks(
+                    &mut snapshots,
+                    &organization,
+                    entries
+                        .iter()
+                        .map(|entry| (entry.track.id.as_str(), entry.sha256.as_str())),
+                );
+                for (id, snapshot) in snapshots {
                     if snapshot.conflicted {
                         playlists.conflicted_playlists.push(id);
                     }

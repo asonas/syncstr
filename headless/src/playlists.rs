@@ -196,6 +196,44 @@ pub struct Snapshot {
     pub conflicted: bool,
 }
 
+/// Fills rows without a reference in the served copy only, so signed records stay as imported.
+pub(crate) fn link_migrated_tracks<'a>(
+    snapshots: &mut std::collections::BTreeMap<String, crate::playlists::Snapshot>,
+    organization: &crate::organization::Organization,
+    entries: impl Iterator<Item = (&'a str, &'a str)>,
+) {
+    let audio: std::collections::HashSet<_> = entries
+        .map(|(id, hash)| (organization.canonical_track(id), hash))
+        .collect();
+    let tracks: std::collections::HashMap<_, _> = organization
+        .tracks
+        .iter()
+        .filter(|track| audio.contains(&(track.id.clone(), track.sha256.as_str())))
+        .map(|track| (track.id.as_str(), track.sha256.as_str()))
+        .collect();
+    for snapshot in snapshots
+        .values_mut()
+        .filter(|snapshot| !snapshot.conflicted)
+    {
+        for item in &mut snapshot.document.items {
+            if item.track_id.is_some() || item.sha256.is_some() {
+                continue;
+            }
+            let Some(id) = crate::source_identity::migrated_track(
+                &snapshot.document.source_library,
+                &item.source_track,
+            ) else {
+                continue;
+            };
+            let canonical = organization.canonical_track(&id);
+            if let Some(hash) = tracks.get(canonical.as_str()) {
+                item.track_id = Some(canonical);
+                item.sha256 = Some((*hash).to_owned());
+            }
+        }
+    }
+}
+
 pub fn project(
     records: &[crate::playlists::Signed],
     proof: &crate::enrollment::Proof,
