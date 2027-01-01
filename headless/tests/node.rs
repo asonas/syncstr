@@ -341,6 +341,43 @@ async fn failed_database_commit_can_retry_and_only_one_process_owns_the_director
 }
 
 #[tokio::test]
+async fn failed_audio_placement_adds_no_track_and_can_retry() {
+    let (root, data, identity) = crate::directories();
+    let node = crate::Node::start(&data, &identity).await;
+    let audio = std::fs::read(crate::fixture("mp3")).unwrap();
+    let path = node.store.as_ref().unwrap().path(&crate::entry(&audio));
+    // Moving a file onto a directory fails on every platform and for every user,
+    // including root.
+    std::fs::create_dir(&path).unwrap();
+    let before = node.client().catalog().await.unwrap();
+    assert!(
+        node.client()
+            .upload(&crate::fixture("mp3"), None, None, None)
+            .await
+            .is_err()
+    );
+    assert_eq!(node.client().catalog().await.unwrap(), before);
+    assert_eq!(std::fs::read_dir(data.join("staging")).unwrap().count(), 0);
+    std::fs::remove_dir(&path).unwrap();
+    let saved = node
+        .client()
+        .upload(&crate::fixture("mp3"), None, None, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        node.client().catalog().await.unwrap().entries,
+        vec![saved.clone()]
+    );
+    let output = root.path().join("received.mp3");
+    node.client()
+        .download(&saved.track.id, &output)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(output).unwrap(), audio);
+    node.close().await;
+}
+
+#[tokio::test]
 async fn corrupt_download_is_never_published_and_untrusted_tls_is_rejected() {
     let (root, data, identity) = crate::directories();
     let node = crate::Node::start(&data, &identity).await;
