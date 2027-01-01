@@ -1199,8 +1199,9 @@ private struct MacTrackRow: View {
                request.state != .complete && !library.hasManagedCopy(track) {
                 Group {
                     if compact {
+                        // MacIcon hides itself from VoiceOver, which would drop the label.
                         MacIcon([.failed, .cancelled].contains(request.state) ? "circle-alert" : "cloud-download", size: 16)
-                            .accessibilityLabel(stateLabel(request.state))
+                            .accessibilityHidden(false).accessibilityLabel(stateLabel(request.state))
                     } else {
                         Text(stateLabel(request.state))
                     }
@@ -1208,7 +1209,8 @@ private struct MacTrackRow: View {
                     .syncstrHelp(request.trackFailures[track.id] ?? String(localized: "You can cancel or retry from the save actions."), detail: true)
             } else if library.localFiles[track.id] != nil {
                 if showsCover || compact {
-                    MacIcon("circle-check", size: 16).accessibilityLabel("Saved").syncstrHelp(String(localized: "Saved"))
+                    MacIcon("circle-check", size: 16).accessibilityHidden(false).accessibilityLabel("Saved")
+                        .syncstrHelp(String(localized: "Saved"))
                 } else {
                     Text("Saved")
                 }
