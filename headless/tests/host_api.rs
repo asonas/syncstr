@@ -500,6 +500,42 @@ async fn v4_upload_publishes_embedded_artwork_alongside_an_existing_folder_candi
     Ok(())
 }
 
+#[tokio::test]
+async fn adding_a_track_keeps_the_chosen_cover_and_the_hidden_album() -> anyhow::Result<()> {
+    let host = Host::start().await?;
+    let mut organization: syncstr_headless::organization::Organization =
+        serde_json::from_slice(include_bytes!("../fixtures/album-organization.json"))?;
+    organization
+        .albums
+        .push(syncstr_headless::organization::Album {
+            id: "album-b".into(),
+            title: "Another album".into(),
+            releases: vec![],
+        });
+    organization.set_hidden("album-b", true)?;
+    host.store.merge_organization(organization).await?;
+    let red = include_bytes!("../fixtures/red.jpg");
+    let id = hex::encode(Sha256::digest(red));
+    assert_eq!(
+        host.store
+            .choose_album_artwork("album-a".into(), Some(red.to_vec()))
+            .await?,
+        Some(true)
+    );
+    let before = host.store.catalog().await?.organization;
+    let entry: Entry = serde_json::from_slice(include_bytes!("../fixtures/local-entry.json"))?;
+    let saved = v4_upload(&host, &entry).await?;
+    let after = host.store.catalog().await?.organization;
+    assert!(after.tracks.iter().any(|track| track.id == saved.track.id));
+    assert_eq!(after.choices, before.choices);
+    assert!(after.is_hidden("album-b"));
+    assert!(after.choices.iter().any(|choice| choice.kind == "artwork"
+        && choice.subject == "album-a"
+        && choice.value.as_deref() == Some(id.as_str())));
+    assert_eq!(after.artwork.unwrap().assets[&id], red.as_slice());
+    Ok(())
+}
+
 #[cfg(feature = "p2p")]
 #[tokio::test]
 async fn peer_projection_publishes_image_bytes_only_on_the_artwork_route() -> anyhow::Result<()> {
