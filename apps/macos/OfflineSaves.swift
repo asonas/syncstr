@@ -878,7 +878,12 @@ struct OfflineSaveControls: View {
 #endif
                 .contentShape(Rectangle())
             }
+#if os(macOS)
+            // A borderless menu draws its icon in black, which dark mode hides.
+            .menuStyle(.button).buttonStyle(.plain)
+#else
             .menuStyle(.borderlessButton)
+#endif
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel(compact ? String(localized: "Save options for \(tracks.first?.title ?? "")") : String(localized: "Album save options"))

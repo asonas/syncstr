@@ -181,6 +181,8 @@ struct BandcampView: View {
             .frame(minHeight: 40)
 #else
             .frame(minHeight: 48)
+            // Larger icons would overlap in their fixed 44-point targets.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
 #endif
             Divider()
             if browser.failed {
@@ -227,6 +229,8 @@ struct BandcampView: View {
             } actions: {
                 Button("Find Releases") { section = .discover }
             }
+            // Fill the sheet, so the section bar stays at its top.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List(wishlist.links, id: \.self) { page in
                 HStack(spacing: 16) {

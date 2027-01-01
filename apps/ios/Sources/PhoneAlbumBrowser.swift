@@ -10,6 +10,7 @@ struct PhoneAlbumBrowser: View {
     @State private var searching = false
     @State private var returnQuery: String?
     @State private var scrollPosition = ScrollPosition(idType: String.self)
+    @State private var hasSize = false
     @FocusState private var searchFocused: Bool
 
     private var albums: [Album] {
@@ -54,15 +55,24 @@ struct PhoneAlbumBrowser: View {
             guard path.isEmpty || path.last == .category(hidden ? .hidden : .albums) else { return }
             if let returnQuery { query = returnQuery }
             returnQuery = nil
-            if let openedID {
-                scrollPosition.scrollTo(id: openedID, anchor: .center)
-                self.openedID = nil
-            }
+            centerOpenedAlbum()
+        }
+        .onScrollGeometryChange(for: Bool.self) { $0.containerSize.height > 0 } action: { _, sized in
+            hasSize = sized
+            centerOpenedAlbum()
         }
         .onKeyPress(.escape) {
             searchFocused = false
             return .handled
         }
+    }
+
+    /// Settings and Search rebuild the iPad split view, whose grid appears before
+    /// it has a size. Scrolling at that point leaves the grid shifted sideways.
+    private func centerOpenedAlbum() {
+        guard hasSize, path.isEmpty || path.last == .category(hidden ? .hidden : .albums), let openedID else { return }
+        scrollPosition.scrollTo(id: openedID, anchor: .center)
+        self.openedID = nil
     }
 
     private func albumCard(_ album: Album) -> some View {
