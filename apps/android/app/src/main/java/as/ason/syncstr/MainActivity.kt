@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private var address = ""
     private var newest = false
     private var seek: SeekBar? = null
+    // A phone in landscape: put covers beside the text and trim the bars so the controls stay on screen.
+    private val short get() = resources.configuration.run { screenHeightDp < 480 && screenWidthDp >= 480 }
     private var time: TextView? = null
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -268,11 +270,11 @@ class MainActivity : Activity() {
         body.removeAllViews()
         val catalog = snapshot?.catalog
         val page = route.page
-        val title = row().apply { setPadding(dp(if (history.size > 1) 4 else 20), dp(8), dp(12), dp(6)) }
+        val title = row().apply { setPadding(dp(if (history.size > 1) 4 else 20), dp(if (short) 0 else 8), dp(12), dp(if (short) 0 else 6)) }
         if (history.size > 1) {
             title.addView(icon(R.drawable.ic_chevron_left, accent, R.string.back, ::back), dp(48), dp(48))
         }
-        title.addView(label(getString(page.title), if (history.size > 1) 21 else 28, bold = true), weight(dp(54)))
+        title.addView(label(getString(page.title), if (history.size > 1) 21 else 28, bold = true), weight(dp(if (short) 44 else 54)))
         if (page == Page.HOME) {
             title.addView(icon(R.drawable.ic_clock, accent, R.string.recent) { open(Page.RECENT) }, dp(48), dp(48))
         }
@@ -368,18 +370,21 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun empty(hint: Int = R.string.empty) = with(ui) {
-        body.addView(label(getString(hint), 15, muted).apply {
+    private fun notice(text: Int) = with(ui) {
+        label(getString(text), 15, muted).apply {
             gravity = Gravity.CENTER
             maxLines = 3
             setPadding(dp(20), dp(24), dp(20), dp(24))
-        }, MATCH, WRAP)
+        }
     }
+
+    private fun empty(text: Int = R.string.empty) = body.addView(notice(text), MATCH, WRAP)
 
     private fun <T> rows(items: List<T>, header: View? = null, hint: Int = R.string.empty, make: (T) -> View) {
         val view = ListView(this).apply {
             divider = null
             if (header != null) addHeaderView(header, null, false)
+            if (items.isEmpty() && header != null) addHeaderView(notice(hint), null, false)
             adapter = object : BaseAdapter() {
                 override fun getCount() = items.size
                 override fun getItem(position: Int) = items[position]
@@ -399,6 +404,9 @@ class MainActivity : Activity() {
         val size = dp((width - 40 - (columns - 1) * 16) / columns)
         rows(groups.chunked(columns), header) { chunk ->
             row().apply {
+                // Titles in different scripts have different heights; keep the covers level.
+                gravity = Gravity.TOP
+                isBaselineAligned = false
                 setPadding(dp(12), dp(6), dp(12), dp(12))
                 repeat(columns) { i ->
                     val group = chunk.getOrNull(i)
@@ -416,27 +424,40 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Adds a row with the cover on the left and returns the column on its right. */
+    private fun LinearLayout.coverBeside(track: MusicItem, size: Int): LinearLayout = with(ui) {
+        val info = column()
+        this@coverBeside.addView(row().apply {
+            addView(cover(track, dp(size)))
+            addView(info, weight().apply { marginStart = dp(20) })
+        }, MATCH, WRAP)
+        info
+    }
+
     private fun detail(name: String, items: List<MusicItem>, credit: String? = null, conflict: Boolean = false) = with(ui) {
         column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(12), dp(20), dp(16))
-            if (credit != null) addView(cover(items.first(), dp(210)))
-            addView(label(name, 23, bold = true).apply {
-                setPadding(0, dp(14), 0, dp(3))
-                gravity = Gravity.CENTER
-                maxLines = 3
+            setPadding(dp(20), dp(if (short) 4 else 12), dp(20), dp(16))
+            val beside = short && credit != null
+            val align = if (beside) Gravity.START else Gravity.CENTER
+            val info = if (beside) coverBeside(items.first(), 120) else this
+            if (credit != null && !beside) addView(cover(items.first(), dp(210)))
+            info.addView(label(name, 23, bold = true).apply {
+                setPadding(0, dp(if (beside) 0 else 14), 0, dp(3))
+                gravity = align
+                maxLines = if (beside) 1 else 3
             })
             if (credit != null) {
                 val artist = snapshot?.catalog?.artists?.find { it.title == credit }
-                addView(label(credit, 17, if (artist == null) muted else accent).apply {
-                    gravity = Gravity.CENTER
+                info.addView(label(credit, 17, if (artist == null) muted else accent).apply {
+                    gravity = align
                     if (artist != null) setOnClickListener { open(Page.ARTIST, artist.id) }
                 })
             }
-            addView(label(if (conflict) getString(R.string.conflict) else resources.getQuantityString(R.plurals.count, items.size, items.size), 14, muted)
-                .apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(14)); maxLines = 3 })
+            info.addView(label(if (conflict) getString(R.string.conflict) else resources.getQuantityString(R.plurals.count, items.size, items.size), 14, muted)
+                .apply { gravity = align; setPadding(0, dp(if (beside) 0 else 4), 0, dp(if (beside) 6 else 14)); maxLines = 3 })
             val available = items.filter { it.audio != null }
-            if (available.isNotEmpty()) addView(row().apply {
+            if (available.isNotEmpty()) info.addView(row().apply {
                 addView(action(if (credit != null) R.string.play else R.string.play_all, true) {
                     play(available, available.first())
                 }, weight())
@@ -632,11 +653,15 @@ class MainActivity : Activity() {
         val header = column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(22), dp(4), dp(22), dp(12))
-            addView(cover(current, dp((resources.configuration.screenWidthDp - 76).coerceIn(120, 300))))
-            addView(label(current.title, 22, bold = true).apply {
-                setPadding(0, dp(16), 0, dp(2)); maxLines = 2; gravity = Gravity.CENTER
+            val beside = short
+            val info = if (beside) coverBeside(current, 148) else this
+            if (!beside) addView(cover(current, dp((resources.configuration.screenWidthDp - 76).coerceIn(120, 300))))
+            info.addView(label(current.title, 22, bold = true).apply {
+                setPadding(0, dp(if (beside) 0 else 16), 0, dp(2))
+                maxLines = if (beside) 1 else 2
+                gravity = if (beside) Gravity.START else Gravity.CENTER
             })
-            addView(label(current.artist, 16, accent), WRAP, WRAP)
+            info.addView(label(current.artist, 16, accent), WRAP, WRAP)
             seek = SeekBar(this@MainActivity).apply {
                 contentDescription = getString(R.string.seek)
                 thumbTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -647,13 +672,14 @@ class MainActivity : Activity() {
                     override fun onStopTrackingTouch(bar: SeekBar) = player.seek(bar.progress)
                 })
             }
-            addView(seek, MATCH, dp(44))
+            info.addView(seek, MATCH, dp(if (beside) 36 else 44))
             time = label("", 13, muted)
-            addView(time, WRAP, WRAP)
-            addView(row().apply {
+            if (!beside) addView(time, WRAP, WRAP)
+            info.addView(row().apply {
                 addView(icon(R.drawable.ic_filled_skip_back, ink, R.string.previous) { player.step(-1) }, dp(54), dp(54))
-                addView(toggleIcon(player), dp(76), dp(76))
+                addView(toggleIcon(player), dp(if (beside) 54 else 76), dp(if (beside) 54 else 76))
                 addView(icon(R.drawable.ic_filled_skip_forward, ink, R.string.next) { player.step(1) }, dp(54), dp(54))
+                if (beside) addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
             }, WRAP, WRAP)
             val repeatLabel = when (queue.repeat) {
                 Repeat.OFF -> R.string.repeat_off
@@ -661,6 +687,7 @@ class MainActivity : Activity() {
                 Repeat.ONE -> R.string.repeat_one
             }
             addView(row().apply {
+                if (beside) setPadding(0, dp(8), 0, 0)
                 addView(action(R.string.shuffle, click = player::shuffle), weight())
                 addView(Space(this@MainActivity), dp(10), 1)
                 addView(action(repeatLabel, click = player::cycleRepeat), weight())
@@ -700,8 +727,9 @@ class MainActivity : Activity() {
                 }, weight())
                 addView(toggleIcon(player), dp(48), dp(48))
                 addView(icon(R.drawable.ic_filled_skip_forward, ink, R.string.next) { player.step(1) }, dp(48), dp(48))
+                minimumHeight = dp(56)
                 setOnClickListener { open(Page.PLAYER) }
-            }, MATCH, dp(56))
+            }, MATCH, WRAP)
             footer.addView(Space(this@MainActivity), 1, dp(6))
         }
         footer.addView(row().apply {
@@ -710,13 +738,16 @@ class MainActivity : Activity() {
             fun tab(page: Page, image: Int) {
                 val selected = history.first().page == page
                 val tint = if (selected) accent else muted
-                addView(column().apply {
+                addView((if (short) row() else column()).apply {
                     gravity = Gravity.CENTER
+                    minimumHeight = dp(if (short) 40 else 50)
                     if (selected) background = rounded(base, 28)
                     addView(icon(image, tint), dp(23), dp(23))
-                    addView(label(getString(page.title), 11, tint, selected), WRAP, WRAP)
+                    addView(label(getString(page.title), 11, tint, selected).apply {
+                        if (short) setPadding(dp(8), 0, 0, 0)
+                    }, WRAP, WRAP)
                     setOnClickListener { open(page, tab = true) }
-                }, weight(dp(50)))
+                }, weight())
             }
             tab(Page.HOME, R.drawable.ic_layers)
             tab(Page.SEARCH, R.drawable.ic_search)
