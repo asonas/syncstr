@@ -1,0 +1,548 @@
+{
+  "conflictedPlaylists": [],
+  "entries": [
+    {
+      "sha256": "e161da7a48b02dd5d8a073e832880e19efd30b3142c4d6224f4dfdf9ef6bdc28",
+      "track": {
+        "addedAt": 1798852712433,
+        "id": "4b5e32c7-ab9d-45aa-a58a-2c64d69807e9",
+        "size": 17,
+        "suffix": "wav",
+        "title": "Fixture song"
+      }
+    },
+    {
+      "importedAlbum": {
+        "albumArtist": "Fixture Ensemble",
+        "artist": "Fixture Artist",
+        "compilationValues": [
+          "1",
+          "true"
+        ],
+        "release": {
+          "source": "musicbrainz-release",
+          "value": "d8728360-6550-4f8a-a84b-108632bb41dc"
+        },
+        "tagValues": {
+          "MUSICBRAINZ_ALBUMID": [
+            "d8728360-6550-4f8a-a84b-108632bb41dc"
+          ]
+        },
+        "title": "Night Album"
+      },
+      "sha256": "d0f0717be12c2ab9f2a13d6d807bdec87e140de521c31b5a8f64f52212759b21",
+      "track": {
+        "addedAt": 1798852712387,
+        "album": "Night Album",
+        "albumId": "night-b",
+        "artist": "Fixture Artist",
+        "discNumber": 1,
+        "id": "52b49143-12b1-47ab-9611-aa46f9a0b8e9",
+        "size": 17,
+        "suffix": "wav",
+        "title": "Fixture song",
+        "track": 2
+      }
+    },
+    {
+      "importedAlbum": {
+        "albumArtist": "Fixture Ensemble",
+        "artist": "Fixture Artist",
+        "compilationValues": [
+          "1",
+          "true"
+        ],
+        "tagValues": {
+          "MUSICBRAINZ_ALBUMID": []
+        },
+        "title": "Hidden Album"
+      },
+      "sha256": "cc07333a5ac1ab4d0dc8fa83d4627bc46f39aa591f6474e0fdbd2581f41ff059",
+      "track": {
+        "addedAt": 1798852712450,
+        "album": "Hidden Album",
+        "albumId": "hidden",
+        "artist": "Fixture Artist",
+        "discNumber": 1,
+        "id": "881fb39b-ae26-4839-8ba0-364d06dc7e9a",
+        "size": 17,
+        "suffix": "wav",
+        "title": "Fixture song",
+        "track": 1
+      }
+    },
+    {
+      "importedAlbum": {
+        "albumArtist": "Fixture Ensemble",
+        "artist": "Fixture Artist",
+        "compilationValues": [
+          "1",
+          "true"
+        ],
+        "tagValues": {
+          "MUSICBRAINZ_ALBUMID": []
+        },
+        "title": "Two Discs"
+      },
+      "sha256": "05ae55cfe61eeefa00781950a3eaad0bb26756f2463044ec74fdcdb2ff2c896e",
+      "track": {
+        "addedAt": 1798852712418,
+        "album": "Two Discs",
+        "albumId": "discs-b",
+        "artist": "Fixture Artist",
+        "discNumber": 2,
+        "id": "937ea0e6-d691-4825-8c2c-82a6f82dd216",
+        "size": 17,
+        "suffix": "wav",
+        "title": "Fixture song",
+        "track": 1
+      }
+    },
+    {
+      "importedAlbum": {
+        "albumArtist": "Fixture Ensemble",
+        "artist": "Fixture Artist",
+        "compilationValues": [
+          "1",
+          "true"
+        ],
+        "tagValues": {
+          "MUSICBRAINZ_ALBUMID": []
+        },
+        "title": "Two Discs"
+      },
+      "sha256": "e9521a39c8c6154ce1c443b068954c4f3a797a764d941cc145306c40e6f7016f",
+      "track": {
+        "addedAt": 1798852712392,
+        "album": "Two Discs",
+        "albumId": "discs-a",
+        "artist": "Fixture Artist",
+        "discNumber": 1,
+        "id": "ad07c1df-9224-4943-8924-5ea998bf35eb",
+        "size": 17,
+        "suffix": "wav",
+        "title": "Fixture song",
+        "track": 1
+      }
+    },
+    {
+      "importedAlbum": {
+        "albumArtist": "Fixture Ensemble",
+        "artist": "Fixture Artist",
+        "compilationValues": [
+          "1",
+          "true"
+        ],
+        "release": {
+          "source": "musicbrainz-release",
+          "value": "d8728360-6550-4f8a-a84b-108632bb41dc"
+        },
+        "tagValues": {
+          "MUSICBRAINZ_ALBUMID": [
+            "d8728360-6550-4f8a-a84b-108632bb41dc"
+          ]
+        },
+        "title": "Night Album"
+      },
+      "sha256": "ea9e8f8478ed979a9fa9a8304bee6d39c984f0e264e5910b29538addff82e358",
+      "track": {
+        "addedAt": 1798852712370,
+        "album": "Night Album",
+        "albumId": "night-a",
+        "artist": "Fixture Artist",
+        "coverArt": "efaa6959-1786-4fb7-a536-0feb8ee0e3c8",
+        "discNumber": 1,
+        "duration": 123.75,
+        "id": "efaa6959-1786-4fb7-a536-0feb8ee0e3c8",
+        "size": 17,
+        "suffix": "wav",
+        "title": "夜の音楽",
+        "track": 1
+      }
+    }
+  ],
+  "id": "e5f13e29-abe3-4076-a817-2c1ad5639293",
+  "name": "Syncstr",
+  "organization": {
+    "albums": [
+      {
+        "id": "night-a",
+        "releases": [
+          {
+            "source": "musicbrainz-release",
+            "value": "d8728360-6550-4f8a-a84b-108632bb41dc"
+          }
+        ],
+        "title": "Night Album"
+      },
+      {
+        "id": "night-b",
+        "releases": [
+          {
+            "source": "musicbrainz-release",
+            "value": "d8728360-6550-4f8a-a84b-108632bb41dc"
+          }
+        ],
+        "title": "Night Album"
+      },
+      {
+        "id": "discs-a",
+        "releases": [],
+        "title": "Two Discs"
+      },
+      {
+        "id": "discs-b",
+        "releases": [],
+        "title": "Two Discs"
+      },
+      {
+        "id": "1826f096-fde8-4f68-a8a7-5b389f7d1b43",
+        "releases": [],
+        "title": ""
+      },
+      {
+        "id": "hidden",
+        "releases": [],
+        "title": "Hidden Album"
+      }
+    ],
+    "aliases": {
+      "night-b": "night-a"
+    },
+    "artwork": {
+      "assets": {
+        "3c2a7f4008b7bb99b7c86cfb1e035078ab01ebb5a9f3181cc7e1bc556fe1a1eb": "",
+        "e49ad0754b17486a8cf48ed02f1332434430f1d13977dbd14cdcefc4ba5f32ba": ""
+      },
+      "candidates": [
+        {
+          "asset": "e49ad0754b17486a8cf48ed02f1332434430f1d13977dbd14cdcefc4ba5f32ba",
+          "context": "ea9e8f8478ed979a9fa9a8304bee6d39c984f0e264e5910b29538addff82e358",
+          "id": "368d87d4-bc38-41a9-ac8b-5bad9477faa7",
+          "parents": [],
+          "source": "legacy",
+          "track": "2fef9fc8-fedb-5a40-8af2-2243918d2af9"
+        }
+      ],
+      "preferred": {}
+    },
+    "automaticAliases": {
+      "discs-b": "discs-a"
+    },
+    "choices": [
+      {
+        "id": "a63694bf-e10d-4322-ac52-cc352d3399c1",
+        "kind": "artwork",
+        "parents": [],
+        "subject": "night-a",
+        "value": "e49ad0754b17486a8cf48ed02f1332434430f1d13977dbd14cdcefc4ba5f32ba"
+      },
+      {
+        "id": "d48307bc-97fc-4493-bace-7a57c9cb6c18",
+        "kind": "artwork",
+        "parents": [
+          "a63694bf-e10d-4322-ac52-cc352d3399c1"
+        ],
+        "subject": "night-a",
+        "value": "3c2a7f4008b7bb99b7c86cfb1e035078ab01ebb5a9f3181cc7e1bc556fe1a1eb"
+      },
+      {
+        "id": "e1a9a2f8-69b1-407b-8802-cf56b2103a2c",
+        "kind": "visibility",
+        "parents": [],
+        "subject": "hidden",
+        "value": "true"
+      },
+      {
+        "id": "fixture-membership",
+        "kind": "membership",
+        "parents": [],
+        "subject": "4b5e32c7-ab9d-45aa-a58a-2c64d69807e9",
+        "value": "night-a"
+      },
+      {
+        "id": "fixture-classification",
+        "kind": "classification",
+        "parents": [],
+        "subject": "night-a",
+        "value": "true"
+      }
+    ],
+    "preferred": {
+      "artwork:night-a": "d48307bc-97fc-4493-bace-7a57c9cb6c18",
+      "classification:night-a": "fixture-classification",
+      "membership:4b5e32c7-ab9d-45aa-a58a-2c64d69807e9": "fixture-membership",
+      "visibility:hidden": "e1a9a2f8-69b1-407b-8802-cf56b2103a2c"
+    },
+    "trackAliases": {
+      "52b49143-12b1-47ab-9611-aa46f9a0b8e9": "6988c811-5320-5ac7-a3a2-53709e442284",
+      "937ea0e6-d691-4825-8c2c-82a6f82dd216": "e629750a-9b18-523d-9148-61a970c51ca8",
+      "ad07c1df-9224-4943-8924-5ea998bf35eb": "b894f39e-0eca-5046-bfdc-a1aa5b701e9a",
+      "efaa6959-1786-4fb7-a536-0feb8ee0e3c8": "2fef9fc8-fedb-5a40-8af2-2243918d2af9"
+    },
+    "tracks": [
+      {
+        "discNumber": 1,
+        "folderEvidence": "Night Album",
+        "id": "2fef9fc8-fedb-5a40-8af2-2243918d2af9",
+        "importContext": {
+          "folder": "Night Album",
+          "sourceID": "0123456789ABCDEF"
+        },
+        "imported": {
+          "albumArtist": "Fixture Ensemble",
+          "artist": "Fixture Artist",
+          "compilationValues": [
+            "1",
+            "true"
+          ],
+          "release": {
+            "source": "musicbrainz-release",
+            "value": "d8728360-6550-4f8a-a84b-108632bb41dc"
+          },
+          "tagValues": {
+            "MUSICBRAINZ_ALBUMID": [
+              "d8728360-6550-4f8a-a84b-108632bb41dc"
+            ]
+          },
+          "title": "Night Album"
+        },
+        "importedAlbumID": "night-a",
+        "sha256": "ea9e8f8478ed979a9fa9a8304bee6d39c984f0e264e5910b29538addff82e358",
+        "title": "夜の音楽",
+        "trackNumber": 1
+      },
+      {
+        "discNumber": 1,
+        "id": "6988c811-5320-5ac7-a3a2-53709e442284",
+        "importContext": {
+          "folder": "Night Album",
+          "sourceID": "0123456789ABCDEF"
+        },
+        "imported": {
+          "albumArtist": "Fixture Ensemble",
+          "artist": "Fixture Artist",
+          "compilationValues": [
+            "1",
+            "true"
+          ],
+          "release": {
+            "source": "musicbrainz-release",
+            "value": "d8728360-6550-4f8a-a84b-108632bb41dc"
+          },
+          "tagValues": {
+            "MUSICBRAINZ_ALBUMID": [
+              "d8728360-6550-4f8a-a84b-108632bb41dc"
+            ]
+          },
+          "title": "Night Album"
+        },
+        "importedAlbumID": "night-b",
+        "sha256": "d0f0717be12c2ab9f2a13d6d807bdec87e140de521c31b5a8f64f52212759b21",
+        "title": "Fixture song",
+        "trackNumber": 2
+      },
+      {
+        "discNumber": 1,
+        "id": "b894f39e-0eca-5046-bfdc-a1aa5b701e9a",
+        "importContext": {
+          "folder": "Two Discs/Disc 1",
+          "sourceID": "0123456789ABCDEF"
+        },
+        "imported": {
+          "albumArtist": "Fixture Ensemble",
+          "artist": "Fixture Artist",
+          "compilationValues": [
+            "1",
+            "true"
+          ],
+          "tagValues": {
+            "MUSICBRAINZ_ALBUMID": []
+          },
+          "title": "Two Discs"
+        },
+        "importedAlbumID": "discs-a",
+        "sha256": "e9521a39c8c6154ce1c443b068954c4f3a797a764d941cc145306c40e6f7016f",
+        "title": "Fixture song",
+        "trackNumber": 1
+      },
+      {
+        "discNumber": 2,
+        "id": "e629750a-9b18-523d-9148-61a970c51ca8",
+        "importContext": {
+          "folder": "Two Discs/Disc 2",
+          "sourceID": "0123456789ABCDEF"
+        },
+        "imported": {
+          "albumArtist": "Fixture Ensemble",
+          "artist": "Fixture Artist",
+          "compilationValues": [
+            "1",
+            "true"
+          ],
+          "tagValues": {
+            "MUSICBRAINZ_ALBUMID": []
+          },
+          "title": "Two Discs"
+        },
+        "importedAlbumID": "discs-b",
+        "sha256": "05ae55cfe61eeefa00781950a3eaad0bb26756f2463044ec74fdcdb2ff2c896e",
+        "title": "Fixture song",
+        "trackNumber": 1
+      },
+      {
+        "id": "4b5e32c7-ab9d-45aa-a58a-2c64d69807e9",
+        "imported": {
+          "compilationValues": []
+        },
+        "importedAlbumID": "1826f096-fde8-4f68-a8a7-5b389f7d1b43",
+        "sha256": "e161da7a48b02dd5d8a073e832880e19efd30b3142c4d6224f4dfdf9ef6bdc28",
+        "title": "Fixture song"
+      },
+      {
+        "discNumber": 1,
+        "id": "881fb39b-ae26-4839-8ba0-364d06dc7e9a",
+        "imported": {
+          "albumArtist": "Fixture Ensemble",
+          "artist": "Fixture Artist",
+          "compilationValues": [
+            "1",
+            "true"
+          ],
+          "tagValues": {
+            "MUSICBRAINZ_ALBUMID": []
+          },
+          "title": "Hidden Album"
+        },
+        "importedAlbumID": "hidden",
+        "sha256": "cc07333a5ac1ab4d0dc8fa83d4627bc46f39aa591f6474e0fdbd2581f41ff059",
+        "title": "Fixture song",
+        "trackNumber": 1
+      }
+    ]
+  },
+  "playlists": [
+    {
+      "definition": {},
+      "id": "0123456789ABCDEF:folder",
+      "items": [],
+      "kind": "folder",
+      "name": "Fixture folder",
+      "parent": null,
+      "sourceFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sourceLibrary": "0123456789ABCDEF",
+      "sourcePlaylist": "folder"
+    },
+    {
+      "definition": {},
+      "id": "0123456789ABCDEF:inner",
+      "items": [],
+      "kind": "folder",
+      "name": "Inner folder",
+      "parent": "0123456789ABCDEF:folder",
+      "sourceFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sourceLibrary": "0123456789ABCDEF",
+      "sourcePlaylist": "inner"
+    },
+    {
+      "definition": {
+        "rule": "fixture"
+      },
+      "id": "0123456789ABCDEF:reconciled",
+      "items": [
+        {
+          "album": "Fixture Album",
+          "artist": "Fixture Artist",
+          "id": "row-0",
+          "sha256": "e9521a39c8c6154ce1c443b068954c4f3a797a764d941cc145306c40e6f7016f",
+          "sourceTrack": "00000000000000C3",
+          "title": "Fixture row",
+          "trackId": "b894f39e-0eca-5046-bfdc-a1aa5b701e9a"
+        },
+        {
+          "album": "Fixture Album",
+          "artist": "Fixture Artist",
+          "id": "row-1",
+          "sha256": "05ae55cfe61eeefa00781950a3eaad0bb26756f2463044ec74fdcdb2ff2c896e",
+          "sourceTrack": "00000000000000D4",
+          "title": "Fixture row",
+          "trackId": "e629750a-9b18-523d-9148-61a970c51ca8"
+        }
+      ],
+      "kind": "snapshot",
+      "name": "Reconciled",
+      "parent": null,
+      "sourceFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sourceLibrary": "0123456789ABCDEF",
+      "sourcePlaylist": "reconciled"
+    },
+    {
+      "definition": {
+        "rule": "fixture"
+      },
+      "id": "0123456789ABCDEF:repeats",
+      "items": [
+        {
+          "album": "Fixture Album",
+          "artist": "Fixture Artist",
+          "id": "row-0",
+          "sha256": "ea9e8f8478ed979a9fa9a8304bee6d39c984f0e264e5910b29538addff82e358",
+          "sourceTrack": "00000000000000A1",
+          "title": "Fixture row",
+          "trackId": "2fef9fc8-fedb-5a40-8af2-2243918d2af9"
+        },
+        {
+          "album": "Fixture Album",
+          "artist": "Fixture Artist",
+          "id": "row-1",
+          "sha256": "d0f0717be12c2ab9f2a13d6d807bdec87e140de521c31b5a8f64f52212759b21",
+          "sourceTrack": "00000000000000B2",
+          "title": "Fixture row",
+          "trackId": "6988c811-5320-5ac7-a3a2-53709e442284"
+        },
+        {
+          "album": "Fixture Album",
+          "artist": "Fixture Artist",
+          "id": "row-2",
+          "sha256": "ea9e8f8478ed979a9fa9a8304bee6d39c984f0e264e5910b29538addff82e358",
+          "sourceTrack": "00000000000000A1",
+          "title": "Fixture row",
+          "trackId": "2fef9fc8-fedb-5a40-8af2-2243918d2af9"
+        },
+        {
+          "album": "Fixture Album",
+          "artist": "Fixture Artist",
+          "id": "row-3",
+          "sha256": "ea9e8f8478ed979a9fa9a8304bee6d39c984f0e264e5910b29538addff82e358",
+          "sourceTrack": "00000000000000A1",
+          "title": "Fixture row",
+          "trackId": "2fef9fc8-fedb-5a40-8af2-2243918d2af9"
+        },
+        {
+          "album": "Fixture Album",
+          "artist": "Fixture Artist",
+          "id": "row-4",
+          "sha256": null,
+          "sourceTrack": "00000000000000E5",
+          "title": "Fixture row",
+          "trackId": null
+        },
+        {
+          "album": null,
+          "artist": null,
+          "id": "row-5",
+          "sha256": null,
+          "sourceTrack": "17",
+          "title": "Fixture row",
+          "trackId": null
+        }
+      ],
+      "kind": "manual",
+      "name": "Repeats",
+      "parent": "0123456789ABCDEF:inner",
+      "sourceFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sourceLibrary": "0123456789ABCDEF",
+      "sourcePlaylist": "repeats"
+    }
+  ]
+}
