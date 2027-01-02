@@ -954,7 +954,7 @@ final class HostAPITests: XCTestCase {
         XCTAssertEqual(tags.values.map { $0 == nil }, [true, true], "One repair asked for the whole catalog")
         XCTAssertTrue(transfer.hostCatalogRejected)
         XCTAssertEqual(transfer.saveRequests.first?.trackFailures,
-                       [track.id: "This song can't be saved because its details in the host library couldn't be read."])
+                       [track.id: String(localized: "This song can't be saved because its details in the host library couldn't be read.")])
     }
 
     func testRetryingAnAlbumRepairsATrackTheListNoLongerShows() async throws {
