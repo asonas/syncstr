@@ -118,6 +118,8 @@ env DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project
 
 The [host API tests](Tests/HostAPITests.swift) cover catalog reads, interrupted downloads, and rejection of corrupt audio and artwork. The [catalog migration tests](Tests/CatalogMigrationTests.swift) cover removal of the earlier local library.
 
+The [save-state accessibility test](Tests/SaveStateAccessibilityTests.swift) checks that each song exposes its exact save state as an accessible icon in a narrow, hidden artist-page window.
+
 The [tooltip tests](Tests/TooltipTests.swift) cover timing, placement, reuse and reduced motion. To check pointer behavior in the app, use the following sequence.
 
 1. In **曲**, rest on a row for 450 ms. Move to adjacent rows and across **前の曲**, **再生** or **一時停止**, and **次の曲** in the mini-player. Text should change immediately without a fade. The previous tip stays visible for up to 90 ms across small gaps. Re-enter within 1.5 seconds of leaving a visible target to skip the initial wait. After a longer pause the wait returns.

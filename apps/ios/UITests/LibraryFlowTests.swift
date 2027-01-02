@@ -2,6 +2,57 @@ import XCTest
 
 final class LibraryFlowTests: XCTestCase {
     @MainActor
+    func testReturningToAlbumsThroughSongsAndSettingsInPortrait() throws {
+        try checkAlbumGridAfterDetour(.portrait, through: "設定")
+    }
+
+    @MainActor
+    func testReturningToAlbumsThroughSongsAndSearchInLandscape() throws {
+        try checkAlbumGridAfterDetour(.landscapeLeft, through: "検索")
+    }
+
+    @MainActor
+    private func checkAlbumGridAfterDetour(_ orientation: UIDeviceOrientation, through section: String) throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad sidebar")
+        XCUIDevice.shared.orientation = orientation
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = launchFixture()
+        defer { app.terminate() }
+        let sidebar = app.collectionViews.firstMatch
+        let albums = sidebar.staticTexts["アルバム"].firstMatch
+        XCTAssertTrue(albums.waitForExistence(timeout: 5))
+        albums.tap()
+        XCTAssertTrue(app.buttons["並び替え"].waitForExistence(timeout: 5))
+        let left = try leftmostAlbumEdge(app)
+        let target = album(app, 15)
+        for _ in 0..<10 where !target.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(target.isHittable)
+        target.tap()
+        XCTAssertTrue(app.buttons["album-play"].firstMatch.waitForExistence(timeout: 5))
+        sidebar.staticTexts["曲"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["track-fixture-0"].firstMatch.waitForExistence(timeout: 5))
+        sidebar.staticTexts[section].firstMatch.tap()
+        if section == "設定" {
+            XCTAssertTrue(app.buttons["appearance-picker"].waitForExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(app.staticTexts["音楽を検索"].firstMatch.waitForExistence(timeout: 5))
+        }
+        albums.tap()
+        XCTAssertTrue(app.buttons["並び替え"].waitForExistence(timeout: 5))
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: target)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+        XCTAssertEqual(try leftmostAlbumEdge(app), left, accuracy: 2, "Album grid moved sideways")
+        XCTAssertTrue(target.isHittable)
+    }
+
+    @MainActor
+    private func leftmostAlbumEdge(_ app: XCUIApplication) throws -> CGFloat {
+        let cards = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Album "))
+        return try XCTUnwrap(cards.allElementsBoundByIndex.map(\.frame.minX).min(), "No album cards in the grid")
+    }
+
+    @MainActor
     func testAccessibilityTextUsesOneAlbumColumn() {
         continueAfterFailure = false
         let app = XCUIApplication()

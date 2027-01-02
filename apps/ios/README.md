@@ -171,7 +171,9 @@ appearance, and failure-log copying on iPhone and iPad Simulators. It launches a
 Debug-only fictional catalog in a temporary directory via `--ui-fixture`. The
 fixture is a host catalog retained after disconnecting, so the app shows it
 without a connection. Ordinary launches never select this fixture. TestFlight and
-Release builds do not include the fixture.
+Release builds do not include the fixture. The iPad album-return tests check grid
+alignment and the opened album after detours through Songs and Settings or Search
+in portrait and landscape.
 
 For interactive debugging, select `Syncstr` for unit tests or `SyncstrUITests`
 for UI tests in Xcode. Use the runner above for the same isolation and result

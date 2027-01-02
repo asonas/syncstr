@@ -10,7 +10,7 @@ Write new user-visible text in English in the code and add the Japanese translat
 - SwiftUI initializers that take a `LocalizedStringKey` localize string literals. Text built as a `String` uses `String(localized:)`. Use `Text(verbatim:)` for text that must not be translated.
 - Counts that need English plural forms use plural variations in the catalog.
 - Some enums keep their earlier Japanese raw values because those values are persisted; views show their `title` instead.
-- Unit tests compile the shared sources without the catalog, so they assert the English text. UI tests launch the app in Japanese and assert the Japanese labels.
+- Mac unit tests compile the shared sources without the catalog and assert English text. iPhone unit tests run inside the app and follow the test language, so shared tests look up expected text with `String(localized:)`. UI tests launch the app in Japanese and assert the Japanese labels.
 - Choose the language on a Mac in System Settings > General > Language & Region > Applications, or on iPhone in Settings > Apps > Syncstr > Language. To launch a build in one language, pass `-AppleLanguages "(en)"` or `-AppleLanguages "(ja)"`.
 
 To find untranslated keys, build with `SWIFT_EMIT_LOC_STRINGS=YES` and compare the keys in the `.stringsdata` files under the derived data `Build` folder with the catalog. `xcodebuild -exportLocalizations` extracts keys without type information and rewrites the catalog, so do not use it to check the catalog.
