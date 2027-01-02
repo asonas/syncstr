@@ -54,6 +54,7 @@ struct LibraryView: View {
     @State private var queueSearch = ""
     // The queue position the keyboard is on, separate from the playing track.
     @State private var queueSelection: Int?
+    @State private var deckControlsHeight: CGFloat = 260
     @State private var bandcamp: BandcampRequest?
 
     var body: some View {
@@ -329,6 +330,8 @@ struct LibraryView: View {
                 if browser.page.showingNowPlaying {
                     nowPlaying.background(AppearanceColors.content)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                        // Without this, the library covers the player while it closes.
+                        .zIndex(1)
                 }
             }
         }
@@ -639,6 +642,8 @@ struct LibraryView: View {
         let albums = library.albums(for: artist)
         let tracks = library.tracks(for: artist)
         return GeometryReader { geometry in
+            let compact = geometry.size.width < 420
+            let margin: CGFloat = compact ? 16 : 32
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -663,7 +668,7 @@ struct LibraryView: View {
                         VStack(alignment: .leading, spacing: 20) {
                             layout {
                                 Artwork(url: artworkURL(album.coverArt), radius: ArtworkRadius.grid)
-                                    .frame(width: min(184, max(120, geometry.size.width - 64)))
+                                    .frame(width: min(184, max(120, geometry.size.width - margin * 2)))
                                 VStack(alignment: .leading, spacing: 32) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         artistAlbumTitle(album)
@@ -674,11 +679,12 @@ struct LibraryView: View {
                             }
                             // Virtualize albums, keeping each visible album's height stable.
                             VStack(spacing: 0) {
-                                trackRowContents(songs, showArtist: false)
+                                trackRowContents(songs, showArtist: false, compact: compact,
+                                                 showsDuration: geometry.size.width >= 300)
                             }
                         }
                     }
-                }.padding(32)
+                }.padding(.horizontal, margin).padding(.vertical, 32)
             }.safeAreaPadding(.bottom, 120)
         }
     }
@@ -751,13 +757,14 @@ struct LibraryView: View {
         }
     }
 
-    private func trackRowContents(_ tracks: [Track], showArtist: Bool) -> some View {
+    private func trackRowContents(_ tracks: [Track], showArtist: Bool, compact: Bool = false,
+                                  showsDuration: Bool = true) -> some View {
         ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
             MacTrackRow(library: library, track: track, index: index,
                         play: {
                             if library.musicFolder != nil, library.current?.id == track.id { library.togglePlayback() }
                             else { library.play(track, in: tracks) }
-                        }, showArtist: showArtist)
+                        }, showArtist: showArtist, compact: compact, showsDuration: showsDuration)
                 .overlay(alignment: .bottom) { rule }
         }
     }
@@ -813,14 +820,17 @@ struct LibraryView: View {
     private var nowPlayingLayout: some View {
         GeometryReader { geometry in
             if let current = library.current {
-                let artwork = min(400, max(160, geometry.size.height - 320))
+                // The cover gives way to the controls, so a long title or a
+                // playback failure stays on screen: 40 for the padding, 20 for the gap.
+                let artwork = min(400, max(160, geometry.size.height - 60 - deckControlsHeight))
                 // Wide content places the queue beside the player; narrow
                 // content stacks them in one scrolling column.
                 if geometry.size.width >= 800 {
-                    HStack(alignment: .top, spacing: 48) {
+                    let compact = geometry.size.width < 900
+                    HStack(alignment: .top, spacing: compact ? 32 : 48) {
                         ScrollView { nowPlayingDeck(current, artwork: artwork).padding(.vertical, 20) }
                             .frame(width: 400)
-                        ScrollView { nowPlayingQueue.padding(.vertical, 20) }
+                        ScrollView { nowPlayingQueue(compact: compact).padding(.vertical, 20) }
                     }
                     .padding(.horizontal, 32)
                 } else {
@@ -828,7 +838,7 @@ struct LibraryView: View {
                         VStack(alignment: .leading, spacing: 32) {
                             nowPlayingDeck(current, artwork: min(artwork, 240)).frame(maxWidth: 400)
                                 .frame(maxWidth: .infinity)
-                            nowPlayingQueue
+                            nowPlayingQueue()
                         }.padding(32)
                     }
                 }
@@ -841,6 +851,13 @@ struct LibraryView: View {
             Artwork(url: artworkURL(current.coverArt), radius: ArtworkRadius.player)
                 .frame(width: artwork, height: artwork)
                 .frame(maxWidth: .infinity)
+            nowPlayingControls(current)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { deckControlsHeight = $0 }
+        }
+    }
+
+    private func nowPlayingControls(_ current: Track) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(current.title).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
                 Text(verbatim: "\(current.artist ?? unknownArtist)  ·  \(current.albumDisplayTitle)")
@@ -922,7 +939,7 @@ struct LibraryView: View {
         }
     }
 
-    private var nowPlayingQueue: some View {
+    private func nowPlayingQueue(compact: Bool = false) -> some View {
         let rows = queueRows
         return LazyVStack(alignment: .leading, spacing: 0) {
             Text("\(library.queue.count) tracks").font(.system(size: 13)).foregroundStyle(Studio.fog)
@@ -930,7 +947,7 @@ struct LibraryView: View {
             ForEach(rows, id: \.offset) { index, track in
                 MacTrackRow(library: library, track: track, index: index, play: { playFromQueue(index) },
                             showArtist: false, showsCover: true, isCurrent: library.currentIndex == index,
-                            keyboardSelected: queueSelection == index)
+                            keyboardSelected: queueSelection == index, compact: compact)
                     .overlay(alignment: .bottom) {
                         if library.currentIndex != index && queueSelection != index { rule }
                     }
@@ -1056,6 +1073,9 @@ private struct MacTrackRow: View {
     /// The queue decides this by position, because a track can be queued more than once.
     var isCurrent: Bool?
     var keyboardSelected = false
+    /// Gives the title the space of wide gaps and of the save column.
+    var compact = false
+    var showsDuration = true
     @State private var isHovered = false
 
     private func stateLabel(_ state: OfflineSaveRequest.State) -> LocalizedStringKey {
@@ -1072,9 +1092,10 @@ private struct MacTrackRow: View {
         let selected = isCurrent ?? (library.current?.id == track.id)
         let accentSelection = selected && !dense
         let secondary = accentSelection ? Color.white : Studio.fog
-        return HStack(spacing: 16) {
+        let gap: CGFloat = compact ? 8 : 16
+        return HStack(spacing: gap) {
             Button(action: play) {
-                HStack(spacing: 16) {
+                HStack(spacing: gap) {
                     if !dense {
                         TrackHoverDecoration(hovered: $isHovered) { hovered in
                             if selected || hovered {
@@ -1105,16 +1126,18 @@ private struct MacTrackRow: View {
                         Text(track.albumDisplayTitle).foregroundStyle(secondary)
                             .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text(playbackTime(track.duration ?? 0)).monospacedDigit().foregroundStyle(secondary)
-                        .font(.system(size: 12))
-                        .frame(width: 40, alignment: .trailing)
+                    if showsDuration {
+                        Text(playbackTime(track.duration ?? 0)).monospacedDigit().foregroundStyle(secondary)
+                            .font(.system(size: 12))
+                            .frame(width: 40, alignment: .trailing)
+                    }
                 }.frame(maxWidth: .infinity, minHeight: dense ? 32 : showsCover ? 64 : 48).contentShape(Rectangle())
             }.buttonStyle(.plain)
                 .accessibilityLabel("\(track.title), \(track.artist ?? unknownArtist), \(playbackTime(track.duration ?? 0))")
                 .accessibilityAddTraits(selected ? .isSelected : [])
-            // Queue rows have no save column, so the title keeps the space;
-            // a pending save still shows beside the duration.
-            if showsCover {
+            // Queue and compact rows have no save column, so the title keeps the
+            // space; a pending save still shows beside the duration.
+            if showsCover || compact {
                 saveStatus.fixedSize()
             } else {
                 ZStack(alignment: .leading) {
@@ -1174,11 +1197,20 @@ private struct MacTrackRow: View {
         Group {
             if library.showsOfflineSaveControls, let request = library.saveRequest(for: [track], scope: "track:" + track.id),
                request.state != .complete && !library.hasManagedCopy(track) {
-                Text(stateLabel(request.state))
+                Group {
+                    if compact {
+                        // MacIcon hides itself from VoiceOver, which would drop the label.
+                        MacIcon([.failed, .cancelled].contains(request.state) ? "circle-alert" : "cloud-download", size: 16)
+                            .accessibilityHidden(false).accessibilityLabel(stateLabel(request.state))
+                    } else {
+                        Text(stateLabel(request.state))
+                    }
+                }
                     .syncstrHelp(request.trackFailures[track.id] ?? String(localized: "You can cancel or retry from the save actions."), detail: true)
             } else if library.localFiles[track.id] != nil {
-                if showsCover {
-                    MacIcon("circle-check", size: 16).accessibilityLabel("Saved").syncstrHelp(String(localized: "Saved"))
+                if showsCover || compact {
+                    MacIcon("circle-check", size: 16).accessibilityHidden(false).accessibilityLabel("Saved")
+                        .syncstrHelp(String(localized: "Saved"))
                 } else {
                     Text("Saved")
                 }

@@ -273,7 +273,7 @@ struct PhoneRoot: View {
             List(selection: $page.sidebarSelection) {
                 Section("Library") {
                     ForEach(TabletSection.allCases.filter { $0 != .playlists }) { section in
-                        Label { Text(section.title) } icon: { RegenIcon(name: section.icon) }.tag(section)
+                        sidebarLabel(section, icon: section.icon)
                     }
                 }
                 Section("Discover") {
@@ -282,7 +282,7 @@ struct PhoneRoot: View {
                     }.accessibilityIdentifier("bandcamp-open")
                 }
                 Section("Playlists") {
-                    Label { Text(TabletSection.playlists.title) } icon: { RegenIcon(name: "music") }.tag(TabletSection.playlists)
+                    sidebarLabel(.playlists, icon: "music")
                 }
             }
             .navigationTitle("Library")
@@ -296,6 +296,14 @@ struct PhoneRoot: View {
         // Changing the sidebar selection pops the old detail. A returning tab
         // needs a fresh split view whose first detail already has its saved path.
         .id(page.tab)
+    }
+
+    /// White on the accent fill of the selected row, like the other filled controls.
+    private func sidebarLabel(_ section: TabletSection, icon: String) -> some View {
+        let filled = page.sidebarSelection == section && horizontalSizeClass == .regular
+        return Label { Text(section.title) } icon: { RegenIcon(name: icon) }
+            .foregroundStyle(filled ? Color.white : AppearanceColors.primary)
+            .tag(section)
     }
 
     @ViewBuilder
@@ -598,7 +606,8 @@ struct PhoneRoot: View {
                                     RegenIcon(name: "chevron-right", size: 18).foregroundStyle(PhoneStyle.secondary)
                                 }
                                 .frame(minHeight: 76)
-                                .overlay(alignment: .bottom) { Divider().padding(.leading, 72) }
+                                // A divider takes its direction from the nearest stack, here the row.
+                                .overlay(alignment: .bottom) { VStack { Divider() }.padding(.leading, 72) }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -661,7 +670,7 @@ struct PhoneRoot: View {
                         .frame(width: artworkSize)
                     VStack(alignment: wide ? .leading : .center, spacing: 20) {
                         VStack(alignment: wide ? .leading : .center, spacing: 4) {
-                            Text(album.title).font(.title3.bold())
+                            Text(album.title).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
                             if let artist = album.detailArtist, artist != "V.A.", !library.albums(for: artist).isEmpty {
                                 Button(artist) { page.path.append(.artist(artist, origin: album.id)) }
                                     .font(.body).foregroundStyle(PhoneStyle.signal).buttonStyle(.plain)
@@ -687,6 +696,8 @@ struct PhoneRoot: View {
                                     Text("Play")
                                 }
                                 .frame(width: 176).frame(minHeight: 44)
+                                // The list can offer less height than large text needs.
+                                .fixedSize(horizontal: false, vertical: true)
                                 .background(PhoneStyle.button, in: RoundedRectangle(cornerRadius: 8))
                                 .foregroundStyle(.white)
                             }
