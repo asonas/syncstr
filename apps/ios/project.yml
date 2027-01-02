@@ -202,6 +202,16 @@ targets:
     dependencies:
       - package: ZIPFoundation
     sources:
+      - path: ../macos/Syncstr.swift
+      - path: ../macos/LibraryWindow.swift
+      - path: ../macos/Onboarding.swift
+      - path: ../macos/HostConnectionView.swift
+      - path: ../macos/LocalSetup.swift
+      - path: ../macos/PlaybackCommands.swift
+      - path: ../macos/SettingsView.swift
+      - path: ../macos/SettingsSections.swift
+      - path: ../macos/PlaylistViews.swift
+      - path: Sources/PhonePlayback.swift
       - path: ../macos/MusicFolder.swift
       - path: ../macos/Library.swift
       - path: ../macos/LibraryNavigation.swift
