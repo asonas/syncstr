@@ -232,10 +232,10 @@ sh scripts/check_container.sh syncstr-headless:check
 
 Tests exercise real TLS and SQLite: additions from two clients, retry identity, concurrent duplicate uploads, catalog restart, byte-identical downloads and ranges, corrupt/partial uploads, invalid credentials and trust, failed database writes, and exclusive directory ownership. A subprocess test runs the actual CLI through initialization, upload, restart, download, and SIGTERM shutdown. The [shared JSON fixture](fixtures/local-entry.json) round-trips through both Rust and the native Swift model tests. Container build/run, NAS deployment, and native device playback remain distinct verification steps.
 
-`tests/stored_library` contains a fictional library written by commit `89eb13a` and the catalog that release served. A failure means this release and that one cannot exchange a database: fix the code instead of regenerating the files. When a release intentionally adds a field to the catalog response, add it to `catalog.json` by hand and leave the database unchanged. To write a fixture from another release, check out that release, copy `tests/stored_library.rs` into it if absent, and run the command below from `headless`. Choose a release whose records must stay readable, usually the one a host runs now. The output directory must not exist.
+`tests/stored_library` contains a fictional library written by commit `89eb13a` and the catalog that release served. A failure means this release and that one cannot exchange a database: fix the code instead of regenerating the files. When a release intentionally adds a field to the catalog response, add it to `catalog.json` by hand and leave the database unchanged. To write a fixture from another release, check out that release, copy `tests/stored_library.rs` into it if absent, and run the command below from `headless`. Choose a release whose records must stay readable, usually the one a host runs now. The output directory is relative to `headless` and must not exist.
 
 ```sh
-STORED_LIBRARY_OUTPUT=/path/to/new-directory cargo test --locked --features p2p --test stored_library -- --ignored
+STORED_LIBRARY_OUTPUT=new-stored-library cargo test --locked --features p2p --test stored_library -- --ignored
 ```
 
 The container check requires Python 3 and Docker. It creates dedicated temporary data and identity directories, runs under the invoking user's numeric UID/GID with the production filesystem restrictions, and removes its own container and temporary data afterward. It does not touch existing libraries or deploy to a NAS.
