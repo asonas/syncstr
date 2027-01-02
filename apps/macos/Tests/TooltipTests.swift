@@ -66,10 +66,12 @@ struct TooltipTests {
         let p = window.convertPoint(toScreen: NSPoint(x: 100, y: 120))
         let q = window.convertPoint(toScreen: NSPoint(x: 620, y: 20))
         overlay.magnetic = true
+        let entered = ContinuousClock.now
         overlay.hover(a, text: "First", detail: false, at: p)
         #expect(bubble.isHidden)
-        try await Task.sleep(for: .milliseconds(550))
+        for _ in 0..<1000 where bubble.isHidden { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!bubble.isHidden)
+        #expect(entered.duration(to: .now) >= TooltipSession.delay)
         let firstHeight = bubble.frame.height
         overlay.leave(a)
         let title = String(repeating: "夜空の向こう", count: 10) + "\nArtist"
@@ -89,8 +91,10 @@ struct TooltipTests {
         #expect(label.stringValue == "Back")
         overlay.update(a, text: "Updated")
         #expect(label.stringValue == "Updated")
+        let exited = ContinuousClock.now
         overlay.leave(a)
-        try await Task.sleep(for: .milliseconds(140))
+        for _ in 0..<1000 where !bubble.isHidden { try await Task.sleep(for: .milliseconds(10)) }
         #expect(bubble.isHidden)
+        #expect(exited.duration(to: .now) >= TooltipSession.bridge)
     }
 }
