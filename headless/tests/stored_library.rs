@@ -215,54 +215,111 @@ async fn write_stored_library() -> anyhow::Result<()> {
     let signer = Identity::from_secret(&root.path().join("key"), KEY)?;
     let store = Store::open(root.path())?;
     let cluster = store.create_cluster(signer.id().to_string()).await?.id;
+    let (hashes, loose) = add_tracks(&store).await?;
+    record_choices(&store, &loose).await?;
+    add_playlists(&store, &signer, cluster, &hashes).await?;
+    drop(store);
+    let (served, catalog) = serve(&root.path().join("node.sqlite")).await?;
+    let mut gzip = flate2::write::GzEncoder::new(
+        std::fs::File::create(output.join("node.sqlite.gz"))?,
+        flate2::Compression::best(),
+    );
+    gzip.write_all(&std::fs::read(served.path().join("node.sqlite"))?)?;
+    gzip.finish()?;
+    let mut json = serde_json::to_vec_pretty(&catalog)?;
+    json.push(b'\n');
+    std::fs::write(output.join("catalog.json"), json)?;
+    Ok(())
+}
+
+async fn add_tracks(store: &Store) -> anyhow::Result<(Vec<String>, String)> {
     let release = "d8728360-6550-4f8a-a84b-108632bb41dc";
     let mut hashes = Vec::new();
     let mut loose = String::new();
-    for index in 0..6 {
+    let tracks = [
+        // First album ID for a shared release, with full metadata.
+        (
+            "夜の音楽",
+            Some(("Night Album", "night-a", 1, 1)),
+            Some(release),
+            Some("Night Album"),
+            Some(IDS[0]),
+            true,
+        ),
+        // Second album ID joins the first through the release.
+        (
+            "Fixture song",
+            Some(("Night Album", "night-b", 1, 2)),
+            Some(release),
+            Some("Night Album"),
+            Some(IDS[1]),
+            false,
+        ),
+        // First disc establishes the shared parent folder.
+        (
+            "Fixture song",
+            Some(("Two Discs", "discs-a", 1, 1)),
+            None,
+            Some("Two Discs/Disc 1"),
+            Some(IDS[2]),
+            false,
+        ),
+        // Second disc joins through folder evidence and distinct disc numbers.
+        (
+            "Fixture song",
+            Some(("Two Discs", "discs-b", 2, 1)),
+            None,
+            Some("Two Discs/Disc 2"),
+            Some(IDS[3]),
+            false,
+        ),
+        // Loose track covers absent optional descriptive metadata.
+        ("Fixture song", None, None, None, None, false),
+        // Separate album exercises hiding.
+        (
+            "Fixture song",
+            Some(("Hidden Album", "hidden", 1, 1)),
+            None,
+            None,
+            None,
+            false,
+        ),
+    ];
+    for (index, (title, album, release, folder, migrated, full_metadata)) in
+        tracks.into_iter().enumerate()
+    {
         let bytes = format!("fictional audio {index}").into_bytes();
         let mut entry: Entry = serde_json::from_value(json!({"track":{
-            "id":IDS.get(index).copied().unwrap_or("fixture-local"),"title":if index == 0 { "夜の音楽" } else { "Fixture song" },
+            "id":migrated.unwrap_or("fixture-local"),"title":title,
             "suffix":"wav","size":bytes.len(),"addedAt":1700000000000_i64},"sha256":hex::encode(Sha256::digest(&bytes))}))?;
-        if index != 4 {
-            let (album, id) = match index {
-                0 => ("Night Album", "night-a"),
-                1 => ("Night Album", "night-b"),
-                2 => ("Two Discs", "discs-a"),
-                3 => ("Two Discs", "discs-b"),
-                _ => ("Hidden Album", "hidden"),
-            };
+        if let Some((album, id, disc, number)) = album {
             entry.track.album = Some(album.into());
             entry.track.album_id = Some(id.into());
             entry.track.artist = Some("Fixture Artist".into());
-            entry.track.disc_number = Some(if index == 3 { 2 } else { 1 });
-            entry.track.track = Some(if index == 1 { 2 } else { 1 });
+            entry.track.disc_number = Some(disc);
+            entry.track.track = Some(number);
             entry.imported_album = Some(serde_json::from_value(
                 json!({"title":album,"artist":"Fixture Artist","albumArtist":"Fixture Ensemble",
-                "compilationValues":["1","true"],"release":if index < 2 { json!({"source":"musicbrainz-release","value":release}) } else { Value::Null },
-                "tagValues":{"MUSICBRAINZ_ALBUMID":if index < 2 { vec![release] } else { vec![] }}}),
+                "compilationValues":["1","true"],"release":release.map(|value| json!({"source":"musicbrainz-release","value":value})),
+                "tagValues":{"MUSICBRAINZ_ALBUMID":release.into_iter().collect::<Vec<_>>()}}),
             )?);
         }
-        if index == 0 {
+        if full_metadata {
             entry.track.cover_art = Some("fixture-cover".into());
             entry.track.duration = Some(123.75);
             entry.artwork = Some(include_bytes!("../fixtures/red.jpg").to_vec());
         }
         let mut file = store.stage().await?;
         file.write_all(&bytes)?;
-        let saved = if index < 4 {
+        let saved = if let Some(folder) = folder {
             let mut organization = Organization::default();
             organization.import(&entry);
             let track = &mut organization.tracks[0];
             track.import_context = Some(syncstr_headless::membership::ImportContext {
                 source_id: SOURCE.into(),
-                folder: match index {
-                    2 => "Two Discs/Disc 1",
-                    3 => "Two Discs/Disc 2",
-                    _ => "Night Album",
-                }
-                .into(),
+                folder: folder.into(),
             });
-            if index == 0 {
+            if full_metadata {
                 track.folder_evidence = Some("Night Album".into());
             }
             store
@@ -271,11 +328,15 @@ async fn write_stored_library() -> anyhow::Result<()> {
         } else {
             store.commit(entry, file, false).await?
         };
-        if index == 4 {
+        if album.is_none() {
             loose = saved.track.id.clone();
         }
         hashes.push(saved.sha256);
     }
+    Ok((hashes, loose))
+}
+
+async fn record_choices(store: &Store, loose: &str) -> anyhow::Result<()> {
     for image in [
         include_bytes!("../fixtures/red.jpg").as_slice(),
         include_bytes!("../fixtures/blue.jpg").as_slice(),
@@ -290,12 +351,7 @@ async fn write_stored_library() -> anyhow::Result<()> {
     let mut organization = store.catalog().await?.organization;
     organization.set_hidden("hidden", true)?;
     for (id, subject, kind, value) in [
-        (
-            "fixture-membership",
-            loose.as_str(),
-            "membership",
-            "night-a",
-        ),
+        ("fixture-membership", loose, "membership", "night-a"),
         (
             "fixture-classification",
             "night-a",
@@ -336,9 +392,18 @@ async fn write_stored_library() -> anyhow::Result<()> {
             .any(|c| c.kind == "artwork" && !c.parents.is_empty())
     );
     assert_eq!(
-        organization.album_id_for_track(&loose)?,
+        organization.album_id_for_track(loose)?,
         Some(organization.canonical("night-a")?.into())
     );
+    Ok(())
+}
+
+async fn add_playlists(
+    store: &Store,
+    signer: &Identity,
+    cluster: String,
+    hashes: &[String],
+) -> anyhow::Result<()> {
     let repeats = vec![
         item(0, "00000000000000A1", Some((IDS[0], &hashes[0]))),
         item(1, "00000000000000B2", Some((IDS[1], &hashes[1]))),
@@ -365,7 +430,7 @@ async fn write_stored_library() -> anyhow::Result<()> {
     ] {
         assert_eq!(
             store
-                .import_playlists(&signer, cluster.clone(), vec![document])
+                .import_playlists(signer, cluster.clone(), vec![document])
                 .await?,
             1
         );
@@ -383,20 +448,9 @@ async fn write_stored_library() -> anyhow::Result<()> {
     snapshot.items[0].sha256 = Some(hashes[2].clone());
     assert_eq!(
         store
-            .reconcile_playlists(&signer, cluster, vec![snapshot], expected)
+            .reconcile_playlists(signer, cluster, vec![snapshot], expected)
             .await?,
         1
     );
-    drop(store);
-    let (served, catalog) = serve(&root.path().join("node.sqlite")).await?;
-    let mut gzip = flate2::write::GzEncoder::new(
-        std::fs::File::create(output.join("node.sqlite.gz"))?,
-        flate2::Compression::best(),
-    );
-    gzip.write_all(&std::fs::read(served.path().join("node.sqlite"))?)?;
-    gzip.finish()?;
-    let mut json = serde_json::to_vec_pretty(&catalog)?;
-    json.push(b'\n');
-    std::fs::write(output.join("catalog.json"), json)?;
     Ok(())
 }
