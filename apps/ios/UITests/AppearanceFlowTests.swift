@@ -13,7 +13,7 @@ final class AppearanceFlowTests: XCTestCase {
         album.tap()
         XCTAssertTrue(app.buttons["album-play"].firstMatch.waitForExistence(timeout: 5))
         openSettings(app)
-        let back = app.buttons["ライブラリへ戻る"].firstMatch
+        let back = app.buttons["ライブラリに戻る"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
@@ -102,7 +102,7 @@ final class AppearanceFlowTests: XCTestCase {
 
     @MainActor
     private func showAlbum(_ app: XCUIApplication) {
-        app.buttons["ライブラリへ戻る"].tap()
+        app.buttons["ライブラリに戻る"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["最近追加した項目"].firstMatch.waitForExistence(timeout: 5))
         let albums = app.descendants(matching: .any)["アルバム"].firstMatch
         if !albums.exists, app.navigationBars.buttons["ライブラリ"].exists {
